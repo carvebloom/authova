@@ -1,6 +1,6 @@
 # 团队组织与管理 RP 增量契约
 
-状态：新增需求的实施设计，尚未实现或部署。2026-11-28。
+状态：新增需求的实施设计及未集成领域规则；组织功能尚未上线。2026-11-28。
 源码基线：`6c151dad622b26eaf9ab76453ec6930c0ca3a890`。
 本需求扩展 13-v1-scope 的组织排除范围；既有版本的能力声明和历史验收不改变。
 
@@ -108,3 +108,19 @@ BFF 本地 session 上限为 `min(ID token exp, login time + 30 minutes)`；到�
 
 当前完成的是源码事实核查和增量契约，非组织功能实现、迁移、发布或成员授权。
 当前组织 ID / 专属 issuer / public client_id 均未发行；route 未由本方建立。
+
+## 领域规则阶段记录（非组织功能验收）
+
+`internal/domain/organization.go` 已定义彼此独立的组织、App 用户成员和成员 RP 准入，
+并实现一致主库快照上的纯准入规则。只返回精确身份及版本，不输出业务角色。
+它尚未绑定数据库、管理 API、OIDC 事务或 JWT，不是可对外消费的 admission verifier。
+调用方获取新鲜一致快照、和撤权串行化的责任尚未实现，不能靠 pure policy 声称解决并发撤权。
+
+真实命令（本机 Darwin arm64，Go 1.27.4，GOTOOLCHAIN=local、GOPROXY=off、Go 串行）：
+`go test -count=1 ./internal/domain` 退出 0（包用时 0.981s）。
+本用例验证有效组织 owner/admin/member 得到同一种非业务授权绑定，以及跨组织、
+跨 App、同邮箱不同 sub、不同 RP、系统/机器 Client、未引导或禁用组织、
+禁用用户/成员/Client、无 RP 准入、已撤准入及缺失版本均拒绝，拒绝返回零决策。
+`make test-discover` 退出 0，新增用例被既有 unit 选集发现；发现不冒充执行全选集。
+未启动任何 DB、网络或服务；未发行组织、成员、client 或签名证明。
+Hopcue 的 nil AdmissionVerifier => 503 保持 REQUIRED，直到剩余发行和真实流程验收完成。
