@@ -36,6 +36,40 @@ import (
 
 const password = "authova integration test password"
 
+// Only the fixed synthetic seed shares an encoded password across fixtures.
+// Password operations exercised by the tests still use the service.
+var fixtureSeedPasswordHash = sync.OnceValues(func() (string, error) {
+	return secure.HashPassword(password)
+})
+
+func TestFixtureSeedPasswordHash(t *testing.T) {
+	read := func(t *testing.T) string {
+		t.Helper()
+		h, err := fixtureSeedPasswordHash()
+		if err != nil || h == "" {
+			t.Fatal("fixture seed hash unavailable")
+		}
+		return h
+	}
+
+	result := make(chan string, 1)
+	go func() {
+		h, _ := fixtureSeedPasswordHash()
+		result <- h
+	}()
+	h := read(t)
+	if <-result != h {
+		t.Fatal("concurrent fixtures did not receive the same seed hash")
+	}
+	if !secure.CheckPassword(password, h) || secure.CheckPassword(password+"-wrong", h) {
+		t.Fatal("fixture seed password verification mismatch")
+	}
+	fresh, err := secure.HashPassword(password)
+	if err != nil || fresh == h || !secure.CheckPassword(password, fresh) {
+		t.Fatal("fresh password hashing did not produce a separate valid encoding")
+	}
+}
+
 type fixture struct {
 	t              *testing.T
 	store          *sqlstore.Store
@@ -138,7 +172,7 @@ func setupChannelsHostname(t *testing.T, dialect, dsn string, production, phone 
 	}
 	secret := secure.NewTOTP()
 	email := "test-" + application.ID() + "@example.com"
-	hash, e := service.HashPassword(ctx, password)
+	hash, e := fixtureSeedPasswordHash()
 	if e != nil {
 		t.Fatal(fixtureFailure("PASSWORD_HASH", e))
 	}
