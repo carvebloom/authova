@@ -20,6 +20,10 @@ func (t *tx) RecoveryBatch(kind domain.RecoveryFact, after string, limit int) (d
 		table = "refresh_families"
 	case domain.RecoveryFlows:
 		table = "flows"
+	case domain.RecoveryOrganizationMembers:
+		table = "organization_members"
+	case domain.RecoveryOrganizationAdmissions:
+		table = "organization_client_admissions"
 	default:
 		return out, domain.ErrInvalid
 	}
@@ -81,6 +85,24 @@ func (t *tx) RecoveryBatch(kind domain.RecoveryFact, after string, limit int) (d
 				}
 				changed = true
 			}
+		}
+		if kind == domain.RecoveryOrganizationMembers || kind == domain.RecoveryOrganizationAdmissions {
+			if !t.write {
+				return out, domain.ErrForbidden
+			}
+			state := "disabled"
+			if kind == domain.RecoveryOrganizationAdmissions {
+				state = "revoked"
+			}
+			r, e := t.sql.ExecContext(t.ctx, t.store.bind("UPDATE "+table+" SET status=?,config_version=config_version+1 WHERE app_id=? AND id=? AND status<>?"), state, t.app, id, state)
+			if e != nil {
+				return out, classify(e)
+			}
+			n, e := r.RowsAffected()
+			if e != nil {
+				return out, classify(e)
+			}
+			changed = n > 0
 		}
 		out.Scanned++
 		out.After = id

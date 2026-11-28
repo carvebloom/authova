@@ -170,3 +170,9 @@ Ent235文件与整条Proto/OpenAPI/SDK/TS --check均0；测试profile脚本9控�
 进程边界检查均0。两次API生成首败（离线缺oapi固定工具、漏新schema清单）保留，
 分别补固定v2.8.0工具和Proto document schemas后生成检查才通过。
 未跑DB用例、浏览器、全CI或部署；物理extension的实际Atlas零diff与表达式形状仍待窗口。
+
+恢复补件：既有离线QuarantineRecoveredIdentities在组织域App围栏事务里先停用组织并递增版本，
+并用现有closed RecoveryFact分页循环禁用组织成员、撤销RP准入；只变更尚未隔离的行，
+断点续做不重复递增。报表独立列出两个计数。用户凭据恢复不恢复组织准入，
+需要目录与RP逐项重新批准。DB用例已加入这两个维护batch的首遍/重复遍及状态断言，
+仍待独立双库实际执行；没有操作任何线上恢复或数据。

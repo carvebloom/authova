@@ -326,6 +326,46 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 		if called || !errors.Is(blockedErr, context.DeadlineExceeded) {
 			t.Fatal("concurrent organization writer bypassed lock/cancellation", blockedErr)
 		}
+		patch(base, map[string]any{"status": "disabled", "config_version": 2, "reason": "owned offline recovery fence"}, 200)
+		for _, kind := range []domain.RecoveryFact{domain.RecoveryOrganizationMembers, domain.RecoveryOrganizationAdmissions} {
+			for pass := 0; pass < 2; pass++ {
+				if e = f.store.App(ctx, scope, true, func(tx ports.AppTx) error {
+					batch, e := tx.RecoveryBatch(kind, "", 100)
+					if e != nil {
+						return e
+					}
+					if (pass == 0 && batch.Changed < 1) || (pass == 1 && batch.Changed != 0) {
+						return errors.New("organization recovery batch did not fence exactly once")
+					}
+					return nil
+				}); e != nil {
+					t.Fatal(e)
+				}
+			}
+		}
+		if e = f.store.App(ctx, scope, false, func(tx ports.AppTx) error {
+			member, e := tx.OrganizationMember(second.ID)
+			if e != nil {
+				return e
+			}
+			if member.Status != "disabled" {
+				return errors.New("recovered organization member remained active")
+			}
+			original, e := tx.OrganizationMember(user.ID)
+			if e != nil {
+				return e
+			}
+			grant, e := tx.OrganizationAdmission(original.ID, copyFixture.client.ClientID)
+			if e != nil {
+				return e
+			}
+			if grant.Status != "revoked" {
+				return errors.New("recovered RP admission remained active")
+			}
+			return nil
+		}); e != nil {
+			t.Fatal(e)
+		}
 
 	})
 }
