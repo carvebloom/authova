@@ -2,12 +2,14 @@
 
 Apache-2.0 multi-App identity service: OAuth2/OIDC, password/OTP/MFA/Passkey,
 external identities, Agent identities/delegation, administration and read-only queries.
-No enterprise organization model or general-purpose permission engine is included.
+The organization directory is a schema-v2 implementation candidate, not yet deployed;
+see [scope and qualification](docs/technical-design/15-team-organizations.md).
+No general-purpose business permission engine is included.
 
 This is a **fresh Authova monorepo**. It preserves the three
 source workspaces including their uncommitted query API, SDK, CLI, MCP and Skill.
-Core and Console run on Kratos; all 63 management/query operations use generated
-Proto bindings, ordinary repositories use 28 Ent mappings, and reviewed dual-dialect
+Core and Console run on Kratos; management/query operations use generated
+Proto bindings, ordinary repositories use Ent mappings, and reviewed dual-dialect
 migrations execute through OSS Atlas. See the validation report for verified gates
 and remaining acceptance limits.
 
@@ -41,6 +43,8 @@ issuers, identities and keys are outside this repository migration.
 
 Schema engineering: [Ent → Atlas review planning](docs/migration/SCHEMA-PLANNING.md), including compound constraints, protected-object fingerprints and dual-dialect upgrade rehearsals.
 
-Current database schema is the unpublished **v1** baseline (`001_initial.sql`), including bounded delivery diagnostics. The next reviewed migration is 002. [Versioning and prior test instances](docs/migration/VERSIONING.md).
+The v1 baseline (`001_initial.sql`) remains unchanged. This branch adds the
+**v2 candidate** `002_organizations.sql`; its dual-dialect runtime/upgrade qualification
+is pending. Old v1 binaries refuse a v2 database; this is not a same-schema rollout. [Versioning and prior test instances](docs/migration/VERSIONING.md).
 
 Error handling: [organization v1.0.1 mappings and exceptions](docs/go-error-handling.md), [validation](docs/go-errors-validation.md).

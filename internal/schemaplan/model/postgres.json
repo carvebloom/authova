@@ -1055,5 +1055,307 @@
       "app_id",
       "id"
     ]
+  },
+  "organization_client_admissions": {
+    "checks": {
+      "org_admissions_status_check": "status IN ('active','revoked')",
+      "org_admissions_version_check": "config_version > 0"
+    },
+    "columns": {},
+    "foreign_keys": [
+      {
+        "columns": [
+          "app_id",
+          "organization_id",
+          "member_id"
+        ],
+        "name": "org_admissions_member_fkey",
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "references": [
+          "app_id",
+          "organization_id",
+          "id"
+        ],
+        "table": "organization_members"
+      },
+      {
+        "columns": [
+          "app_id",
+          "client_id"
+        ],
+        "name": "org_admissions_client_fkey",
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "references": [
+          "app_id",
+          "client_id"
+        ],
+        "table": "clients"
+      }
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "app_id",
+          "member_id",
+          "client_id"
+        ],
+        "descending": [
+          false,
+          false,
+          false
+        ],
+        "ent_index": "org_admissions_member_client_key",
+        "name": "org_admissions_member_client_key",
+        "predicate": "",
+        "unique": true
+      },
+      {
+        "columns": [
+          "app_id",
+          "organization_id",
+          "member_id"
+        ],
+        "descending": [
+          false,
+          false,
+          false
+        ],
+        "ent_index": "org_admissions_org_member",
+        "name": "org_admissions_org_member",
+        "predicate": "",
+        "unique": false
+      }
+    ],
+    "primary_key": [
+      "app_id",
+      "id"
+    ]
+  },
+  "organization_members": {
+    "checks": {
+      "org_members_role_check": "role IN ('owner','admin','member')",
+      "org_members_status_check": "status IN ('active','disabled')",
+      "org_members_version_check": "config_version > 0"
+    },
+    "columns": {},
+    "foreign_keys": [
+      {
+        "columns": [
+          "app_id",
+          "organization_id"
+        ],
+        "name": "org_members_org_fkey",
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "references": [
+          "app_id",
+          "id"
+        ],
+        "table": "organizations"
+      },
+      {
+        "columns": [
+          "app_id",
+          "user_id"
+        ],
+        "name": "org_members_user_fkey",
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "references": [
+          "app_id",
+          "id"
+        ],
+        "table": "users"
+      }
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "app_id",
+          "user_id"
+        ],
+        "descending": [
+          false,
+          false
+        ],
+        "ent_index": "org_members_user_key",
+        "name": "org_members_user_key",
+        "predicate": "",
+        "unique": true
+      },
+      {
+        "columns": [
+          "app_id",
+          "organization_id",
+          "id"
+        ],
+        "descending": [
+          false,
+          false,
+          false
+        ],
+        "ent_index": "org_members_org_id_key",
+        "name": "org_members_org_id_key",
+        "predicate": "",
+        "unique": true
+      }
+    ],
+    "primary_key": [
+      "app_id",
+      "id"
+    ]
+  },
+  "organization_tokens": {
+    "checks": {},
+    "columns": {},
+    "foreign_keys": [
+      {
+        "columns": [
+          "app_id",
+          "token_id"
+        ],
+        "name": "org_tokens_token_fkey",
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "references": [
+          "app_id",
+          "id"
+        ],
+        "table": "access_tokens"
+      },
+      {
+        "columns": [
+          "app_id",
+          "organization_id",
+          "member_id"
+        ],
+        "name": "org_tokens_member_fkey",
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "references": [
+          "app_id",
+          "organization_id",
+          "id"
+        ],
+        "table": "organization_members"
+      },
+      {
+        "columns": [
+          "app_id",
+          "admission_id"
+        ],
+        "name": "org_tokens_admission_fkey",
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "references": [
+          "app_id",
+          "id"
+        ],
+        "table": "organization_client_admissions"
+      }
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "app_id",
+          "organization_id",
+          "member_id"
+        ],
+        "descending": [
+          false,
+          false,
+          false
+        ],
+        "ent_index": "org_tokens_org_member",
+        "name": "org_tokens_org_member",
+        "predicate": "",
+        "unique": false
+      },
+      {
+        "columns": [
+          "app_id",
+          "admission_id"
+        ],
+        "descending": [
+          false,
+          false
+        ],
+        "ent_index": "org_tokens_admission",
+        "name": "org_tokens_admission",
+        "predicate": "",
+        "unique": false
+      }
+    ],
+    "primary_key": [
+      "app_id",
+      "token_id"
+    ]
+  },
+  "organizations": {
+    "checks": {
+      "organizations_identity_check": "id <> app_id",
+      "organizations_status_check": "status IN ('pending_bootstrap','active','disabled')",
+      "organizations_version_check": "config_version > 0"
+    },
+    "columns": {},
+    "foreign_keys": [
+      {
+        "columns": [
+          "app_id"
+        ],
+        "name": "organizations_app_id_fkey",
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "references": [
+          "id"
+        ],
+        "table": "apps"
+      }
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "app_id"
+        ],
+        "descending": [
+          false
+        ],
+        "ent_index": "organizations_app_id_key",
+        "name": "organizations_app_id_key",
+        "predicate": "",
+        "unique": true
+      },
+      {
+        "columns": [
+          "slug"
+        ],
+        "descending": [
+          false
+        ],
+        "ent_index": "organizations_slug_key",
+        "name": "organizations_slug_key",
+        "predicate": "",
+        "unique": true
+      },
+      {
+        "columns": [
+          "app_id",
+          "id"
+        ],
+        "descending": [
+          false,
+          false
+        ],
+        "ent_index": "organizations_app_id_id_key",
+        "name": "organizations_app_id_id_key",
+        "predicate": "",
+        "unique": true
+      }
+    ],
+    "primary_key": [
+      "id"
+    ]
   }
 }

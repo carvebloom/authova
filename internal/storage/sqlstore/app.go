@@ -22,6 +22,7 @@ import (
 	"github.com/carvebloom/authova/internal/ent/session"
 	"github.com/carvebloom/authova/internal/ent/signingkey"
 	"github.com/carvebloom/authova/internal/ent/user"
+	"strings"
 	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
@@ -388,7 +389,7 @@ func (t *tx) ActiveToken(id string) (domain.Token, error) {
 	var tok domain.Token
 	var b, sessionData []byte
 	var requiresMFA int
-	e := t.one("SELECT x.payload,a.require_mfa,CASE WHEN a.require_mfa=1 AND x.user_id IS NOT NULL THEN s.payload ELSE NULL END FROM access_tokens x JOIN apps a ON a.id=x.app_id JOIN clients c ON c.app_id=x.app_id AND c.client_id=x.client_id LEFT JOIN users u ON u.app_id=x.app_id AND u.id=x.user_id LEFT JOIN sessions s ON s.app_id=x.app_id AND s.id=x.session_id LEFT JOIN refresh_families f ON f.app_id=x.app_id AND f.id=x.family_id "+agentJoins+" WHERE x.app_id=? AND x.id=? AND x.revoked=0 AND x.expires_at>? AND a.status='active' AND c.status='active' AND (x.user_id IS NULL OR (u.status='active' AND s.status='active' AND s.expires_at>? AND s.session_epoch=u.session_epoch AND s.user_id=u.id)) AND (x.family_id IS NULL OR (f.revoked=0 AND f.expires_at>? AND f.client_id=x.client_id AND f.session_id=x.session_id)) AND "+agentLiveness, t.app, id, time.Now().Unix(), time.Now().Unix(), time.Now().Unix()).Scan(&b, &requiresMFA, &sessionData)
+	e := t.one("SELECT x.payload,a.require_mfa,CASE WHEN a.require_mfa=1 AND x.user_id IS NOT NULL THEN s.payload ELSE NULL END FROM access_tokens x JOIN apps a ON a.id=x.app_id JOIN clients c ON c.app_id=x.app_id AND c.client_id=x.client_id LEFT JOIN users u ON u.app_id=x.app_id AND u.id=x.user_id LEFT JOIN sessions s ON s.app_id=x.app_id AND s.id=x.session_id LEFT JOIN refresh_families f ON f.app_id=x.app_id AND f.id=x.family_id "+agentJoins+organizationJoins+" WHERE x.app_id=? AND x.id=? AND x.revoked=0 AND x.expires_at>? AND a.status='active' AND c.status='active' AND (x.user_id IS NULL OR (u.status='active' AND s.status='active' AND s.expires_at>? AND s.session_epoch=u.session_epoch AND s.user_id=u.id)) AND (x.family_id IS NULL OR (f.revoked=0 AND f.expires_at>? AND f.client_id=x.client_id AND f.session_id=x.session_id)) AND "+agentLiveness+" AND "+strings.ReplaceAll(organizationLiveness, "issued.", "c."), t.app, id, time.Now().Unix(), time.Now().Unix(), time.Now().Unix()).Scan(&b, &requiresMFA, &sessionData)
 	if e != nil {
 		return tok, classify(e)
 	}

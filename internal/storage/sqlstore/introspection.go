@@ -58,7 +58,7 @@ func (t *tx) scanIntrospection(row introspectionRow) (domain.Client, domain.Toke
 const introspectionQuery = `SELECT c.payload,c.status,x.id,x.client_id,x.user_id,x.session_id,x.expires_at,a.require_mfa,a.key_epoch,ab.agent_id,ab.installation_id,ab.grant_id,ab.tenant_id,ab.mode,ab.user_id,ab.agent_version,ab.installation_version,ab.grant_version,
  CASE WHEN x.id IS NOT NULL AND x.revoked=0 AND x.expires_at>? AND a.status='active' AND issued.status='active'
  AND (x.user_id IS NULL OR (u.status='active' AND s.status='active' AND s.expires_at>? AND s.session_epoch=u.session_epoch AND s.user_id=u.id))
-	AND (x.family_id IS NULL OR (f.revoked=0 AND f.expires_at>? AND f.client_id=x.client_id AND f.session_id=x.session_id)) AND ` + agentLiveness + ` THEN 1 ELSE 0 END,
+	AND (x.family_id IS NULL OR (f.revoked=0 AND f.expires_at>? AND f.client_id=x.client_id AND f.session_id=x.session_id)) AND ` + agentLiveness + ` AND ` + organizationLiveness + ` THEN 1 ELSE 0 END,
  CASE WHEN a.require_mfa=1 AND x.user_id IS NOT NULL THEN s.payload ELSE NULL END
  FROM clients c JOIN apps a ON a.id=c.app_id
  LEFT JOIN access_tokens x ON x.app_id=c.app_id AND x.id=?
@@ -66,7 +66,7 @@ const introspectionQuery = `SELECT c.payload,c.status,x.id,x.client_id,x.user_id
  LEFT JOIN users u ON u.app_id=x.app_id AND u.id=x.user_id
  LEFT JOIN sessions s ON s.app_id=x.app_id AND s.id=x.session_id
  LEFT JOIN refresh_families f ON f.app_id=x.app_id AND f.id=x.family_id
-` + agentJoins + ` WHERE c.app_id=? AND c.client_id=?`
+` + agentJoins + organizationJoins + ` WHERE c.app_id=? AND c.client_id=?`
 
 // All predicates are fixed SQL constants. Agent configuration and revocation
 // share the primary statement used for ordinary token liveness, with no positive
@@ -95,3 +95,12 @@ func (t *tx) tokenMFA(required bool, userID, sessionID string, data []byte) (boo
 	}
 	return session.ID == sessionID && session.UserID == userID && session.MFATime > 0, nil
 }
+
+const organizationJoins = ` LEFT JOIN organizations og ON og.app_id=x.app_id
+ LEFT JOIN organization_tokens ot ON ot.app_id=x.app_id AND ot.token_id=x.id
+ LEFT JOIN organization_members om ON om.app_id=ot.app_id AND om.organization_id=ot.organization_id AND om.id=ot.member_id
+ LEFT JOIN organization_client_admissions oa ON oa.app_id=ot.app_id AND oa.id=ot.admission_id `
+const organizationLiveness = `(og.id IS NULL OR (issued.client_id=CONCAT('avm_',a.app_key)) OR
+ (ot.token_id IS NOT NULL AND og.id=ot.organization_id AND og.status='active' AND om.status='active' AND oa.status='active'
+ AND om.user_id=x.user_id AND oa.member_id=om.id AND oa.organization_id=og.id AND oa.client_id=x.client_id
+ AND ot.organization_version=og.config_version AND ot.member_version=om.config_version AND ot.admission_version=oa.config_version))`

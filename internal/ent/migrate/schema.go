@@ -409,6 +409,123 @@ var (
 			},
 		},
 	}
+	// OrganizationsColumns holds the columns for the "organizations" table.
+	OrganizationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "slug", Type: field.TypeString, Size: 63, SchemaType: map[string]string{"mysql": "varchar(63)", "postgres": "character varying(63)"}},
+		{Name: "name", Type: field.TypeString, Size: 200, SchemaType: map[string]string{"mysql": "varchar(200)", "postgres": "character varying(200)"}},
+		{Name: "status", Type: field.TypeString, Size: 24, SchemaType: map[string]string{"mysql": "varchar(24)", "postgres": "character varying(24)"}},
+		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
+	}
+	// OrganizationsTable holds the schema information for the "organizations" table.
+	OrganizationsTable = &schema.Table{
+		Name:       "organizations",
+		Columns:    OrganizationsColumns,
+		PrimaryKey: []*schema.Column{OrganizationsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "organizations_app_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{OrganizationsColumns[1]},
+			},
+			{
+				Name:    "organizations_slug_key",
+				Unique:  true,
+				Columns: []*schema.Column{OrganizationsColumns[2]},
+			},
+			{
+				Name:    "organizations_app_id_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{OrganizationsColumns[1], OrganizationsColumns[0]},
+			},
+		},
+	}
+	// OrganizationClientAdmissionsColumns holds the columns for the "organization_client_admissions" table.
+	OrganizationClientAdmissionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "organization_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "member_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
+		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
+		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
+	}
+	// OrganizationClientAdmissionsTable holds the schema information for the "organization_client_admissions" table.
+	OrganizationClientAdmissionsTable = &schema.Table{
+		Name:       "organization_client_admissions",
+		Columns:    OrganizationClientAdmissionsColumns,
+		PrimaryKey: []*schema.Column{OrganizationClientAdmissionsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "org_admissions_member_client_key",
+				Unique:  true,
+				Columns: []*schema.Column{OrganizationClientAdmissionsColumns[1], OrganizationClientAdmissionsColumns[3], OrganizationClientAdmissionsColumns[4]},
+			},
+			{
+				Name:    "org_admissions_org_member",
+				Unique:  false,
+				Columns: []*schema.Column{OrganizationClientAdmissionsColumns[1], OrganizationClientAdmissionsColumns[2], OrganizationClientAdmissionsColumns[3]},
+			},
+		},
+	}
+	// OrganizationMembersColumns holds the columns for the "organization_members" table.
+	OrganizationMembersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "organization_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "role", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
+		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
+		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
+	}
+	// OrganizationMembersTable holds the schema information for the "organization_members" table.
+	OrganizationMembersTable = &schema.Table{
+		Name:       "organization_members",
+		Columns:    OrganizationMembersColumns,
+		PrimaryKey: []*schema.Column{OrganizationMembersColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "org_members_user_key",
+				Unique:  true,
+				Columns: []*schema.Column{OrganizationMembersColumns[1], OrganizationMembersColumns[3]},
+			},
+			{
+				Name:    "org_members_org_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{OrganizationMembersColumns[1], OrganizationMembersColumns[2], OrganizationMembersColumns[0]},
+			},
+		},
+	}
+	// OrganizationTokensColumns holds the columns for the "organization_tokens" table.
+	OrganizationTokensColumns = []*schema.Column{
+		{Name: "token_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "organization_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "member_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "admission_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "organization_version", Type: field.TypeInt64},
+		{Name: "member_version", Type: field.TypeInt64},
+		{Name: "admission_version", Type: field.TypeInt64},
+	}
+	// OrganizationTokensTable holds the schema information for the "organization_tokens" table.
+	OrganizationTokensTable = &schema.Table{
+		Name:       "organization_tokens",
+		Columns:    OrganizationTokensColumns,
+		PrimaryKey: []*schema.Column{OrganizationTokensColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "org_tokens_org_member",
+				Unique:  false,
+				Columns: []*schema.Column{OrganizationTokensColumns[1], OrganizationTokensColumns[2], OrganizationTokensColumns[3]},
+			},
+			{
+				Name:    "org_tokens_admission",
+				Unique:  false,
+				Columns: []*schema.Column{OrganizationTokensColumns[1], OrganizationTokensColumns[4]},
+			},
+		},
+	}
 	// OutboxColumns holds the columns for the "outbox" table.
 	OutboxColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
@@ -639,6 +756,10 @@ var (
 		ClientsTable,
 		OauthConsentsTable,
 		OperatorsTable,
+		OrganizationsTable,
+		OrganizationClientAdmissionsTable,
+		OrganizationMembersTable,
+		OrganizationTokensTable,
 		OutboxTable,
 		PasskeysTable,
 		PasskeyCeremoniesTable,
@@ -702,6 +823,9 @@ func init() {
 	}
 	OperatorsTable.Annotation = &entsql.Annotation{
 		Table: "operators",
+	}
+	OrganizationTokensTable.Annotation = &entsql.Annotation{
+		Table: "organization_tokens",
 	}
 	OutboxTable.Annotation = &entsql.Annotation{
 		Table: "outbox",

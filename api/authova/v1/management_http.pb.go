@@ -2327,3 +2327,410 @@ func (c *AppInventoryHTTPClientImpl) ListApps(ctx context.Context, in *ListAppsR
 	}
 	return &out, nil
 }
+
+const OperationOrganizationsChangeOrganization = "/authova.management.v1.Organizations/ChangeOrganization"
+const OperationOrganizationsCreateOrganization = "/authova.management.v1.Organizations/CreateOrganization"
+const OperationOrganizationsGetOrganization = "/authova.management.v1.Organizations/GetOrganization"
+const OperationOrganizationsGetOrganizationAdmission = "/authova.management.v1.Organizations/GetOrganizationAdmission"
+const OperationOrganizationsGetOrganizationMember = "/authova.management.v1.Organizations/GetOrganizationMember"
+const OperationOrganizationsListOrganizationMembers = "/authova.management.v1.Organizations/ListOrganizationMembers"
+const OperationOrganizationsListOrganizations = "/authova.management.v1.Organizations/ListOrganizations"
+const OperationOrganizationsSetOrganizationAdmission = "/authova.management.v1.Organizations/SetOrganizationAdmission"
+const OperationOrganizationsSetOrganizationMember = "/authova.management.v1.Organizations/SetOrganizationMember"
+
+type OrganizationsHTTPServer interface {
+	ChangeOrganization(context.Context, *ChangeOrganizationRequest) (*Organization, error)
+	CreateOrganization(context.Context, *CreateOrganizationRequest) (*OrganizationResult, error)
+	GetOrganization(context.Context, *GetOrganizationRequest) (*OrganizationResult, error)
+	GetOrganizationAdmission(context.Context, *GetOrganizationAdmissionRequest) (*OrganizationClientAdmission, error)
+	GetOrganizationMember(context.Context, *GetOrganizationMemberRequest) (*OrganizationMember, error)
+	ListOrganizationMembers(context.Context, *ListOrganizationMembersRequest) (*OrganizationMemberPage, error)
+	ListOrganizations(context.Context, *ListOrganizationsRequest) (*OrganizationPage, error)
+	SetOrganizationAdmission(context.Context, *SetOrganizationAdmissionRequest) (*OrganizationClientAdmission, error)
+	SetOrganizationMember(context.Context, *SetOrganizationMemberRequest) (*OrganizationMember, error)
+}
+
+func RegisterOrganizationsHTTPServer(s *http.Server, srv OrganizationsHTTPServer) {
+	r := s.Route("/")
+	r.Handle("GET", "/api/v1/organizations", _Organizations_ListOrganizations0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/organizations", _Organizations_CreateOrganization0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/organizations/{organization_id}", _Organizations_GetOrganization0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/organizations/{organization_id}", _Organizations_ChangeOrganization0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/organizations/{organization_id}/members", _Organizations_ListOrganizationMembers0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/organizations/{organization_id}/members/{user_id}", _Organizations_GetOrganizationMember0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/organizations/{organization_id}/members/{user_id}", _Organizations_SetOrganizationMember0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/organizations/{organization_id}/members/{user_id}/clients/{client_id}", _Organizations_GetOrganizationAdmission0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/organizations/{organization_id}/members/{user_id}/clients/{client_id}", _Organizations_SetOrganizationAdmission0_HTTP_Handler(srv))
+}
+
+func _Organizations_ListOrganizations0_HTTP_Handler(srv OrganizationsHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListOrganizationsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationOrganizationsListOrganizations)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListOrganizations(ctx, req.(*ListOrganizationsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*OrganizationPage)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _Organizations_CreateOrganization0_HTTP_Handler(srv OrganizationsHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CreateOrganizationRequest
+		if err := ctx.Bind(&in.Body); err != nil {
+			return err
+		}
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationOrganizationsCreateOrganization)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CreateOrganization(ctx, req.(*CreateOrganizationRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*OrganizationResult)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _Organizations_GetOrganization0_HTTP_Handler(srv OrganizationsHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetOrganizationRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationOrganizationsGetOrganization)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetOrganization(ctx, req.(*GetOrganizationRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*OrganizationResult)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _Organizations_ChangeOrganization0_HTTP_Handler(srv OrganizationsHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ChangeOrganizationRequest
+		if err := ctx.Bind(&in.Body); err != nil {
+			return err
+		}
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationOrganizationsChangeOrganization)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ChangeOrganization(ctx, req.(*ChangeOrganizationRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*Organization)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _Organizations_ListOrganizationMembers0_HTTP_Handler(srv OrganizationsHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListOrganizationMembersRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationOrganizationsListOrganizationMembers)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListOrganizationMembers(ctx, req.(*ListOrganizationMembersRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*OrganizationMemberPage)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _Organizations_GetOrganizationMember0_HTTP_Handler(srv OrganizationsHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetOrganizationMemberRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationOrganizationsGetOrganizationMember)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetOrganizationMember(ctx, req.(*GetOrganizationMemberRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*OrganizationMember)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _Organizations_SetOrganizationMember0_HTTP_Handler(srv OrganizationsHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SetOrganizationMemberRequest
+		if err := ctx.Bind(&in.Body); err != nil {
+			return err
+		}
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationOrganizationsSetOrganizationMember)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.SetOrganizationMember(ctx, req.(*SetOrganizationMemberRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*OrganizationMember)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _Organizations_GetOrganizationAdmission0_HTTP_Handler(srv OrganizationsHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in GetOrganizationAdmissionRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationOrganizationsGetOrganizationAdmission)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.GetOrganizationAdmission(ctx, req.(*GetOrganizationAdmissionRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*OrganizationClientAdmission)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _Organizations_SetOrganizationAdmission0_HTTP_Handler(srv OrganizationsHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SetOrganizationAdmissionRequest
+		if err := ctx.Bind(&in.Body); err != nil {
+			return err
+		}
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationOrganizationsSetOrganizationAdmission)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.SetOrganizationAdmission(ctx, req.(*SetOrganizationAdmissionRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*OrganizationClientAdmission)
+		return ctx.Result(200, reply)
+	}
+}
+
+type OrganizationsHTTPClient interface {
+	ChangeOrganization(ctx context.Context, req *ChangeOrganizationRequest, opts ...http.CallOption) (rsp *Organization, err error)
+	CreateOrganization(ctx context.Context, req *CreateOrganizationRequest, opts ...http.CallOption) (rsp *OrganizationResult, err error)
+	GetOrganization(ctx context.Context, req *GetOrganizationRequest, opts ...http.CallOption) (rsp *OrganizationResult, err error)
+	GetOrganizationAdmission(ctx context.Context, req *GetOrganizationAdmissionRequest, opts ...http.CallOption) (rsp *OrganizationClientAdmission, err error)
+	GetOrganizationMember(ctx context.Context, req *GetOrganizationMemberRequest, opts ...http.CallOption) (rsp *OrganizationMember, err error)
+	ListOrganizationMembers(ctx context.Context, req *ListOrganizationMembersRequest, opts ...http.CallOption) (rsp *OrganizationMemberPage, err error)
+	ListOrganizations(ctx context.Context, req *ListOrganizationsRequest, opts ...http.CallOption) (rsp *OrganizationPage, err error)
+	SetOrganizationAdmission(ctx context.Context, req *SetOrganizationAdmissionRequest, opts ...http.CallOption) (rsp *OrganizationClientAdmission, err error)
+	SetOrganizationMember(ctx context.Context, req *SetOrganizationMemberRequest, opts ...http.CallOption) (rsp *OrganizationMember, err error)
+}
+
+type OrganizationsHTTPClientImpl struct {
+	cc *http.Client
+}
+
+func NewOrganizationsHTTPClient(client *http.Client) OrganizationsHTTPClient {
+	return &OrganizationsHTTPClientImpl{client}
+}
+
+func (c *OrganizationsHTTPClientImpl) ChangeOrganization(ctx context.Context, in *ChangeOrganizationRequest, opts ...http.CallOption) (*Organization, error) {
+	var out Organization
+	pattern := "/api/v1/organizations/{organization_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams(), http.WithOmitFields("body"))
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationOrganizationsChangeOrganization),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in.Body, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *OrganizationsHTTPClientImpl) CreateOrganization(ctx context.Context, in *CreateOrganizationRequest, opts ...http.CallOption) (*OrganizationResult, error) {
+	var out OrganizationResult
+	pattern := "/api/v1/organizations"
+	path := http.BuildPath(pattern, in, http.WithQueryParams(), http.WithOmitFields("body"))
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationOrganizationsCreateOrganization),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in.Body, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *OrganizationsHTTPClientImpl) GetOrganization(ctx context.Context, in *GetOrganizationRequest, opts ...http.CallOption) (*OrganizationResult, error) {
+	var out OrganizationResult
+	pattern := "/api/v1/organizations/{organization_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationOrganizationsGetOrganization),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *OrganizationsHTTPClientImpl) GetOrganizationAdmission(ctx context.Context, in *GetOrganizationAdmissionRequest, opts ...http.CallOption) (*OrganizationClientAdmission, error) {
+	var out OrganizationClientAdmission
+	pattern := "/api/v1/organizations/{organization_id}/members/{user_id}/clients/{client_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationOrganizationsGetOrganizationAdmission),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *OrganizationsHTTPClientImpl) GetOrganizationMember(ctx context.Context, in *GetOrganizationMemberRequest, opts ...http.CallOption) (*OrganizationMember, error) {
+	var out OrganizationMember
+	pattern := "/api/v1/organizations/{organization_id}/members/{user_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationOrganizationsGetOrganizationMember),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *OrganizationsHTTPClientImpl) ListOrganizationMembers(ctx context.Context, in *ListOrganizationMembersRequest, opts ...http.CallOption) (*OrganizationMemberPage, error) {
+	var out OrganizationMemberPage
+	pattern := "/api/v1/organizations/{organization_id}/members"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationOrganizationsListOrganizationMembers),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *OrganizationsHTTPClientImpl) ListOrganizations(ctx context.Context, in *ListOrganizationsRequest, opts ...http.CallOption) (*OrganizationPage, error) {
+	var out OrganizationPage
+	pattern := "/api/v1/organizations"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationOrganizationsListOrganizations),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *OrganizationsHTTPClientImpl) SetOrganizationAdmission(ctx context.Context, in *SetOrganizationAdmissionRequest, opts ...http.CallOption) (*OrganizationClientAdmission, error) {
+	var out OrganizationClientAdmission
+	pattern := "/api/v1/organizations/{organization_id}/members/{user_id}/clients/{client_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams(), http.WithOmitFields("body"))
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationOrganizationsSetOrganizationAdmission),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in.Body, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *OrganizationsHTTPClientImpl) SetOrganizationMember(ctx context.Context, in *SetOrganizationMemberRequest, opts ...http.CallOption) (*OrganizationMember, error) {
+	var out OrganizationMember
+	pattern := "/api/v1/organizations/{organization_id}/members/{user_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams(), http.WithOmitFields("body"))
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationOrganizationsSetOrganizationMember),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in.Body, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}

@@ -16,15 +16,16 @@ import (
 
 type transactionKey struct{}
 type requestContext struct {
-	Tx             ports.AppTx
-	Introspection  ports.IntrospectionReader
-	App            domain.App
-	ClientID       string
-	Cookie         string
-	Failure        error
-	InstallationID string
-	Resource       string
-	AgentBinding   *domain.AgentTokenBinding
+	OrganizationAdmission *domain.OrganizationAdmission
+	Tx                    ports.AppTx
+	Introspection         ports.IntrospectionReader
+	App                   domain.App
+	ClientID              string
+	Cookie                string
+	Failure               error
+	InstallationID        string
+	Resource              string
+	AgentBinding          *domain.AgentTokenBinding
 }
 
 func WithTransaction(ctx context.Context, t ports.AppTx, app domain.App, client, cookie string) context.Context {
@@ -46,6 +47,7 @@ func dependency(ctx context.Context, e error) error {
 }
 
 type Request struct {
+	OrganizationAdmission                                                *domain.OrganizationAdmission
 	AgentGrantExpires                                                    int64
 	AgentInstallationID, AgentGrantID                                    string
 	ID, ClientID, RedirectURI, State, Nonce, UserID, SessionID, FamilyID string

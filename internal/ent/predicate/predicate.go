@@ -63,6 +63,18 @@ type OAuthConsent func(*sql.Selector)
 // Operator is the predicate function for operator builders.
 type Operator func(*sql.Selector)
 
+// Organization is the predicate function for organization builders.
+type Organization func(*sql.Selector)
+
+// OrganizationClientAdmission is the predicate function for organizationclientadmission builders.
+type OrganizationClientAdmission func(*sql.Selector)
+
+// OrganizationMember is the predicate function for organizationmember builders.
+type OrganizationMember func(*sql.Selector)
+
+// OrganizationToken is the predicate function for organizationtoken builders.
+type OrganizationToken func(*sql.Selector)
+
 // OutboxMessage is the predicate function for outboxmessage builders.
 type OutboxMessage func(*sql.Selector)
 

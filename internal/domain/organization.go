@@ -5,37 +5,49 @@ import "slices"
 // Organization is a team directory, distinct from its dedicated App identity
 // realm. Existing Apps are not implicitly organizations or organization members.
 type Organization struct {
-	ID, Slug, Name, IdentityAppID, Status string
-	Version                               int64
+	ID            string `json:"id"`
+	Slug          string `json:"slug"`
+	Name          string `json:"name"`
+	IdentityAppID string `json:"identity_app_id"`
+	Status        string `json:"status"`
+	Version       int64  `json:"config_version"`
 }
 
-// OrganizationMember binds a directory entry to one ordinary App User. Email
-// addresses and platform Operator identities are never membership selectors.
+// OrganizationMember never links identities by email or platform Operator ID.
 type OrganizationMember struct {
-	ID, OrganizationID, AppID, UserID, Role, Status string
-	Version                                         int64
+	ID             string `json:"id"`
+	OrganizationID string `json:"organization_id"`
+	AppID          string `json:"app_id"`
+	UserID         string `json:"user_id"`
+	Role           string `json:"role"`
+	Status         string `json:"status"`
+	Version        int64  `json:"config_version"`
 }
 
-// OrganizationClientAdmission is an explicit member-to-RP admission. Its role
-// is not a business permission and it does not grant Authova management access.
+// OrganizationClientAdmission is RP admission, not business authorization.
 type OrganizationClientAdmission struct {
-	ID, OrganizationID, MemberID, AppID, ClientID, Status string
-	Version                                               int64
+	ID             string `json:"id"`
+	OrganizationID string `json:"organization_id"`
+	AppID          string `json:"app_id"`
+	MemberID       string `json:"member_id"`
+	ClientID       string `json:"client_id"`
+	Status         string `json:"status"`
+	Version        int64  `json:"config_version"`
 }
 
 // OrganizationAdmission is an internal issuance decision, NOT a JWT or public
 // claim contract. The future protocol adapter must not accept it from callers.
 type OrganizationAdmission struct {
-	OrganizationID, MemberID, ClientID, UserID           string
-	OrganizationVersion, MemberVersion, AdmissionVersion int64
+	OrganizationID, MemberID, ClientID, UserID, AdmissionID string
+	OrganizationVersion, MemberVersion, AdmissionVersion    int64
 }
 
 // AdmitOrganizationMember evaluates a consistent, authoritative primary-store
 // snapshot for an authenticated User and the exact RP. It performs no lookup or
 // authentication itself. Each code issue/exchange/refresh must acquire a fresh
 // snapshot in its own transaction; caching this decision would bypass revocation.
-// No protocol or management path uses this policy until persistence and those
-// transaction integrations have been implemented and verified.
+// Protocol callers must obtain the snapshot under the store organization lock;
+// this pure predicate does not itself authenticate a caller or acquire that lock.
 func AdmitOrganizationMember(o Organization, a App, u User, c Client, m OrganizationMember, g OrganizationClientAdmission) (OrganizationAdmission, error) {
 	deny := func() (OrganizationAdmission, error) { return OrganizationAdmission{}, ErrForbidden }
 	if o.ID == "" || o.IdentityAppID == "" || o.ID == o.IdentityAppID || o.Status != "active" || o.Version < 1 ||
@@ -61,7 +73,7 @@ func AdmitOrganizationMember(o Organization, a App, u User, c Client, m Organiza
 		return deny()
 	}
 	return OrganizationAdmission{
-		OrganizationID: o.ID, MemberID: m.ID, ClientID: c.ClientID, UserID: u.ID,
+		OrganizationID: o.ID, MemberID: m.ID, ClientID: c.ClientID, UserID: u.ID, AdmissionID: g.ID,
 		OrganizationVersion: o.Version, MemberVersion: m.Version, AdmissionVersion: g.Version,
 	}, nil
 }

@@ -16,7 +16,7 @@ func TestOrganizationAdmissionRequiresExactDirectoryAndRP(t *testing.T) {
 		member := m
 		member.Role = role
 		got, err := AdmitOrganizationMember(o, a, u, c, member, g)
-		want := OrganizationAdmission{OrganizationID: o.ID, MemberID: m.ID, ClientID: c.ClientID, UserID: u.ID, OrganizationVersion: 2, MemberVersion: 3, AdmissionVersion: 4}
+		want := OrganizationAdmission{OrganizationID: o.ID, MemberID: m.ID, ClientID: c.ClientID, UserID: u.ID, AdmissionID: g.ID, OrganizationVersion: 2, MemberVersion: 3, AdmissionVersion: 4}
 		if err != nil || got != want {
 			t.Fatalf("directory role %s did not produce exact identity/version binding: %v", role, err)
 		}

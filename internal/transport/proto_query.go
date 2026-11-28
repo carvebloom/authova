@@ -99,9 +99,11 @@ func decodeProtoQuery(r *http.Request, in any) error {
 
 var managementInputs = func() map[protoreflect.FullName]bool {
 	inputs := map[protoreflect.FullName]bool{}
-	methods := v1.File_api_authova_v1_management_proto.Services().ByName("Management").Methods()
-	for i := 0; i < methods.Len(); i++ {
-		inputs[methods.Get(i).Input().FullName()] = true
+	for _, service := range []protoreflect.Name{"Management", "Organizations"} {
+		methods := v1.File_api_authova_v1_management_proto.Services().ByName(service).Methods()
+		for i := 0; i < methods.Len(); i++ {
+			inputs[methods.Get(i).Input().FullName()] = true
+		}
 	}
 	return inputs
 }()
@@ -141,6 +143,7 @@ func (s *Server) protoQueryRouter(fallback http.Handler) http.Handler {
 	v1.RegisterQueryHTTPServer(h, &queryService{server: s})
 	v1.RegisterAppInventoryHTTPServer(h, &inventoryService{server: s})
 	v1.RegisterManagementHTTPServer(h, &managementService{server: s})
+	v1.RegisterOrganizationsHTTPServer(h, &organizationService{server: s})
 	h.HandlePrefix("/", fallback)
 	return managementSlashCompatibility(protoCompatibilityAliases(h, "authova.management.v1.AppInventory"))
 }

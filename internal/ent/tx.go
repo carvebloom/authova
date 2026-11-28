@@ -50,6 +50,14 @@ type Tx struct {
 	OAuthConsent *OAuthConsentClient
 	// Operator is the client for interacting with the Operator builders.
 	Operator *OperatorClient
+	// Organization is the client for interacting with the Organization builders.
+	Organization *OrganizationClient
+	// OrganizationClientAdmission is the client for interacting with the OrganizationClientAdmission builders.
+	OrganizationClientAdmission *OrganizationClientAdmissionClient
+	// OrganizationMember is the client for interacting with the OrganizationMember builders.
+	OrganizationMember *OrganizationMemberClient
+	// OrganizationToken is the client for interacting with the OrganizationToken builders.
+	OrganizationToken *OrganizationTokenClient
 	// OutboxMessage is the client for interacting with the OutboxMessage builders.
 	OutboxMessage *OutboxMessageClient
 	// Passkey is the client for interacting with the Passkey builders.
@@ -218,6 +226,10 @@ func (tx *Tx) init() {
 	tx.OAuthClient = NewOAuthClientClient(tx.config)
 	tx.OAuthConsent = NewOAuthConsentClient(tx.config)
 	tx.Operator = NewOperatorClient(tx.config)
+	tx.Organization = NewOrganizationClient(tx.config)
+	tx.OrganizationClientAdmission = NewOrganizationClientAdmissionClient(tx.config)
+	tx.OrganizationMember = NewOrganizationMemberClient(tx.config)
+	tx.OrganizationToken = NewOrganizationTokenClient(tx.config)
 	tx.OutboxMessage = NewOutboxMessageClient(tx.config)
 	tx.Passkey = NewPasskeyClient(tx.config)
 	tx.PasskeyCeremony = NewPasskeyCeremonyClient(tx.config)

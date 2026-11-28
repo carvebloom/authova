@@ -1,3 +1,27 @@
+# Organization schema-v2 candidate (2026-11-28)
+
+This branch adds `002_organizations.sql` in both dialects. It does not alter
+`001_initial.sql`, rewrite history or mutate any running database. Organization,
+member, client-admission and immutable token-version bindings have separate
+physical identities. Three App-scoped tables add FORCE RLS; the organization
+metadata table, like apps, remains platform metadata. The runtime requires a clean
+v2 catalog; old v1 binaries cannot start against v2.
+
+The implementation is not yet dual-dialect/upgrade qualified. Physical extensions
+are authored from the new DDL; Atlas inspection/diff of both actual fixture DBs
+must verify their constraint-expression normalization and complete graph. Do not
+publish based on static metadata or `go test` compile-only results.
+
+A release must rehearse actual v1 data -> v2 migration plus repeat migration,
+issuer/key/user/session continuity, and recovery without losing subsequent data.
+The existing same-schema old-image rollback cannot serve as that proof. No down
+migration/drop is authorized as an automatic recovery. A compatibility bridge
+release or separately reviewed backup/recovery strategy is required before formal
+promotion. The legacy `upgrade-gates.py` below is a historical proposed-v2 demo;
+it is not an executor for this real 002 and must not be run against a live fixture.
+
+The following v1 record is historical and unchanged:
+
 # Database versions: current unpublished v1
 
 User authorization on 2026-11-08 permits consolidating the four delivery diagnostic

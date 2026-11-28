@@ -31,6 +31,10 @@ import (
 	"github.com/carvebloom/authova/internal/ent/oauthclient"
 	"github.com/carvebloom/authova/internal/ent/oauthconsent"
 	"github.com/carvebloom/authova/internal/ent/operator"
+	"github.com/carvebloom/authova/internal/ent/organization"
+	"github.com/carvebloom/authova/internal/ent/organizationclientadmission"
+	"github.com/carvebloom/authova/internal/ent/organizationmember"
+	"github.com/carvebloom/authova/internal/ent/organizationtoken"
 	"github.com/carvebloom/authova/internal/ent/outboxmessage"
 	"github.com/carvebloom/authova/internal/ent/passkey"
 	"github.com/carvebloom/authova/internal/ent/passkeyceremony"
@@ -100,34 +104,38 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			accesstoken.Table:        accesstoken.ValidColumn,
-			admingrant.Table:         admingrant.ValidColumn,
-			agent.Table:              agent.ValidColumn,
-			agentgrant.Table:         agentgrant.ValidColumn,
-			agentinstallation.Table:  agentinstallation.ValidColumn,
-			agenttoken.Table:         agenttoken.ValidColumn,
-			app.Table:                app.ValidColumn,
-			auditevent.Table:         auditevent.ValidColumn,
-			authorizationcode.Table:  authorizationcode.ValidColumn,
-			challenge.Table:          challenge.ValidColumn,
-			connection.Table:         connection.ValidColumn,
-			externalidentity.Table:   externalidentity.ValidColumn,
-			flow.Table:               flow.ValidColumn,
-			idempotencyreceipt.Table: idempotencyreceipt.ValidColumn,
-			identifier.Table:         identifier.ValidColumn,
-			managementsession.Table:  managementsession.ValidColumn,
-			oauthclient.Table:        oauthclient.ValidColumn,
-			oauthconsent.Table:       oauthconsent.ValidColumn,
-			operator.Table:           operator.ValidColumn,
-			outboxmessage.Table:      outboxmessage.ValidColumn,
-			passkey.Table:            passkey.ValidColumn,
-			passkeyceremony.Table:    passkeyceremony.ValidColumn,
-			platformreceipt.Table:    platformreceipt.ValidColumn,
-			refreshfamily.Table:      refreshfamily.ValidColumn,
-			refreshtoken.Table:       refreshtoken.ValidColumn,
-			session.Table:            session.ValidColumn,
-			signingkey.Table:         signingkey.ValidColumn,
-			user.Table:               user.ValidColumn,
+			accesstoken.Table:                 accesstoken.ValidColumn,
+			admingrant.Table:                  admingrant.ValidColumn,
+			agent.Table:                       agent.ValidColumn,
+			agentgrant.Table:                  agentgrant.ValidColumn,
+			agentinstallation.Table:           agentinstallation.ValidColumn,
+			agenttoken.Table:                  agenttoken.ValidColumn,
+			app.Table:                         app.ValidColumn,
+			auditevent.Table:                  auditevent.ValidColumn,
+			authorizationcode.Table:           authorizationcode.ValidColumn,
+			challenge.Table:                   challenge.ValidColumn,
+			connection.Table:                  connection.ValidColumn,
+			externalidentity.Table:            externalidentity.ValidColumn,
+			flow.Table:                        flow.ValidColumn,
+			idempotencyreceipt.Table:          idempotencyreceipt.ValidColumn,
+			identifier.Table:                  identifier.ValidColumn,
+			managementsession.Table:           managementsession.ValidColumn,
+			oauthclient.Table:                 oauthclient.ValidColumn,
+			oauthconsent.Table:                oauthconsent.ValidColumn,
+			operator.Table:                    operator.ValidColumn,
+			organization.Table:                organization.ValidColumn,
+			organizationclientadmission.Table: organizationclientadmission.ValidColumn,
+			organizationmember.Table:          organizationmember.ValidColumn,
+			organizationtoken.Table:           organizationtoken.ValidColumn,
+			outboxmessage.Table:               outboxmessage.ValidColumn,
+			passkey.Table:                     passkey.ValidColumn,
+			passkeyceremony.Table:             passkeyceremony.ValidColumn,
+			platformreceipt.Table:             platformreceipt.ValidColumn,
+			refreshfamily.Table:               refreshfamily.ValidColumn,
+			refreshtoken.Table:                refreshtoken.ValidColumn,
+			session.Table:                     session.ValidColumn,
+			signingkey.Table:                  signingkey.ValidColumn,
+			user.Table:                        user.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

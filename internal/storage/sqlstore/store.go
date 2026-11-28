@@ -114,7 +114,7 @@ func (s *Store) CheckRuntime(ctx context.Context) error {
 	if s.dialect == "postgres" {
 		var protected int
 		e := s.db.QueryRowContext(ctx, `SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-		WHERE n.nspname='public' AND c.relname IN ('clients','users','identifiers','admin_grants','owner_locks','sessions','flows','codes','refresh_families','refresh_tokens','access_tokens','challenges','connections','external_identities','signing_keys','audit_events','idempotency','oauth_consents','passkeys','passkey_ceremonies','agents','agent_installations','agent_grants','agent_tokens')
+		WHERE n.nspname='public' AND c.relname IN ('clients','users','identifiers','admin_grants','owner_locks','sessions','flows','codes','refresh_families','refresh_tokens','access_tokens','challenges','connections','external_identities','signing_keys','audit_events','idempotency','oauth_consents','passkeys','passkey_ceremonies','agents','agent_installations','agent_grants','agent_tokens','organization_members','organization_client_admissions','organization_tokens')
 		AND c.relrowsecurity AND c.relforcerowsecurity AND
 		(SELECT count(*) FROM pg_policy p WHERE p.polrelid=c.oid)=1 AND
 		EXISTS(SELECT 1 FROM pg_policy p WHERE p.polrelid=c.oid AND p.polname='app_scope'
@@ -124,7 +124,7 @@ func (s *Store) CheckRuntime(ctx context.Context) error {
 		if e != nil {
 			return e
 		}
-		if protected != 24 {
+		if protected != 27 {
 			return errors.New("PostgreSQL runtime requires forced RLS on all App tables")
 		}
 	}
@@ -250,6 +250,11 @@ func (s *Store) transaction(ctx context.Context, app string, write bool, fn func
 		}
 	}
 	u := &tx{store: s, sql: t, ctx: ctx, app: app, write: write}
+	if write && app != "" {
+		if e = u.lockOrganization(); e != nil {
+			return e
+		}
+	}
 	if e = fn(u); e != nil {
 		return e
 	}

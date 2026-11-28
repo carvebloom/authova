@@ -1,6 +1,6 @@
 # 团队组织与管理 RP 增量契约
 
-状态：新增需求的实施设计及未集成领域规则；组织功能尚未上线。2026-11-28。
+状态：组织持久化/API/协议源码候选，待双库与生命周期验收；尚未上线。2026-11-28。
 源码基线：`6c151dad622b26eaf9ab76453ec6930c0ca3a890`。
 本需求扩展 13-v1-scope 的组织排除范围；既有版本的能力声明和历史验收不改变。
 
@@ -109,7 +109,7 @@ BFF 本地 session 上限为 `min(ID token exp, login time + 30 minutes)`；到�
 当前完成的是源码事实核查和增量契约，非组织功能实现、迁移、发布或成员授权。
 当前组织 ID / 专属 issuer / public client_id 均未发行；route 未由本方建立。
 
-## 领域规则阶段记录（非组织功能验收）
+## 574904 领域规则阶段历史记录（非最新集成能力）
 
 `internal/domain/organization.go` 已定义彼此独立的组织、App 用户成员和成员 RP 准入，
 并实现一致主库快照上的纯准入规则。只返回精确身份及版本，不输出业务角色。
@@ -124,3 +124,49 @@ BFF 本地 session 上限为 `min(ID token exp, login time + 30 minutes)`；到�
 `make test-discover` 退出 0，新增用例被既有 unit 选集发现；发现不冒充执行全选集。
 未启动任何 DB、网络或服务；未发行组织、成员、client 或签名证明。
 Hopcue 的 nil AdmissionVerifier => 503 保持 REQUIRED，直到剩余发行和真实流程验收完成。
+
+## 持久化与协议集成候选（2026-11-28，尚非发行合同）
+
+新增002含真正Organization、Member、MemberClientAdmission与OrganizationToken四表；
+旧001不变。组织域App写事务在回调前先获取组织行锁，同一锁串行目录撤权与发码/兑换。
+组织表为平台元数据，其余三表带App复合身份/FK和PG FORCE RLS；MySQL不声称RLS。
+组织创建只经平台owner近期MFA，原子创建独立realm/App与pending_bootstrap组织，
+使用独立幂等命名空间；不赋予任何成员或组织owner。其余初版目录管理也仅开放给
+显式平台owner支持入口；组织目录角色尚未获得自助管理API能力，绝不隐式变App管理员。
+普通User成为最后有效组织owner后，不能被普通禁用/删除路径绕过保护。
+
+Proto管理候选新增9操作（组织列表/创建/读取/状态变更、成员列表/读取/写入、准入读取/写入）。
+写入需要reason与版本CAS，新增成员/准入expected=0；未知提交不自动重发。
+新组织域普通RP发码时将精确版本绑定写入Flow，兑换/刷新重新校验并与绑定全等比较；
+撤销后再授予同一成员/RP也不会复活旧code/refresh/access的版本。
+存储对online token状态同时检查组织、成员和RP准入状态/版本。
+Authova保留的system management client走既有App管理员+MFA检查，不由组织成员授权，
+不发行组织准入claim。
+
+候选ID-token字段authova_org目前只供独立fixture资格：version=1、organization_id、
+member_id、admission_id、organization_version、member_version、admission_version；
+issuer/sub/单client audience沿标准已签名字段。不得作为已发行/稳定消费者合同；
+待实际RS256 codeflow、撤销并发与双库证据后再冻结交给信至。
+不额外发行业务role，access token不因该ID-token字段获得设备/业务权限。
+离线ID token与RP cookie不能即时观察撤权，RP仍须遵守已约定的到期窗口。
+
+新增TestOrganizationDirectoryAndOIDCLifecycle已进入必需DB选集，覆盖旧App不带组织claim、
+组织精确幂等与冲突、无owner不能激活、非成员/无准入/跨组织/跨RP拒绝、真实RS256绑定、
+code/access/refresh撤销与regrant不复活、成员撤销、最后owner保护及org行锁取消。
+当前CI专用重槽由其他项目占用，尚未执行这个DB用例，不把编译或Skip当通过。
+升级/回退见migration/VERSIONING：旧v1镜像不能对已迁v2库直接回退，不放宽现有发布器。
+
+
+入组时的首次身份流程不能依赖first-login-wins：合法普通注册可以先建立本专属realm的
+User，但未加入目录/未获RP准入时完成授权必须拒绝。由合法平台owner对本App精确
+server readback确认已创建身份后，按批准名单添加成员/准入；之后可完成仍有效的同一
+flow或重新登录，不重复Register。提交未知时先精确readback，不换邮箱重建用户。
+这不是管理CreateUser接口，不迁移/读取其他App身份；真实成员在该阶段再由Root收敛。
+
+本轮本机已有窄测/生成资格：domain、application、protocol、protojsoncompat、migrations、
+schemaplan包测试退出0；组织HTTP认证先于坏body与既有query/timeout三个定向传输测试退出0；
+存储/传输/集成/SDK使用-run '^$'仅编译，不能算DB通过。
+Ent235文件与整条Proto/OpenAPI/SDK/TS --check均0；测试profile脚本9控及source discovery、
+进程边界检查均0。两次API生成首败（离线缺oapi固定工具、漏新schema清单）保留，
+分别补固定v2.8.0工具和Proto document schemas后生成检查才通过。
+未跑DB用例、浏览器、全CI或部署；物理extension的实际Atlas零diff与表达式形状仍待窗口。
