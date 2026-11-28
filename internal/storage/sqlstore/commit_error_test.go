@@ -36,6 +36,9 @@ type failingCommitConn struct{ connector *failingCommitConnector }
 func (*failingCommitConn) Prepare(string) (driver.Stmt, error) {
 	return nil, errors.New("fixture does not execute statements")
 }
+func (*failingCommitConn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
+	return absentOrganizationCommitProbe(ctx, query, args, "fixture-app")
+}
 func (*failingCommitConn) Close() error { return nil }
 func (c *failingCommitConn) Begin() (driver.Tx, error) {
 	return &failingCommitTx{c.connector}, nil
