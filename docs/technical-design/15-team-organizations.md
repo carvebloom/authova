@@ -176,3 +176,54 @@ Ent235文件与整条Proto/OpenAPI/SDK/TS --check均0；测试profile脚本9控�
 断点续做不重复递增。报表独立列出两个计数。用户凭据恢复不恢复组织准入，
 需要目录与RP逐项重新批准。DB用例已加入这两个维护batch的首遍/重复遍及状态断言，
 仍待独立双库实际执行；没有操作任何线上恢复或数据。
+
+## 2026-11-28 first dual-engine qualification and next admission
+
+Frozen source `24de1cd810ddaf3aeb875cdcd61500051e28b6ea` was actually run in
+independent, disposable fixtures. Both lanes ended `FAIL_OR_UNKNOWN` at the
+first integration command; both completed exact owned container/volume/network
+cleanup. They are failures, not successful database qualification:
+
+- mysql-primary: native make exit 2, 411.036203651s, Go group exit 1. Ten top-level
+  tests failed. Closed inner Go events were not retained; the actual first
+  assertion and cause remain UNKNOWN.
+- postgres-both: native make exit 2, 675.755035199s, Go group exit 1. Fifteen
+  top-level tests failed. Retained, closed own Go events identify the first
+  assertion as `TestIdentityRecoveryLifecycle/mysql`, fixture setup, `conflict`.
+  The exact initialization operation/constraint is not recorded. PostgreSQL
+  setup failures remain unclassified. These are not proof of resource failure.
+- The same both-lane events independently identify the new organization's
+  nonmember hosted-login assertion receiving 400. Hosted form business errors
+  intentionally render 400, while the test expected 403. Correct that test
+  contract, preserving direct organization-policy denial and no-session/code
+  assertions; do not change production HTTP error policy.
+- Shared fixtures previously shortened UUIDv7 App slugs to the first 12 hex
+  digits (the millisecond timestamp, no random suffix). Retain the full UUID
+  in both fixture constructors. Collision is a demonstrated source weakness,
+  not an established cause of either historical lane's conflict.
+- Fixture initialization now emits only fixed phase/error-class diagnostics,
+  and registers listener cleanup immediately, including early setup failures.
+  This does not recover missing historical messages or turn UNKNOWN into PASS.
+
+Next fresh CI admission must freeze one new commit/tree/archive and run original
+mysql-primary followed by full owned cleanup, then a fresh postgres-both. Keep
+all selection/race/skip/contract/Atlas requirements and original timeouts,
+serial768 Go preset (1/-p=1/256MiB heap), actual job 1536MiB/CPU1.5 within the
+existing 2CPU/~3GiB VM. No production service, identity or shared fixture is used.
+Retain each attempted group's closed GoJSON locally for the same bounded safe
+phase/source-position projection; never upload raw outputs or credential files.
+The schema-init results from the old lanes do not qualify all later gates.
+
+After both lanes pass, separately require real TLS RS256 code/PKCE organization
+claim verification, cross-organization/RP denial, member/RP revocation and
+regrant non-revival. `authova_org` remains an unissued draft until actual tests
+and a stable consumer contract are complete; Hopcue's nil verifier stays closed.
+
+Schema upgrade/recovery remains a separate release blocker: populate an owned
+schema-1 database with meaningful identity/configuration data, verify its backup
+by independent restoration, apply 1→2 exactly once and prove data/old-App
+compatibility plus repeat migration safety. The old schema-1 binary rejects a
+schema-2 database. Do not drop the new tables or advertise that as a same-storage
+rollback. A schema-2-aware bridge or independently restored backup with explicit
+post-upgrade-write preservation/reconciliation must be designed and qualified
+before any production upgrade; no current recovery qualification is claimed.

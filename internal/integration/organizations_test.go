@@ -117,6 +117,27 @@ func organizationCode(t *testing.T, f *fixture, scopes string) (int, string, str
 	io.Copy(io.Discard, resp.Body)
 	resp.Body.Close()
 	if resp.StatusCode != 302 {
+		// Hosted forms intentionally render rejected business operations as 400.
+		// Prove this is the organization policy denial, not any generic failure.
+		if resp.StatusCode == http.StatusBadRequest {
+			id := flow[strings.LastIndex(flow, "/")+1:]
+			if e := f.store.App(context.Background(), f.scope1, false, func(tx ports.AppTx) error {
+				current, err := tx.Flow(id, false)
+				if err != nil {
+					return err
+				}
+				if current.Completed || current.SessionID != "" || current.Step != "consent" || current.UserID != f.user1.ID || current.ClientID != f.client.ClientID {
+					return errors.New("organization denial mutated or mismatched login flow")
+				}
+				_, err = application.OrganizationProof(tx, current.UserID, current.ClientID)
+				if !errors.Is(err, domain.ErrForbidden) {
+					return errors.New("organization rejection lacks policy denial")
+				}
+				return nil
+			}); e != nil {
+				t.Fatal(e)
+			}
+		}
 		return resp.StatusCode, "", v
 	}
 	location, e := url.Parse(resp.Header.Get("Location"))
@@ -198,7 +219,7 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 		}
 		patch(base, map[string]any{"status": "active", "config_version": 1, "reason": "must not activate without owner"}, 409)
 		s, _, _ := organizationCode(t, &copyFixture, "openid profile")
-		if s != 403 {
+		if s != http.StatusBadRequest {
 			t.Fatalf("nonmember authorization %d", s)
 		}
 		memberInput := map[string]any{"role": "owner", "status": "active", "config_version": 0, "reason": "explicit synthetic owner"}
@@ -206,7 +227,7 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 		patch(base+"/members/"+user.ID, memberInput, 200)
 		patch(base, map[string]any{"status": "active", "config_version": 1, "reason": "explicit directory activation"}, 200)
 		s, _, _ = organizationCode(t, &copyFixture, "openid profile")
-		if s != 403 {
+		if s != http.StatusBadRequest {
 			t.Fatalf("member without RP admission %d", s)
 		}
 		admitPath := base + "/members/" + user.ID + "/clients/" + copyFixture.client.ClientID
@@ -219,7 +240,7 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 		denied.client = rp2
 		denied.secret = rp2Secret
 		s, _, _ = organizationCode(t, &denied, "openid profile")
-		if s != 403 {
+		if s != http.StatusBadRequest {
 			t.Fatalf("other RP admission %d", s)
 		}
 		code, verifier := copyFixture.code()
@@ -294,7 +315,7 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 			t.Fatal("revoked member retained token authority")
 		}
 		s, _, _ = organizationCode(t, &copyFixture, "openid profile")
-		if s != 403 {
+		if s != http.StatusBadRequest {
 			t.Fatalf("revoked member obtained code: %d", s)
 		}
 

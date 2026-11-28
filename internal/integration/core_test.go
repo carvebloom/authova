@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -53,6 +54,33 @@ type fixture struct {
 	http           *http.Client
 }
 
+// fixtureFailure exposes only fixed source phases and error classes. Never include
+// a driver message, DSN, identifier or credential in this fixture diagnostic.
+func fixtureFailure(phase string, err error) string {
+	code := "UNKNOWN"
+	for _, candidate := range []struct {
+		err  error
+		code string
+	}{
+		{domain.ErrConflict, "CONFLICT"}, {domain.ErrNotFound, "NOT_FOUND"},
+		{domain.ErrForbidden, "FORBIDDEN"}, {domain.ErrUnauthenticated, "UNAUTHENTICATED"},
+		{domain.ErrInvalid, "INVALID"}, {domain.ErrUnavailable, "UNAVAILABLE"},
+		{domain.ErrCommitUnknown, "COMMIT_UNKNOWN"}, {context.DeadlineExceeded, "DEADLINE"},
+		{context.Canceled, "CANCELED"},
+	} {
+		if errors.Is(err, candidate.err) {
+			code = candidate.code
+			break
+		}
+	}
+	switch phase {
+	case "VAULT", "STORE_OPEN", "SCHEMA_CHECK", "SERVICE_CREATE", "PASSWORD_HASH", "OPERATOR_INSERT", "OPERATOR_LOGIN", "APP_CREATE", "USER_CREATE", "CLIENT_CREATE", "PROTOCOL_CREATE":
+	default:
+		phase = "UNKNOWN"
+	}
+	return fmt.Sprintf("FIXTURE_PHASE=%s CODE=%s", phase, code)
+}
+
 func setup(t *testing.T, dialect, dsn string) *fixture { return setupTransport(t, dialect, dsn, false) }
 
 func setupTransport(t *testing.T, dialect, dsn string, production bool) *fixture {
@@ -74,9 +102,16 @@ func setupChannelsHostname(t *testing.T, dialect, dsn string, production, phone 
 	}
 	v, e := secure.NewVault(key)
 	if e != nil {
-		t.Fatal(e)
+		t.Fatal(fixtureFailure("VAULT", e))
 	}
 	server := httptest.NewUnstartedServer(nil)
+	var store *sqlstore.Store
+	t.Cleanup(func() {
+		server.Close()
+		if store != nil {
+			store.Close()
+		}
+	})
 	scheme := "http://"
 	if production {
 		scheme = "https://"
@@ -90,44 +125,43 @@ func setupChannelsHostname(t *testing.T, dialect, dsn string, production, phone 
 		address = net.JoinHostPort(hostname, port)
 	}
 	base := scheme + address
-	store, e := sqlstore.Open(ctx, dialect, dsn, base, v, 32)
+	store, e = sqlstore.Open(ctx, dialect, dsn, base, v, 32)
 	if e != nil {
-		t.Fatal(e)
+		t.Fatal(fixtureFailure("STORE_OPEN", e))
 	}
 	if e = store.CheckRuntime(ctx); e != nil {
-		t.Fatal(e)
+		t.Fatal(fixtureFailure("SCHEMA_CHECK", e))
 	}
-	t.Cleanup(func() { store.Close() })
 	service, e := application.New(store, v, base, !production, 2)
 	if e != nil {
-		t.Fatal(e)
+		t.Fatal(fixtureFailure("SERVICE_CREATE", e))
 	}
 	secret := secure.NewTOTP()
 	email := "test-" + application.ID() + "@example.com"
 	hash, e := service.HashPassword(ctx, password)
 	if e != nil {
-		t.Fatal(e)
+		t.Fatal(fixtureFailure("PASSWORD_HASH", e))
 	}
 	operator := domain.Operator{ID: application.ID(), Email: email, Role: "owner", Status: "active", Password: hash, TOTP: secret}
 	if e = store.Platform(ctx, true, func(p ports.PlatformTx) error { return p.PutOperator(operator) }); e != nil {
-		t.Fatal(e)
+		t.Fatal(fixtureFailure("OPERATOR_INSERT", e))
 	}
 	token, _, _, e := service.LoginOperator(ctx, email, password, secure.TOTP(secret, time.Now().Unix()/30))
 	if e != nil {
-		t.Fatal(e)
+		t.Fatal(fixtureFailure("OPERATOR_LOGIN", e))
 	}
 	f := &fixture{t: t, store: store, service: service, server: server, operatorToken: token, operatorEmail: email, operatorTOTP: secret, operatorAuthAt: time.Now()}
 	for i := 0; i < 2; i++ {
-		app, e := service.CreateApp(ctx, token, "Test App", "test-"+strings.ReplaceAll(application.ID(), "-", "")[:12])
+		app, e := service.CreateApp(ctx, token, "Test App", "test-"+strings.ReplaceAll(application.ID(), "-", ""))
 		if e != nil {
-			t.Fatal(e)
+			t.Fatal(fixtureFailure("APP_CREATE", e))
 		}
 		scope, _ := domain.AppScope(app.ID)
 		u := domain.User{ID: application.ID(), AppID: app.ID, DisplayName: "Integration User", Status: "active", Email: "same@example.com", Epoch: 1, CreatedAt: time.Now().UTC(), PasswordHash: hash}
 		if e = store.App(ctx, scope, true, func(tx ports.AppTx) error {
 			return tx.CreateUser(u, "email", service.Digest(app.ID, "identifier:email", u.Email))
 		}); e != nil {
-			t.Fatal(e)
+			t.Fatal(fixtureFailure("USER_CREATE", e))
 		}
 		if i == 0 {
 			f.app1, f.scope1, f.user1 = app, scope, u
@@ -138,11 +172,11 @@ func setupChannelsHostname(t *testing.T, dialect, dsn string, production, phone 
 	c := domain.Client{Name: "Integration RP", Kind: "confidential", RedirectURIs: []string{base + "/test-callback"}, Scopes: []string{"openid", "email", "profile", "offline_access", "api.read"}, Audiences: []string{"urn:authova:integration"}, IntrospectionAudiences: []string{"urn:authova:integration"}, Grants: []string{"authorization_code", "refresh_token", "client_credentials"}}
 	f.client, f.secret, e = service.CreateClient(ctx, token, f.scope1, c, "idem-"+application.ID())
 	if e != nil {
-		t.Fatal(e)
+		t.Fatal(fixtureFailure("CLIENT_CREATE", e))
 	}
 	provider, e := protocol.New(service)
 	if e != nil {
-		t.Fatal(e)
+		t.Fatal(fixtureFailure("PROTOCOL_CREATE", e))
 	}
 	limiter := transport.NewLocalLimiter()
 	service.ChallengeLimiter = limiter
@@ -157,7 +191,6 @@ func setupChannelsHostname(t *testing.T, dialect, dsn string, production, phone 
 		server.Start()
 	}
 	server.URL = base
-	t.Cleanup(server.Close)
 	jar, _ := cookiejar.New(nil)
 	f.http = server.Client()
 	f.http.Jar = jar
