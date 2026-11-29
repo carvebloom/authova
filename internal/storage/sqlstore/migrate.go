@@ -16,7 +16,20 @@ import (
 var schemaVersion = migrationcatalog.LatestVersion()
 
 // Migrate uses a dedicated deployment credential. Runtime startup never migrates.
-func (s *Store) Migrate(ctx context.Context) (result error) {
+func (s *Store) Migrate(ctx context.Context) error {
+	return s.migrate(ctx, 0)
+}
+
+// MigrateFrom accepts one exact transition from a previously migrated database.
+// It checks the starting state and history under the migration lock.
+func (s *Store) MigrateFrom(ctx context.Context, from, to int) error {
+	if from < 1 || to != schemaVersion || to-1 != from {
+		return errors.New("guarded migration target must be the next compiled schema version")
+	}
+	return s.migrate(ctx, from)
+}
+
+func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 	if err := migrationcatalog.Validate(s.dialect); err != nil {
 		return err
 	}
@@ -50,17 +63,19 @@ func (s *Store) Migrate(ctx context.Context) (result error) {
 	if e = s.checkMigrationNamespace(ctx, c); e != nil {
 		return e
 	}
-	if _, e = c.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS authova_schema (singleton INTEGER PRIMARY KEY, version INTEGER NOT NULL, dirty INTEGER NOT NULL, checksum VARCHAR(64) NOT NULL)"); e != nil {
-		return e
-	}
-	if _, e = c.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS authova_migration_history (version INTEGER PRIMARY KEY, checksum VARCHAR(64) NOT NULL)"); e != nil {
-		return e
+	if expectedFrom == 0 {
+		if _, e = c.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS authova_schema (singleton INTEGER PRIMARY KEY, version INTEGER NOT NULL, dirty INTEGER NOT NULL, checksum VARCHAR(64) NOT NULL)"); e != nil {
+			return e
+		}
+		if _, e = c.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS authova_migration_history (version INTEGER PRIMARY KEY, checksum VARCHAR(64) NOT NULL)"); e != nil {
+			return e
+		}
 	}
 	var version, dirty int
 	var checksum string
 	e = c.QueryRowContext(ctx, "SELECT version,dirty,checksum FROM authova_schema WHERE singleton=1").Scan(&version, &dirty, &checksum)
 	if e != nil {
-		if !errors.Is(e, sql.ErrNoRows) {
+		if expectedFrom != 0 || !errors.Is(e, sql.ErrNoRows) {
 			return e
 		}
 		if _, e = c.ExecContext(ctx, "INSERT INTO authova_schema VALUES (1,0,0,'')"); e != nil {
@@ -74,16 +89,30 @@ func (s *Store) Migrate(ctx context.Context) (result error) {
 	if version > schemaVersion {
 		return fmt.Errorf("database schema version %d is newer than this binary (%d); use a matching binary or a new empty database", version, schemaVersion)
 	}
-	executor, e := migrationcatalog.NewExecutor(ctx, c, s.dialect)
+	names, e := migrationcatalog.Names(s.dialect)
 	if e != nil {
 		return e
 	}
-	names, e := migrationcatalog.Names(s.dialect)
+	if expectedFrom != 0 {
+		if version != expectedFrom {
+			return errors.New("guarded migration source version mismatch")
+		}
+		if e = s.checkMigrationHistory(ctx, c, names[:version], checksum); e != nil {
+			return e
+		}
+	}
+	executor, e := migrationcatalog.NewExecutor(ctx, c, s.dialect)
 	if e != nil {
 		return e
 	}
 	for index, name := range names {
 		next := index + 1
+		if expectedFrom != 0 && next <= version {
+			if e = executor.Baseline(ctx, name); e != nil {
+				return e
+			}
+			continue
+		}
 		data, e := migrations.ReadFile("sql/" + s.dialect + "/" + name)
 		if e != nil {
 			return e
@@ -122,6 +151,31 @@ func (s *Store) Migrate(ctx context.Context) (result error) {
 			return e
 		}
 		version = next
+	}
+	return nil
+}
+
+func (s *Store) checkMigrationHistory(ctx context.Context, c *sql.Conn, names []string, latestChecksum string) error {
+	var count int
+	if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM authova_migration_history").Scan(&count); err != nil {
+		return err
+	}
+	if count != len(names) {
+		return errors.New("guarded migration source history count mismatch")
+	}
+	for index, name := range names {
+		data, err := migrations.ReadFile("sql/" + s.dialect + "/" + name)
+		if err != nil {
+			return err
+		}
+		var stored string
+		if err = c.QueryRowContext(ctx, s.bind("SELECT checksum FROM authova_migration_history WHERE version=?"), index+1).Scan(&stored); err != nil {
+			return err
+		}
+		expected := sha256.Sum256(data)
+		if stored != hex.EncodeToString(expected[:]) || (index == len(names)-1 && latestChecksum != stored) {
+			return errors.New("guarded migration source checksum mismatch")
+		}
 	}
 	return nil
 }
