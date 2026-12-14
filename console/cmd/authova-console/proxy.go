@@ -14,7 +14,7 @@ import (
 // Route families are intentionally bounded. The Core remains responsible for
 // each resource's method, authorization, App scope, and version constraints.
 func managementRoute(path string) bool {
-	for _, family := range []string{"/bff/apps", "/bff/platform/operators"} {
+	for _, family := range []string{"/bff/apps", "/bff/platform/operators", "/bff/organizations"} {
 		if path == family || strings.HasPrefix(path, family+"/") {
 			return true
 		}

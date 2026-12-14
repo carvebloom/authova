@@ -37,6 +37,9 @@ var loginAssetVersion = func() string {
 }()
 
 type loginPage struct {
+	ClientName, ClientID, ReturnOrigin    string
+	Audiences                             []string
+	EmailAvailable, PhoneAvailable        bool
 	OTPRegistration                       bool
 	OTPOnlyRegistration                   bool
 	NeedsMFASetup                         bool
@@ -128,6 +131,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 	var f domain.Flow
 	var connections []domain.Connection
 	var systemClient, needsMFASetup bool
+	var clientName string
 	var agent domain.Agent
 	var installation domain.AgentInstallation
 	cookieValue := ""
@@ -168,6 +172,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 			return clientErr
 		}
 		systemClient = client.System
+		clientName = client.Name
 		var ar struct {
 			AgentInstallationID string
 			Scopes              []string
@@ -211,6 +216,8 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		s.cookie(w, "av_flow_"+id, newCookie, "/a/"+app.Key, 600)
 	}
 	page := loginPage{NeedsMFASetup: needsMFASetup, App: app, Flow: flowPresentation{Step: f.Step}, Connections: presentConnections(connections), ChallengeID: f.ChallengeID, CSRF: f.CSRF, Base: "/a/" + app.Key + "/ui/flows/" + id}
+	page.ClientName, page.ClientID = clientName, f.ClientID
+	page.EmailAvailable, page.PhoneAvailable = s.EmailConfigured, s.PhoneConfigured
 	if agent.ID != "" {
 		page.AgentName = agent.Name
 		page.AgentResource = installation.Resource
@@ -230,14 +237,17 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		AgentGrantExpires int64
 		Scopes            []string
 		RedirectURI       string
+		Audiences         []string
 	}
 	if json.Unmarshal(f.Data, &request) == nil {
 		page.Scopes = request.Scopes
+		page.Audiences = request.Audiences
 		if agent.ID != "" {
 			page.AgentGrantExpires = time.Unix(request.AgentGrantExpires, 0).UTC().Format(time.RFC3339)
 		}
 		redirect, err := url.Parse(request.RedirectURI)
 		if err == nil && redirect.Host != "" && (redirect.Scheme == "https" || redirect.Scheme == "http") {
+			page.ReturnOrigin = redirect.Scheme + "://" + redirect.Host
 			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'self' "+redirect.Scheme+"://"+redirect.Host+"; frame-ancestors 'none'; base-uri 'none'")
 		}
 	}
@@ -394,6 +404,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 				return loadErr
 			}
 			page.Policy = a.AuthenticationPolicy()
+			page.ChallengeID = current.ChallengeID
 			if systemClient {
 				page.Policy.PasswordLoginEnabled = true
 			}
@@ -461,6 +472,10 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, app domain.App, 
 // The rendered form follows the newly persisted flow after each POST, rather
 // than the pre-action proof fields. No proof/contact values enter the template.
 func (p *loginPage) registrationOptions(f domain.Flow, system bool) {
+	if p.Flow.Step == domain.StepChoose {
+		p.Policy.EmailOTPEnabled = p.Policy.EmailOTPEnabled && p.EmailAvailable
+		p.Policy.PhoneOTPEnabled = p.Policy.PhoneOTPEnabled && p.PhoneAvailable
+	}
 	p.OTPRegistration = p.Policy.RegistrationEnabled && !p.Policy.PasswordLoginEnabled && !system && ((f.VerifiedKind == "email" && p.Policy.EmailOTPEnabled) || (f.VerifiedKind == "phone" && p.Policy.PhoneOTPEnabled))
 	p.OTPOnlyRegistration = !p.Policy.PasswordLoginEnabled && !(p.Policy.PasskeyEnabled && p.PasskeyAvailable)
 }

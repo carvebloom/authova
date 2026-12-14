@@ -635,7 +635,11 @@ func (t *tx) Audit(a domain.Audit) error {
 }
 
 func (t *tx) Audits(after string, n int) ([]domain.Audit, error) {
-	rows, e := t.entities().AuditEvent.Query().Where(auditevent.AppIDEQ(t.app), auditevent.IDGT(after)).Order(ent.Asc(auditevent.FieldID)).Limit(n).All(t.ctx)
+	query := t.entities().AuditEvent.Query().Where(auditevent.AppIDEQ(t.app))
+	if after != "" {
+		query = query.Where(auditevent.IDLT(after))
+	}
+	rows, e := query.Order(ent.Desc(auditevent.FieldID)).Limit(n).All(t.ctx)
 	if e != nil {
 		return nil, classify(e)
 	}

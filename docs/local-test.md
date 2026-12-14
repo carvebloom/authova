@@ -34,8 +34,7 @@ fixture directory. Use a new ignored absolute `AUTHOVA_LOCAL_TEST_STATE_DIR` (or
 `roles`, `migrate`, `bootstrap-check`, `bootstrap` are one-shot setup services;
 exit 0 is expected. `bootstrap-check` reads the migrated database before deciding
 whether bootstrap is needed, rather than trusting a stale local marker.
-Migration initializes the current unpublished **v1** baseline, `001_initial.sql`,
-including delivery diagnostics; no historical v8
+Migration initializes a fresh **v2** database using `001_initial.sql` and `002_organizations.sql`. The smoke check requires clean version 2 and includes delivery diagnostics; no historical v8
 metadata is adopted or renumbered. Core/Worker use a restricted MySQL DML-only role (no global/DDL/grant privileges). PostgreSQL compatibility retains NOSUPERUSER/NOBYPASSRLS and FORCE RLS. Only migration/setup receive elevated database credentials.
 
 Existing pre-consolidation Lab v1 databases have a different 001 checksum. New binaries

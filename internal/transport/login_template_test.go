@@ -65,6 +65,7 @@ func TestHostedLoginOnlyOffersPermittedProofForms(t *testing.T) {
 
 func templateLoginPage() loginPage {
 	return loginPage{
+		EmailAvailable: true, PhoneAvailable: true,
 		App: domain.App{Name: "Test App", Key: "app-key"}, Flow: flowPresentation{Step: domain.StepChoose},
 		Policy: domain.DefaultAuthenticationPolicy(), Base: "/a/app-key/ui/flows/test-flow",
 		CSRF: "TEST-ONLY-CSRF", ChallengeID: "test-challenge", Scopes: []string{"openid", "email"},
@@ -82,6 +83,33 @@ func renderLogin(t *testing.T, page loginPage) string {
 		t.Fatal("hosted login did not render a complete HTML document")
 	}
 	return body.String()
+}
+
+func TestConsentIdentifiesClientAndOnlyOffersConfiguredDelivery(t *testing.T) {
+	page := templateLoginPage()
+	page.Flow.Step = domain.StepConsent
+	page.ClientName = "<Project>"
+	page.ClientID = "rp-one"
+	page.ReturnOrigin = "https://project.example"
+	page.Audiences = []string{"urn:project"}
+	body := renderLogin(t, page)
+	for _, want := range []string{"&lt;Project&gt;", page.ClientID, page.ReturnOrigin, page.Audiences[0]} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing consent field %q", want)
+		}
+	}
+	page.Flow.Step = domain.StepChoose
+	page.PhoneAvailable = false
+	page.registrationOptions(domain.Flow{}, false)
+	body = renderLogin(t, page)
+	if strings.Contains(body, "手机短信") || !strings.Contains(body, "/challenges") {
+		t.Fatal("unexpected channel selection")
+	}
+	page.EmailAvailable = false
+	page.registrationOptions(domain.Flow{}, false)
+	if strings.Contains(renderLogin(t, page), "/challenges") {
+		t.Fatal("challenge offered with no delivery")
+	}
 }
 
 func TestHostedPasskeyPolicyAndReadiness(t *testing.T) {

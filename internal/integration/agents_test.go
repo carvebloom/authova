@@ -392,6 +392,13 @@ func TestAgentIsolationValidationAndAudit(t *testing.T) {
 			if e != nil {
 				return e
 			}
+			if len(events) < 3 || events[0].ID <= events[1].ID || events[1].ID <= events[2].ID {
+				t.Fatal("expected newest audit IDs first")
+			}
+			page, err := tx.Audits(events[0].ID, 2)
+			if err != nil || len(page) != 2 || page[0].ID != events[1].ID || page[1].ID != events[2].ID {
+				t.Fatal("audit cursor must continue strictly after the previous page")
+			}
 			seen := map[string]bool{}
 			for _, v := range events {
 				seen[v.Action] = true

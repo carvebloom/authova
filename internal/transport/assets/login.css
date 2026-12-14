@@ -112,6 +112,13 @@ h1 {
 }
 
 .step-lead { margin: 0 0 16px; color: var(--text-2); }
+.client-summary { margin: 0 0 18px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; overflow-wrap: anywhere; }
+.client-summary dt { font-size: 13px; color: var(--text-2); }
+.client-summary dd { margin: 3px 0 10px; font-weight: 600; }
+.client-summary dd:last-child { margin-bottom: 0; }
+@media (max-width: 560px) {
+  .auth-form input, .auth-form select, .alt input, .alt select { font-size: 16px; min-height: 44px; }
+}
 
 .help { color: var(--text-3); font-size: 12.5px; margin: 0; }
 

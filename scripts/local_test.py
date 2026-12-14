@@ -205,7 +205,7 @@ def smoke():
     else:
         version = compose('exec', '-T', 'postgres', 'psql', '-U', 'authova_migrator', '-d', 'authova_test',
                           '-At', '-v', 'ON_ERROR_STOP=1', '-c', 'SELECT version FROM authova_schema WHERE dirty=0', capture=True).strip()
-    assert version == '1', 'Unexpected migration baseline'
+    assert version == '2', 'Unexpected migration baseline'
     request(console, '/bff/me', expected=401)
     request(console, '/bff/login', 'POST', {}, headers={'Origin': 'http://untrusted.invalid'}, expected=403)
     request('http://127.0.0.1:' + env['MAILPIT_PORT'], '/api/v1/messages')
@@ -214,7 +214,7 @@ def smoke():
     assert not any(k.startswith(('AUTHOVA_DATABASE_', 'AUTHOVA_MASTER_KEY')) for k in config['services']['console']['environment'])
     write_once(STATE / 'smoke-initialized', 'ok\n')
     (STATE / 'last-smoke.json').write_text(json.dumps({'passed': True, 'restart_persistence': True, 'console_csrf_rejection': True, 'console_password_totp_session': True,
-              'valkey_mtls_acl': True, 'schema_baseline': 1, 'mode': env['AUTHOVA_MODE'], 'unix_time': int(time.time())}, indent=2) + '\n')
+              'valkey_mtls_acl': True, 'schema_baseline': int(version), 'mode': env['AUTHOVA_MODE'], 'unix_time': int(time.time())}, indent=2) + '\n')
     print('Smoke passed: operator password/TOTP, synthetic App, database/cache/application restart persistence, Console auth/CSRF, Mailpit.')
 
 

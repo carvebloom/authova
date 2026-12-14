@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-var migrationWriteSeen = errors.New("first migration write reached")
+var errMigrationWriteSeen = errors.New("first migration write reached")
 
 type migrationAdmissionFixture struct {
 	driver.Conn
@@ -45,7 +45,7 @@ func (f *migrationAdmissionFixture) ExecContext(_ context.Context, query string,
 		return driver.RowsAffected(0), nil
 	}
 	f.writes++
-	return nil, migrationWriteSeen
+	return nil, errMigrationWriteSeen
 }
 
 type migrationAdmissionRows struct{ row []driver.Value }
@@ -109,7 +109,7 @@ func TestGuardedMigrationApprovesOnlyExactSourceBeforeWrites(t *testing.T) {
 				t.Fatalf("query count or lock state wrong: read %d of %d, locked %t", f.reads, len(f.want), f.lock)
 			}
 			if tc.wantWrite {
-				if !errors.Is(err, migrationWriteSeen) || f.writes != 1 {
+				if !errors.Is(err, errMigrationWriteSeen) || f.writes != 1 {
 					t.Fatalf("exact source did not reach migration executor: %v, writes %d", err, f.writes)
 				}
 			} else if err == nil || !strings.Contains(err.Error(), tc.wantErr) || f.writes != 0 {

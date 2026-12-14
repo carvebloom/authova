@@ -164,7 +164,14 @@ func (m *managementService) GetUser(ctx context.Context, in *v1.GetUserRequest) 
 			return nil, err
 		}
 		maskUser(&user)
-		user.AdminRole, _ = tx.AdminRole(user.ID)
+		role, err := tx.AdminRole(user.ID)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return nil, err
+		}
+		user.AdminRole = ""
+		if err == nil {
+			user.AdminRole = role
+		}
 		return user, nil
 	})
 }
@@ -198,6 +205,12 @@ func (m *managementService) ListUserSessions(ctx context.Context, in *v1.ListUse
 			return nil, err
 		}
 		items, err := tx.Sessions(user.ID, after, limit+1)
+		now := m.server.Service.Now()
+		for index := range items {
+			if items[index].Status == "active" && !items[index].ExpiresAt.After(now) {
+				items[index].Status = "expired"
+			}
+		}
 		return page(items, limit, func(s domain.Session) string { return s.ID }), err
 	})
 }

@@ -102,6 +102,14 @@ func TestProxyClassifiesUnreadableResponsesWithoutRetry(t *testing.T) {
 	}
 }
 
+func TestOrganizationManagementRoutes(t *testing.T) {
+	for _, path := range []string{"/bff/organizations", "/bff/organizations/org/members/user/clients/client"} {
+		if !managementRoute(path) {
+			t.Fatal("organization management route missing", path)
+		}
+	}
+}
+
 func TestProxyBoundsRoutesAndPreservesAuthority(t *testing.T) {
 	var calls atomic.Int32
 	core := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -120,7 +128,7 @@ func TestProxyBoundsRoutesAndPreservesAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := &bff{api: api}
-	for _, path := range []string{"/bff/apps-unsafe", "/bff/platform/operators-unsafe", "/bff/platform/sessions"} {
+	for _, path := range []string{"/bff/organizations-unsafe", "/bff/apps-unsafe", "/bff/platform/operators-unsafe", "/bff/platform/sessions"} {
 		w := httptest.NewRecorder()
 		b.proxyManagement(w, httptest.NewRequest("GET", "https://console.example"+path, nil), session{}, "unused-fixture-id")
 		if w.Code != 404 || calls.Load() != 0 {
