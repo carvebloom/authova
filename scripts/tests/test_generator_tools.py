@@ -185,7 +185,7 @@ class GeneratorToolTests(unittest.TestCase):
     def test_wrapper_preserves_explicit_proxy_without_reading_host_sdk_or_cache(self):
         with tempfile.TemporaryDirectory() as tmp:
             own = Path(tmp);cache=own/'cache';cache.mkdir();binary=own/'bin';binary.mkdir()
-            wrapper = (ROOT/'scripts/migration/go.sh').read_text().replace('/Users/chenhuanxiang/go/pkg/mod/cache/download',str(cache)).replace('/Users/chenhuanxiang/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.darwin-arm64/bin',str(own/'absent-sdk'))
+            wrapper = (ROOT/'scripts/migration/go.sh').read_text().replace('/Users/chenhuanxiang/go/pkg/mod/cache/download',str(cache)).replace('/Users/chenhuanxiang/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/bin',str(own/'absent-sdk'))
             script=own/'go.sh';script.write_text(wrapper)
             fake=binary/'go';fake.write_text('#!'+sys.executable+'\nimport os,sys\nsys.stdout.write(os.environ.get("GOPROXY","UNSET"))\n');fake.chmod(0o700)
             for value in (None, '', 'off', 'https://owned.invalid'):

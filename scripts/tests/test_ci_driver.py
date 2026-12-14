@@ -241,8 +241,8 @@ class CIDriverTests(unittest.TestCase):
     calls.append(argv);Path(argv[argv.index('-o')+1]).write_bytes(b'OWN_FAKE_COMPILE')
     return type('Return',(),{'returncode':0})()
    def output(argv,**kw):
-    if argv[:3]==['go','version','-m']:return b'go1.27.4\nGOOS=linux\nGOARCH=arm64\nCGO_ENABLED=0\n'
-    return {('go','version'):b'go version go1.27.4 linux/arm64',('node','--version'):b'v26.13.0',('npm','--version'):b'OWN_NPM',('protoc','--version'):b'libprotoc 36.2'}[tuple(argv)]
+    if argv[:3]==['go','version','-m']:return b'go1.27.5\nGOOS=linux\nGOARCH=arm64\nCGO_ENABLED=0\n'
+    return {('go','version'):b'go version go1.27.5 linux/arm64',('node','--version'):b'v26.13.0',('npm','--version'):b'OWN_NPM',('protoc','--version'):b'libprotoc 36.2'}[tuple(argv)]
    with patch.object(m,'ROOT',root),patch.object(m,'checked_gates',return_value=[{'artifacts':artifacts}]),patch.object(m,'git',return_value=''),patch.object(m,'schema_digest',return_value='f'*64),patch.object(m.subprocess,'check_output',output),patch.dict(os.environ,{'GOFLAGS':'-p=9 -run=caller'}):
     m.bundle('a'*40,out,receipts,fake)
    self.assertEqual([args[-1] for args in calls],['./cmd/authova','./console/cmd/authova-console'])

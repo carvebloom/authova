@@ -9,7 +9,7 @@
     "module": "github.com/carvebloom/authova",
     "version": "0.1.0-rc.1",
     "file": "notices/1941454b932f8489/NOTICE",
-    "sha256": "1e360b0aeccb5119a4a819724fd44b08f960a2b5b45b813f7d0c0c04c45e5071"
+    "sha256": "bd00514dcb70203e15ff0df6379d398e9f4b84f1e1b74e90937933914c68a962"
   },
   {
     "module": "ariga.io/atlas",
@@ -337,8 +337,8 @@
   },
   {
     "module": "github.com/go-jose/go-jose/v4",
-    "version": "v4.1.4",
-    "file": "notices/7b1947d2a79df84f/LICENSE",
+    "version": "v4.1.6",
+    "file": "notices/55cb2a19f7c399a1/LICENSE",
     "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
   },
   {
@@ -1465,8 +1465,8 @@
   },
   {
     "module": "golang.org/x/crypto",
-    "version": "v0.58.0",
-    "file": "notices/4182e4eea1eec26c/LICENSE",
+    "version": "v0.60.0",
+    "file": "notices/33b56ced35f94c46/LICENSE",
     "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
   },
   {
@@ -1483,8 +1483,8 @@
   },
   {
     "module": "golang.org/x/net",
-    "version": "v0.61.0",
-    "file": "notices/0c902f72afbf5236/LICENSE",
+    "version": "v0.64.0",
+    "file": "notices/4e980471378abcb3/LICENSE",
     "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
   },
   {
@@ -1495,14 +1495,14 @@
   },
   {
     "module": "golang.org/x/sync",
-    "version": "v0.24.0",
-    "file": "notices/9597364879e5b1d5/LICENSE",
+    "version": "v0.25.0",
+    "file": "notices/7e754f41e1c51230/LICENSE",
     "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
   },
   {
     "module": "golang.org/x/sys",
-    "version": "v0.49.0",
-    "file": "notices/1e7b1aaf85f9116b/LICENSE",
+    "version": "v0.50.0",
+    "file": "notices/effb92ab30561366/LICENSE",
     "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
   },
   {
@@ -1513,14 +1513,14 @@
   },
   {
     "module": "golang.org/x/term",
-    "version": "v0.47.0",
-    "file": "notices/90b006a725b65490/LICENSE",
+    "version": "v0.48.0",
+    "file": "notices/5f47ea7dc29c017d/LICENSE",
     "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
   },
   {
     "module": "golang.org/x/text",
-    "version": "v0.43.0",
-    "file": "notices/0d1e2d67ae64f2b5/LICENSE",
+    "version": "v0.44.0",
+    "file": "notices/e81bec6345f2bdb2/LICENSE",
     "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
   },
   {

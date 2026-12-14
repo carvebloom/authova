@@ -94,7 +94,7 @@ profile 核对真实 Go JSON 完成事件。新增 package 默认归 component�
 ## 真实入口与 CI
 
 所有下列命令 cwd 为仓库根，除明确标注外。依赖必须先在获准环境准备，默认入口不安装工具。
-Go 按 `go.mod` 固定 1.27.4；CI setup-go 读取该文件。Node CI 固定 26，依赖由各 lockfile
+Go 按 `go.mod` 固定 1.27.5；CI setup-go 读取该文件。Node CI 固定 26，依赖由各 lockfile
 决定，Console Vitest 5.0.4，根 Playwright 1.64.0；Python 标准库入口要求 3.9+。
 这些是声明/配置版本，本轮没有启动工具核实际版本。
 
@@ -104,12 +104,13 @@ Go 按 `go.mod` 固定 1.27.4；CI setup-go 读取该文件。Node CI 固定 26�
 | unit | `make test-unit` | 上述 11 包 + Python 纯测试（`PYTHON_UNIT_FILES`）；进程内 fake、自有临时文件，无 listener/DB/容器 | checks 的旧完整 Go race + Python discover 覆盖同一范围 |
 | component | `make test-component` | 19 个 Go 包 + Python discover + Console Vitest；自有 httptest/SMTP listener、短 CLI/MCP 子进程，不启动 DB/Docker | checks + console-and-generation |
 | Python 单独 | `make test-python` | 全部 `scripts/tests/test_*.py`；纯逻辑与受控短子进程混合，保守归 component | checks，替代固定单文件命令 |
-| Web 单独 | `make test-web` | 33 文件；maxWorkers=2，未配 passWithNoTests | console-and-generation |
+| Web 单独 | `make test-web` | 按 Vitest 选集；maxWorkers=2，未配 passWithNoTests | console-and-generation |
 | integration | `make test-integration` | 已准备的独立 MySQL 8.4 + Valkey + runtime/migrator/key；4 包真实 race，native/完成/Skip 校验 | mysql-primary |
 | PG 兼容 | `make test-integration TEST_DATABASE_DIALECT=both` | PG + MySQL 独立受限账号；两库必需，绝非 PG 默认 | postgres-compatibility，在 mysql-primary 后 |
 | Valkey TLS/ACL | `python3 scripts/valkey-tls-gates.py --evidence .migration/tls-UNIQUE` | 显式独立 Docker/OpenSSL/mTLS/双 ACL/停复测；新目录必须不存在 | 独立发布门禁，当前无常设 CI job |
 | SDK/CLI/MCP 组合 | `make contract-combination` | 3 个 `contractcombo` 用例/所选方言叶子必须完成 + 固定契约生成检查；真实 DB 必需，构建 CLI/MCP | 两个 DB job |
 | race | `make test-race` | 兼容委托旧 `make test` 的全 module race/count=1；不是全 DB 通过证明 | checks 的 make check；DB job 另有真实 race |
+| Console 浏览器 | 根目录 `npm ci --ignore-scripts`、`npm --prefix console/web run build` 后 `node_modules/.bin/playwright test --config playwright.console.config.ts` | 使用 Chrome 和编译后的静态文件，拦截全部请求，仅提供合成 BFF 响应。覆盖键盘、移动和桌面布局、弹窗和表单，不连接真实服务 | console-and-generation |
 | e2e | `AUTHOVA_E2E_OWNED_FIXTURE=1 make test-e2e` | 根 Playwright，4 个 legacy spec，专用 .dev 夹具/Chrome/真实服务必需，见下方限制 | 无常设 browser job |
 | check | `make check` | 旧 gofmt(cmd/internal)、vet 全 module、全 Go race；不含 UI/Python/生成；旧语义保留 | checks |
 | types/static | `npm --prefix console/web run typecheck`、`run lint`、`run format:check` | 与 Vitest 分别通过；另有 CI govulncheck1.9.0、staticcheck0.8.2 | checks / console-and-generation |
@@ -258,7 +259,7 @@ admission/ledger/CAS/nonce and own temporary files/flock/fsync/short subprocess
 byte transport. It never supplies Docker, production private configuration or a
 product runtime. `TestCIOIDCPolicyBeforeNetwork` in `cmd/authova` checks the new
 private CI proof request's identity/state/UTC/full-budget policy before network;
-normal Go1.27.4 checks discover it. Missing exact toolchain is a blocked check, not
+normal Go1.27.5 checks discover it. Missing exact toolchain is a blocked check, not
 a skipped/passed test or permission to change go.mod/tempmod. The separate real
 nine-gate ephemeral deployment runner, same-image acceptance and non-destructive
 production checks are defined in [the host contract](docs/cicd-host-adapter.md).

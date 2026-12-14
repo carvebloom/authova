@@ -1,7 +1,7 @@
 {
   "reference": "local kitarbor go.mod, Makefile, binary go version -m and pnpm-lock.yaml",
   "go_reference": "1.27.1",
-  "go_target": "1.27.4",
+  "go_target": "1.27.5",
   "kratos_runtime": "v3.0.0",
   "ent": "v0.14.6",
   "atlas_library": "v0.36.2-0.20250730182955-2c6300d0a3e1",

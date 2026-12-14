@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:ab2f5dfa-e4d4-4d0c-8e4e-77642ee58031",
+  "serialNumber": "urn:uuid:2886aa83-88fa-4cb9-a2ea-c79e0a8e2c50",
   "version": 1,
   "metadata": {
     "component": {
@@ -518,13 +518,13 @@
     {
       "type": "library",
       "name": "github.com/go-jose/go-jose/v4",
-      "version": "v4.1.4",
-      "bom-ref": "github.com/go-jose/go-jose/v4@v4.1.4",
-      "purl": "pkg:golang/github.com/go-jose/go-jose/v4@v4.1.4",
+      "version": "v4.1.6",
+      "bom-ref": "github.com/go-jose/go-jose/v4@v4.1.6",
+      "purl": "pkg:golang/github.com/go-jose/go-jose/v4@v4.1.6",
       "properties": [
         {
           "name": "go:module:checksum",
-          "value": "h1:moDMcTHmvE6Groj34emNPLs/qtYXRVcd6S7NHbHz3kA="
+          "value": "h1:sNRkftxFJxwsILiQukqp5z83QBSmntVwmgRY7AqBDO4="
         }
       ]
     },
@@ -2280,13 +2280,13 @@
     {
       "type": "library",
       "name": "golang.org/x/crypto",
-      "version": "v0.58.0",
-      "bom-ref": "golang.org/x/crypto@v0.58.0",
-      "purl": "pkg:golang/golang.org/x/crypto@v0.58.0",
+      "version": "v0.60.0",
+      "bom-ref": "golang.org/x/crypto@v0.60.0",
+      "purl": "pkg:golang/golang.org/x/crypto@v0.60.0",
       "properties": [
         {
           "name": "go:module:checksum",
-          "value": "h1:COkYLr4k7nDI4r6QtMML2AfzeIswWHAJthLS6K/M/54="
+          "value": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I="
         }
       ]
     },
@@ -2313,13 +2313,13 @@
     {
       "type": "library",
       "name": "golang.org/x/net",
-      "version": "v0.61.0",
-      "bom-ref": "golang.org/x/net@v0.61.0",
-      "purl": "pkg:golang/golang.org/x/net@v0.61.0",
+      "version": "v0.64.0",
+      "bom-ref": "golang.org/x/net@v0.64.0",
+      "purl": "pkg:golang/golang.org/x/net@v0.64.0",
       "properties": [
         {
           "name": "go:module:checksum",
-          "value": "h1:RR+6j/BTBCrggOLugxa+66R8FvoN6MHlzDlZIbN9YFw="
+          "value": "h1:53ifrhEzp+ONK30skBCpjs0ucZyn/eIpWUhqQQjrFNM="
         }
       ]
     },
@@ -2339,26 +2339,26 @@
     {
       "type": "library",
       "name": "golang.org/x/sync",
-      "version": "v0.24.0",
-      "bom-ref": "golang.org/x/sync@v0.24.0",
-      "purl": "pkg:golang/golang.org/x/sync@v0.24.0",
+      "version": "v0.25.0",
+      "bom-ref": "golang.org/x/sync@v0.25.0",
+      "purl": "pkg:golang/golang.org/x/sync@v0.25.0",
       "properties": [
         {
           "name": "go:module:checksum",
-          "value": "h1:iqiDrGoDgyuvAKrhLQthUEzU/R378N78gXbBjxed7oA="
+          "value": "h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs="
         }
       ]
     },
     {
       "type": "library",
       "name": "golang.org/x/sys",
-      "version": "v0.49.0",
-      "bom-ref": "golang.org/x/sys@v0.49.0",
-      "purl": "pkg:golang/golang.org/x/sys@v0.49.0",
+      "version": "v0.50.0",
+      "bom-ref": "golang.org/x/sys@v0.50.0",
+      "purl": "pkg:golang/golang.org/x/sys@v0.50.0",
       "properties": [
         {
           "name": "go:module:checksum",
-          "value": "h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA="
+          "value": "h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs="
         }
       ]
     },
@@ -2372,20 +2372,20 @@
     {
       "type": "library",
       "name": "golang.org/x/term",
-      "version": "v0.47.0",
-      "bom-ref": "golang.org/x/term@v0.47.0",
-      "purl": "pkg:golang/golang.org/x/term@v0.47.0"
+      "version": "v0.48.0",
+      "bom-ref": "golang.org/x/term@v0.48.0",
+      "purl": "pkg:golang/golang.org/x/term@v0.48.0"
     },
     {
       "type": "library",
       "name": "golang.org/x/text",
-      "version": "v0.43.0",
-      "bom-ref": "golang.org/x/text@v0.43.0",
-      "purl": "pkg:golang/golang.org/x/text@v0.43.0",
+      "version": "v0.44.0",
+      "bom-ref": "golang.org/x/text@v0.44.0",
+      "purl": "pkg:golang/golang.org/x/text@v0.44.0",
       "properties": [
         {
           "name": "go:module:checksum",
-          "value": "h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc="
+          "value": "h1:YItdp/mQNGnsmrgpcdA5yQ3bnRxCfo/Tj/iByGW9GGo="
         }
       ]
     },

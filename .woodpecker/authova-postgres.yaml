@@ -64,7 +64,10 @@ steps:
         test "$$(id -u)" = 1000
         mkdir -p "$$HOME"
         export PATH="$$PWD/.tools/bin:$$PATH"
-        test "$$(go version | cut -d ' ' -f3)" = go1.27.4
+        # Select the checksum-verified patch toolchain during network preparation only.
+        sdk="$$(GOTOOLCHAIN=go1.27.5 timeout 180s go env GOROOT)"
+        export PATH="$$sdk/bin:$$PATH"
+        test "$$(go version | cut -d ' ' -f3)" = go1.27.5
         test "$$(node --version)" = v26.13.0
         test "$$(protoc --version)" = 'libprotoc 36.2'
         timeout --signal=TERM --kill-after=5s 1000s python3 scripts/ci/prepare_tools.py --out /woodpecker/authova-ci-out/prepare

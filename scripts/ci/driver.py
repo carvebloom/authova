@@ -174,13 +174,13 @@ def bundle(sha,out,receipts,runner=subprocess.run):
  versions={}
  for tool,args in [('go',['go','version']),('node',['node','--version']),('npm',['npm','--version']),('protoc',['protoc','--version'])]:
   value=subprocess.check_output(args,cwd=ROOT,env=env).decode().strip();need(len(value)<256,'VERSION_BOUND');versions[tool]=value
- need('go1.27.4 ' in versions['go'] and versions['node']=='v26.13.0' and versions['protoc']=='libprotoc 36.2','TOOL_VERSION')
+ need('go1.27.5 ' in versions['go'] and versions['node']=='v26.13.0' and versions['protoc']=='libprotoc 36.2','TOOL_VERSION')
  for role,package in [('core','./cmd/authova'),('console','./console/cmd/authova-console')]:
   I=time.time();M=time.monotonic()
   with (out/('private-build-'+role+'.log')).open('xb') as log:
    os.chmod(log.name,0o600);p=runner(['go','build','-trimpath','-buildvcs=false','-ldflags=-s -w','-o',str(dest/role),package],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=600)
   build_records.append({'role':role,'exit_code':p.returncode,'known_return':True,'I':I,'elapsed':time.monotonic()-M});need(p.returncode==0,'BINARY_BUILD')
-  info=subprocess.check_output(['go','version','-m',str(dest/role)],env=env,cwd=ROOT).decode();need('go1.27.4' in info and 'GOOS=linux' in info and 'GOARCH=arm64' in info and 'CGO_ENABLED=0' in info,'BUILDINFO')
+  info=subprocess.check_output(['go','version','-m',str(dest/role)],env=env,cwd=ROOT).decode();need('go1.27.5' in info and 'GOOS=linux' in info and 'GOARCH=arm64' in info and 'CGO_ENABLED=0' in info,'BUILDINFO')
  # Consume exactly the web/legal outputs from this workflow; no second UI build.
  import shutil
  for label,folder in [('web',ROOT/'console/web/dist'),('legal',receipts/'web-release')]:

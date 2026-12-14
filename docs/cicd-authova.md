@@ -54,7 +54,7 @@ Manifest `authova-compile-bundle/v1` exact fields:
 `files` contains only relative paths, bytes, SHA256 under `core`, `console`, `web/`,
 `legal/`; manifest itself is excluded from its member list. No env/config/key/DB.
 `native_build` records each original binary compile exit/time; buildinfo must prove
-Go1.27.4/Linux/arm64/CGO0. The trusted packager augments (not forges/rewrites) the
+Go1.27.5/Linux/arm64/CGO0. The trusted packager augments (not forges/rewrites) the
 compile manifest provenance with API-verified four-workflow gates and image/archive
 bindings. Test and production subsequently use those identical image IDs.
 
@@ -108,7 +108,7 @@ present summaries. Existing seven-value `diagnostic` semantics are unchanged.
 
 ## Tool image interface
 
-Go **1.27.4**, Node **26.13.0** and its npm, Python >=3.9 (platform image 3.11.2), make/git/OpenSSL,
+Go **1.27.5**, Node **26.13.0** and its npm, Python >=3.9 (platform image 3.11.2), make/git/OpenSSL,
 CC+race runtime, protoc **36.2** with includes, mysql/psql clients.
 Preinstall scanner `govulncheck` **1.9.0**, `staticcheck` **0.8.2**;
 generator pins: protobuf **1.36.11**, Kratos HTTP plugin
