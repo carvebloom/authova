@@ -19,6 +19,9 @@ import { adminRoleLabel, formatTime, joinList, shortenId } from '../../shared/ut
 
 export function UserDetailPage() {
   const { appId = '', userId = '' } = useParams<{ appId: string; userId: string }>()
+  return <UserDetail key={appId + ':' + userId} appId={appId} userId={userId} />
+}
+function UserDetail({ appId, userId }: { appId: string; userId: string }) {
   const { canMutate, canManageAdministrators } = useAppCapabilities()
   const user = useAsync(`user:${appId}:${userId}`, () => api.getUser(appId, userId))
   const sessions = usePagedList(`sessions:${appId}:${userId}`, (cursor) =>
@@ -29,6 +32,10 @@ export function UserDetailPage() {
   const [revoking, setRevoking] = useState<UserSession | null>(null)
   const [roleOpen, setRoleOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const refreshIdentity = async () => {
+    const [profile, activity] = await Promise.all([user.reload(), sessions.reload()])
+    return profile && activity
+  }
 
   if (user.loading) return <Loading />
   if (user.error || !user.data) {
@@ -37,8 +44,6 @@ export function UserDetailPage() {
   }
   const u = user.data
   const disabled = u.status === 'disabled'
-  // 已删除用户为终态：不可恢复，也不再提供禁用入口
-  const deleted = u.status === 'deleted'
   const quarantined = u.status === 'quarantined'
 
   return (
@@ -55,7 +60,7 @@ export function UserDetailPage() {
           <p className="page-sub mono">{u.id}</p>
         </div>
         <div className="page-actions">
-          {canManageAdministrators && !quarantined ? (
+          {canManageAdministrators && u.status === 'active' && !user.refreshing ? (
             <Button
               onClick={() => {
                 setNotice(null)
@@ -65,7 +70,7 @@ export function UserDetailPage() {
               {u.admin_role ? '变更管理员角色' : '设为管理员'}
             </Button>
           ) : null}
-          {canMutate && disabled ? (
+          {canMutate && disabled && !user.refreshing ? (
             <Button
               variant="primary"
               onClick={() => {
@@ -76,7 +81,7 @@ export function UserDetailPage() {
               恢复用户
             </Button>
           ) : null}
-          {canMutate && !disabled && !deleted && !quarantined ? (
+          {canMutate && u.status === 'active' && !user.refreshing ? (
             <Button
               variant="danger"
               onClick={() => {
@@ -169,18 +174,24 @@ export function UserDetailPage() {
               <tbody>
                 {sessions.items.map((s) => (
                   <tr key={s.id}>
-                    <td className="mono" title={s.id}>
+                    <td data-label="会话 ID" className="mono" title={s.id}>
                       {shortenId(s.id)}
                     </td>
-                    <td className="mono">{joinList(s.amr)}</td>
-                    <td>
+                    <td data-label="认证方式（amr）" className="mono">
+                      {joinList(s.amr)}
+                    </td>
+                    <td data-label="状态">
                       <StatusBadge status={s.status} />
                     </td>
-                    <td className="nowrap">{formatTime(s.created_at)}</td>
-                    <td className="nowrap">{formatTime(s.expires_at)}</td>
+                    <td data-label="创建时间" className="nowrap">
+                      {formatTime(s.created_at)}
+                    </td>
+                    <td data-label="过期时间" className="nowrap">
+                      {formatTime(s.expires_at)}
+                    </td>
                     {canMutate ? (
-                      <td className="table-actions">
-                        {s.status !== 'revoked' ? (
+                      <td data-label="操作" className="table-actions">
+                        {s.status === 'active' && u.status === 'active' && !user.refreshing ? (
                           <Button
                             size="sm"
                             variant="danger"
@@ -215,11 +226,11 @@ export function UserDetailPage() {
         confirmLabel="确认禁用"
         danger
         onClose={() => setDisableOpen(false)}
-        onReconcile={user.reload}
+        onReconcile={refreshIdentity}
         onSubmit={async (reason) => {
           await api.disableUser(appId, userId, reason)
           setNotice('用户已禁用。')
-          user.reload()
+          await refreshIdentity()
         }}
       />
 
@@ -229,15 +240,16 @@ export function UserDetailPage() {
         description={`恢复后该用户可重新登录；禁用期间被撤销的会话不会恢复，用户需重新登录。提交将携带当前会话纪元（session_epoch ${u.session_epoch}）做并发校验，期间若用户状态被其他操作修改，服务端会拒绝并需重新核对。`}
         confirmLabel="确认恢复"
         onClose={() => setEnableOpen(false)}
-        onReconcile={user.reload}
+        onReconcile={refreshIdentity}
         onSubmit={async (reason) => {
           await api.enableUser(appId, userId, { reason, session_epoch: u.session_epoch })
           setNotice('用户已恢复；其旧会话保持撤销，需重新登录。')
-          user.reload()
+          await refreshIdentity()
         }}
       />
 
       <ReasonDialog
+        key={revoking?.id}
         open={revoking !== null}
         title="撤销会话"
         description={revoking ? `会话 ${revoking.id} 将立即失效。` : undefined}
@@ -307,6 +319,8 @@ function AdminRoleDialog({
     setReloading(true)
     try {
       const current = await api.getUser(appId, userId)
+      if (current.status !== 'active')
+        throw new ApiError({ status: 409, detail: '用户已不可用，请返回用户详情重新核对。' })
       const next = current.admin_role ?? ''
       if (next !== '' && next !== 'owner' && next !== 'admin' && next !== 'auditor') {
         throw new ApiError({ status: 409, detail: '当前角色无法编辑，请联系部署方。' })
@@ -327,8 +341,8 @@ function AdminRoleDialog({
     e.preventDefault()
     if (submission.current || frozen) return
     const trimmed = reason.trim()
-    if (!trimmed) {
-      setFieldError('请填写操作原因')
+    if (!trimmed || new TextEncoder().encode(trimmed).length > 500) {
+      setFieldError(!trimmed ? '请填写操作原因' : '操作原因不能超过 500 字节')
       return
     }
     setFieldError(null)
@@ -343,7 +357,8 @@ function AdminRoleDialog({
     } catch (err) {
       // 服务端冲突（如最后一名 owner）原样展示，对话框保持打开
       const failure = err instanceof ApiError ? err : new ApiError({ status: 0 })
-      if (failure.isOutcomeUnknown || failure.status === 409) setFrozen(true)
+      if (failure.isOutcomeUnknown || failure.status >= 500 || failure.status === 409)
+        setFrozen(true)
       setFormError(failure)
     } finally {
       submission.current = false

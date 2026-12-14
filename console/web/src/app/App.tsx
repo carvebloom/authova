@@ -12,8 +12,17 @@ import { ClientsTab } from '../features/clients/ClientsTab'
 import { UsersTab } from '../features/users/UsersTab'
 import { UserDetailPage } from '../features/users/UserDetailPage'
 import { ConnectionsTab } from '../features/connections/ConnectionsTab'
-import { AgentsTab } from '../features/agents/AgentsTab'
+import { lazy, Suspense } from 'react'
 import { AuditTab } from '../features/audit/AuditTab'
+import { Loading } from '../shared/components/States'
+const OrganizationsPage = lazy(() =>
+  import('../features/organizations/OrganizationsPage').then((module) => ({
+    default: module.OrganizationsPage,
+  })),
+)
+const AgentsTab = lazy(() =>
+  import('../features/agents/AgentsTab').then((module) => ({ default: module.AgentsTab })),
+)
 
 function RequireAuth() {
   const { status, bootstrapError, retryBootstrap } = useSession()
@@ -49,6 +58,14 @@ export default function App() {
         <Route element={<ConsoleShell />}>
           <Route path="/" element={<Navigate to="/apps" replace />} />
           <Route path="/apps" element={<AppsPage />} />
+          <Route
+            path="/organizations/:orgId?"
+            element={
+              <Suspense fallback={<Loading />}>
+                <OrganizationsPage />
+              </Suspense>
+            }
+          />
           <Route path="/platform/operators" element={<PlatformOperatorsPage />} />
           <Route path="/apps/:appId" element={<AppLayout />}>
             <Route index element={<OverviewTab />} />
@@ -57,7 +74,14 @@ export default function App() {
             <Route path="users" element={<UsersTab />} />
             <Route path="users/:userId" element={<UserDetailPage />} />
             <Route path="connections" element={<ConnectionsTab />} />
-            <Route path="agents" element={<AgentsTab />} />
+            <Route
+              path="agents"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <AgentsTab />
+                </Suspense>
+              }
+            />
             <Route path="audit" element={<AuditTab />} />
           </Route>
           <Route path="*" element={<NotFound />} />

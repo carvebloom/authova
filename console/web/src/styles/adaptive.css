@@ -1,0 +1,116 @@
+.org-page {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.org-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+.org-row small {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--text-2);
+}
+a.org-row:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.org-page .page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.login-help {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.7;
+}
+.login-help summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.login-tab:disabled {
+  cursor: wait;
+}
+.login-help summary:focus-visible,
+.login-tab:focus-visible,
+a.org-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 720px) {
+  .table-scroll {
+    border: 0;
+    background: transparent;
+  }
+  .table-scroll .table,
+  .table tbody,
+  .table tr {
+    display: block;
+    min-width: 0;
+  }
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table tbody {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .table tbody tr {
+    background: var(--surface);
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+  }
+  .table-scroll .table tbody td[data-label] {
+    display: block;
+    position: static;
+    min-width: 0;
+    max-width: 100%;
+    width: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+    border: none;
+    padding: 6px 0;
+    box-shadow: none;
+  }
+  .table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-3);
+    font: 500 12px/1.6 var(--font-sans);
+    margin-bottom: 2px;
+  }
+  .table td.table-actions[data-label]::before {
+    content: none;
+  }
+  .table td.table-actions .btn {
+    margin: 3px 6px 3px 0;
+  }
+  .table .btn,
+  .org-page .btn,
+  .login-tab {
+    min-height: var(--control-h-touch);
+  }
+  .search-bar {
+    flex-wrap: wrap;
+  }
+  .search-bar .input {
+    min-width: 0;
+    flex: 1 1 180px;
+  }
+  .form select {
+    max-width: 100%;
+  }
+}

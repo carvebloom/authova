@@ -1,5 +1,7 @@
 const KNOWN: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'muted' }> = {
   active: { label: '活跃', tone: 'ok' },
+  pending_bootstrap: { label: '待初始化', tone: 'warn' },
+  deleted: { label: '已删除', tone: 'muted' },
   quarantined: { label: '恢复隔离', tone: 'warn' },
   suspended: { label: '已暂停', tone: 'warn' },
   disabled: { label: '已禁用', tone: 'bad' },

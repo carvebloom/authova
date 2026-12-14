@@ -104,6 +104,8 @@ describe('PlatformOperatorsPage', () => {
 
     // 一次性密钥面板：密钥 + 交接说明 + 复制
     expect(await screen.findByText('TOTP 配置密钥仅此一次显示')).toBeInTheDocument()
+    expect(screen.queryByText('JBSWY3DPEHPK3PXP')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '显示密钥' }))
     expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
     expect(screen.getByText(/安全渠道分别传达/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '复制密钥' }))

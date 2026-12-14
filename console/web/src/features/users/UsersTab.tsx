@@ -11,27 +11,31 @@ import { LoadMore } from '../../shared/components/LoadMore'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { E164_RE, EMAIL_RE, formatTime } from '../../shared/utils/format'
 
+const identifier = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 /**
- * 用户查询为服务端精确匹配（完整邮箱 / E.164 手机号），不做模糊搜索；
+ * 用户查询为服务端精确匹配（用户 ID / 完整邮箱 / E.164 手机号），不做模糊搜索；
  * 禁止全量加载后客户端过滤。格式不符的输入在本地拦截并说明原因。
  */
 export function UsersTab() {
-  const { app } = useAppContext()
-  const [input, setInput] = useState('')
-  const [q, setQ] = useState('')
+  const { app, userSearch } = useAppContext()
+  const [input, setInput] = useState(userSearch?.value ?? '')
+  const [q, setQ] = useState(userSearch?.value ?? '')
   const [inputError, setInputError] = useState<string | null>(null)
-  const list = usePagedList(`users:${app.id}:${q}`, (cursor) =>
-    api.listUsers(app.id, { cursor, limit: 20, q: q || undefined }),
-  )
+  const list = usePagedList(`users:${app.id}:${q}`, async (cursor) => {
+    if (!identifier.test(q)) return api.listUsers(app.id, { cursor, limit: 20, q: q || undefined })
+    const user = await api.getUser(app.id, q.toLowerCase())
+    return { items: [user], next_cursor: null }
+  })
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault()
     const trimmed = input.trim()
-    if (trimmed && !EMAIL_RE.test(trimmed) && !E164_RE.test(trimmed)) {
-      setInputError('请输入完整邮箱地址，或 E.164 格式手机号（如 +8613800138000）')
+    if (trimmed && !identifier.test(trimmed) && !EMAIL_RE.test(trimmed) && !E164_RE.test(trimmed)) {
+      setInputError('请输入用户 ID、完整邮箱地址，或 E.164 格式手机号（如 +8613800138000）')
       return
     }
     setInputError(null)
+    userSearch?.save(trimmed)
     setQ(trimmed)
   }
 
@@ -40,7 +44,7 @@ export function UsersTab() {
       <PageHeader
         level={2}
         title="用户"
-        sub="按完整邮箱或 E.164 手机号精确查询（服务端匹配）；邮箱与手机号已脱敏展示。"
+        sub="按用户 ID、完整邮箱或 E.164 手机号精确查询（服务端匹配）；邮箱与手机号已脱敏展示。"
         actions={<IconButton icon="refresh" label="刷新列表" onClick={list.reload} />}
       />
 
@@ -52,7 +56,7 @@ export function UsersTab() {
           id="user-search"
           className="input"
           type="search"
-          placeholder="完整邮箱或 +8613800138000"
+          placeholder="用户 ID、完整邮箱或手机号"
           value={input}
           onChange={(e) => {
             setInput(e.target.value)
@@ -71,6 +75,7 @@ export function UsersTab() {
               setInput('')
               setInputError(null)
               setQ('')
+              userSearch?.save('')
             }}
           >
             清除
@@ -115,14 +120,16 @@ export function UsersTab() {
               <tbody>
                 {list.items.map((user) => (
                   <tr key={user.id}>
-                    <td>{user.display_name || '—'}</td>
-                    <td>{user.email || '—'}</td>
-                    <td>{user.phone || '—'}</td>
-                    <td>
+                    <td data-label="显示名">{user.display_name || '—'}</td>
+                    <td data-label="邮箱">{user.email || '—'}</td>
+                    <td data-label="手机号">{user.phone || '—'}</td>
+                    <td data-label="状态">
                       <StatusBadge status={user.status} />
                     </td>
-                    <td className="nowrap">{formatTime(user.created_at)}</td>
-                    <td className="table-actions">
+                    <td data-label="创建时间" className="nowrap">
+                      {formatTime(user.created_at)}
+                    </td>
+                    <td data-label="操作" className="table-actions">
                       <Link
                         className="btn btn-ghost btn-sm"
                         to={`/apps/${app.id}/users/${user.id}`}

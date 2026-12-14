@@ -11,11 +11,12 @@ export interface PlatformNavItem {
   icon: IconName
   end?: boolean
   /** 需要的能力（来自 session capabilities）；缺省为登录即可见 */
-  requires?: 'canViewPlatformOperators'
+  requires?: 'canViewPlatformOperators' | 'canManageOperators'
 }
 
 export const PLATFORM_NAV: PlatformNavItem[] = [
   { to: '/apps', label: '应用', icon: 'apps' },
+  { to: '/organizations', label: '团队组织', icon: 'users', requires: 'canManageOperators' },
   {
     to: '/platform/operators',
     label: '平台运营账号',

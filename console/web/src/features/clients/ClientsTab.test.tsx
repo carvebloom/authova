@@ -101,6 +101,8 @@ describe('ClientsTab', () => {
 
     // 一次性密钥提示
     expect(await screen.findByText('客户端密钥仅此一次显示')).toBeInTheDocument()
+    expect(screen.queryByText('secret-one-time-9')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '显示密钥' }))
     expect(screen.getByText('secret-one-time-9')).toBeInTheDocument()
 
     // 复制按钮调用剪贴板
@@ -231,6 +233,8 @@ describe('ClientsTab', () => {
     await user.click(screen.getByRole('button', { name: '重试原请求' }))
 
     expect(await screen.findByText('客户端密钥仅此一次显示')).toBeInTheDocument()
+    expect(screen.queryByText('secret-replayed-1')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '显示密钥' }))
     expect(screen.getByText('secret-replayed-1')).toBeInTheDocument()
     expect(screen.queryByText(/未确认的创建请求/)).not.toBeInTheDocument()
 

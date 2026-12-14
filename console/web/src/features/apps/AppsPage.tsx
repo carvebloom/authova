@@ -144,17 +144,21 @@ export function AppsPage() {
               <tbody>
                 {list.items.map((app) => (
                   <tr key={app.id}>
-                    <td>
+                    <td data-label="名称">
                       <Link className="table-link" to={`/apps/${app.id}`}>
                         {app.name}
                       </Link>
                     </td>
-                    <td className="mono">{app.slug}</td>
-                    <td>
+                    <td data-label="Slug" className="mono">
+                      {app.slug}
+                    </td>
+                    <td data-label="状态">
                       <StatusBadge status={app.status} />
                     </td>
-                    <td className="nowrap">{formatTime(app.created_at)}</td>
-                    <td className="table-actions">
+                    <td data-label="创建时间" className="nowrap">
+                      {formatTime(app.created_at)}
+                    </td>
+                    <td data-label="操作" className="table-actions">
                       <Link className="btn btn-ghost btn-sm" to={`/apps/${app.id}`}>
                         管理
                       </Link>
@@ -237,7 +241,7 @@ function CreateAppDialog({
     const next: { name?: string; slug?: string } = {}
     if (!currentPayload.name) next.name = '请输入应用名称'
     if (!SLUG_RE.test(currentPayload.slug))
-      next.slug = 'Slug 仅支持小写字母、数字与连字符，且以字母或数字开头'
+      next.slug = 'Slug 仅支持 2–63 位小写字母、数字与连字符，且以字母开头'
     setErrors(next)
     setFormError(null)
     if (Object.keys(next).length > 0) return
@@ -303,7 +307,7 @@ function CreateAppDialog({
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
             error={errors.slug}
-            hint="用于 issuer 路径的唯一标识，创建后不可修改"
+            hint="应用唯一标识，创建后不可修改。接入时使用应用概览中的实际 Issuer。"
             required
           />
           <div className="dialog-actions">

@@ -59,8 +59,10 @@ export function AuditTab() {
                   const label = auditActionLabel(event.action)
                   return (
                     <tr key={event.id}>
-                      <td className="nowrap">{formatTime(event.created_at)}</td>
-                      <td>
+                      <td data-label="时间" className="nowrap">
+                        {formatTime(event.created_at)}
+                      </td>
+                      <td data-label="操作">
                         <span className="audit-action">
                           {label ?? event.action}
                           {label ? (
@@ -68,13 +70,13 @@ export function AuditTab() {
                           ) : null}
                         </span>
                       </td>
-                      <td className="mono" title={event.actor_id}>
+                      <td data-label="操作者" className="mono" title={event.actor_id}>
                         {shortenId(event.actor_id)}
                       </td>
-                      <td className="mono" title={event.subject_id}>
+                      <td data-label="对象" className="mono" title={event.subject_id}>
                         {shortenId(event.subject_id)}
                       </td>
-                      <td className="table-actions">
+                      <td data-label="详情" className="table-actions">
                         <Button size="sm" variant="ghost" onClick={() => setDetail(event)}>
                           详情
                         </Button>

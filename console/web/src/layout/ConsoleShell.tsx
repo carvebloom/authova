@@ -15,7 +15,8 @@ import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../layout/them
  * 账号区：邮箱/角色、主题切换、退出登录（失败显式报错且不离开当前页）。
  */
 export function ConsoleShell() {
-  const { operator, signOut, unknownRole, canViewPlatformOperators } = useSession()
+  const session = useSession()
+  const { operator, signOut, unknownRole } = session
   const navigate = useNavigate()
   const appMatch = useMatch('/apps/:appId/*')
   const currentAppId = appMatch?.params.appId ?? ''
@@ -40,7 +41,7 @@ export function ConsoleShell() {
     <>
       <p className="side-section">{operator?.app_id ? '应用工作区' : '平台'}</p>
       {PLATFORM_NAV.map((item) => {
-        if (item.requires && !canViewPlatformOperators) return null
+        if (item.requires && !session[item.requires]) return null
         return (
           <NavLink
             key={item.to}

@@ -232,7 +232,7 @@ function AgentWorkspace({
               {view === 'agents'
                 ? agents.items.map((a) => (
                     <tr key={a.id}>
-                      <td>
+                      <td data-label="Agent">
                         <button className="table-link" onClick={() => setSelected(a)}>
                           {a.name}
                         </button>
@@ -243,20 +243,20 @@ function AgentWorkspace({
                             .join(' / ')}
                         </small>
                       </td>
-                      <td>
+                      <td data-label="权限上限">
                         {a.allowed_scopes.join(' · ')}
                         <p className="field-hint">{a.allowed_resources.join(' · ')}</p>
                       </td>
-                      <td>
+                      <td data-label="状态">
                         <StatusBadge status={a.status} />
                       </td>
-                      <td>
+                      <td data-label="凭证策略">
                         令牌 {a.token_ttl_seconds} 秒
                         <p className="field-hint">
                           授权最长 {Math.round(a.grant_ttl_seconds / 3600)} 小时
                         </p>
                       </td>
-                      <td className="table-actions">
+                      <td data-label="操作" className="table-actions">
                         {canWrite ? (
                           <>
                             <Button
@@ -285,7 +285,7 @@ function AgentWorkspace({
               {view === 'installations'
                 ? installations.items.map((i) => (
                     <tr key={i.id}>
-                      <td>
+                      <td data-label="身份与范围">
                         <button className="table-link mono" onClick={() => setSelected(i)}>
                           {i.id}
                         </button>
@@ -294,17 +294,17 @@ function AgentWorkspace({
                         </p>
                         <small>责任人 {i.responsible_party}</small>
                       </td>
-                      <td>
+                      <td data-label="资源与权限">
                         {i.resource}
                         <p className="field-hint">{i.allowed_scopes.join(' · ')}</p>
                       </td>
-                      <td>
+                      <td data-label="状态">
                         <StatusBadge status={i.status} />
                       </td>
-                      <td>
+                      <td data-label="到期时间">
                         <time title={String(i.expires_at)}>{when(i.expires_at)}</time>
                       </td>
-                      <td className="table-actions">
+                      <td data-label="操作" className="table-actions">
                         {canWrite ? (
                           <>
                             <Button
@@ -331,7 +331,7 @@ function AgentWorkspace({
               {view === 'grants'
                 ? grants.items.map((g) => (
                     <tr key={g.id}>
-                      <td>
+                      <td data-label="身份与范围">
                         <button className="table-link mono" onClick={() => setSelected(g)}>
                           {g.id}
                         </button>
@@ -340,20 +340,20 @@ function AgentWorkspace({
                           {g.tenant_id || 'App 范围'}
                         </p>
                       </td>
-                      <td>
+                      <td data-label="资源与权限">
                         {g.resource}
                         <p className="field-hint">{g.scopes.join(' · ')}</p>
                       </td>
-                      <td>
+                      <td data-label="状态">
                         <StatusBadge status={g.status} />
                         {g.status === 'active' && g.expires_at <= now ? (
                           <small>已到期</small>
                         ) : null}
                       </td>
-                      <td>
+                      <td data-label="到期时间">
                         <time title={String(g.expires_at)}>{when(g.expires_at)}</time>
                       </td>
-                      <td>
+                      <td data-label="操作">
                         {canWrite ? (
                           <Button
                             size="sm"

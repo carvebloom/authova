@@ -27,7 +27,12 @@ export function LoginPage() {
       ? stateFrom
       : '/apps'
 
-  const [mode, setMode] = useState<LoginMode>('platform')
+  const hint = new URLSearchParams(location.search).get('app_key') ?? ''
+  const initialKey = /^[a-zA-Z0-9_-]{1,100}$/.test(hint) ? hint : ''
+  const [mode, setMode] = useState<LoginMode>(initialKey ? 'app' : 'platform')
+  const [submitting, setSubmitting] = useState(false)
+  const [initial, setInitial] = useState(true)
+  const busy = { submitting, setSubmitting, initial }
   const [error, setError] = useState<ApiError | null>(null)
 
   if (status === 'ready') {
@@ -35,6 +40,9 @@ export function LoginPage() {
   }
 
   const switchMode = (next: LoginMode) => {
+    if (submitting) return
+    if (next === mode) return
+    setInitial(false)
     setMode(next)
     setError(null)
   }
@@ -48,11 +56,33 @@ export function LoginPage() {
           <span className="brand-sub">控制台</span>
         </div>
 
-        <div className="login-tabs" role="tablist" aria-label="登录方式">
+        <div
+          className="login-tabs"
+          role="tablist"
+          onKeyDown={(e) => {
+            if (submitting || !['Home', 'End', 'ArrowRight', 'ArrowLeft'].includes(e.key)) return
+            e.preventDefault()
+            const next =
+              e.key === 'Home'
+                ? 'platform'
+                : e.key === 'End'
+                  ? 'app'
+                  : mode === 'app'
+                    ? 'platform'
+                    : 'app'
+            switchMode(next)
+            document.getElementById('tab-' + next)?.focus()
+          }}
+          aria-label="登录方式"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'platform'}
+            id="tab-platform"
+            aria-controls="login-panel"
+            tabIndex={mode === 'platform' ? 0 : -1}
+            disabled={submitting}
             className={`login-tab${mode === 'platform' ? ' login-tab-active' : ''}`}
             onClick={() => switchMode('platform')}
           >
@@ -62,6 +92,10 @@ export function LoginPage() {
             type="button"
             role="tab"
             aria-selected={mode === 'app'}
+            id="tab-app"
+            aria-controls="login-panel"
+            tabIndex={mode === 'app' ? 0 : -1}
+            disabled={submitting}
             className={`login-tab${mode === 'app' ? ' login-tab-active' : ''}`}
             onClick={() => switchMode('app')}
           >
@@ -79,25 +113,43 @@ export function LoginPage() {
 
         {error ? <ErrorNotice error={error} /> : null}
 
-        <p className="login-desc">{MODE_DESC[mode]}</p>
+        <section
+          role="tabpanel"
+          id="login-panel"
+          aria-labelledby={'tab-' + mode}
+          aria-busy={submitting}
+        >
+          <p className="login-desc">{MODE_DESC[mode]}</p>
 
+          {mode === 'platform' ? (
+            <PlatformLoginForm {...busy} from={from} signIn={signIn} setError={setError} />
+          ) : (
+            <AppLoginForm initialKey={initialKey} {...busy} setError={setError} />
+          )}
+        </section>
         {mode === 'platform' ? (
-          <PlatformLoginForm from={from} signIn={signIn} setError={setError} />
-        ) : (
-          <AppLoginForm setError={setError} />
-        )}
-
+          <details className="login-help">
+            <summary>忘记密码或无法使用动态口令？</summary>
+            <p>
+              忘记密码请联系其他平台所有者核验身份并重置密码。若没有其他所有者或无法使用动态口令，请联系部署负责人走受审恢复流程，重新绑定验证器并撤销旧会话。不要发送密码或动态口令。
+            </p>
+          </details>
+        ) : null}
         <p className="login-footnote">平台运营登录受 TOTP 二次验证保护，操作记入审计日志。</p>
       </div>
     </div>
   )
 }
 
+type Busy = { initial: boolean; submitting: boolean; setSubmitting: (value: boolean) => void }
 function PlatformLoginForm({
+  initial,
+  submitting,
+  setSubmitting,
   from,
   signIn,
   setError,
-}: {
+}: Busy & {
   from: string
   signIn: (input: { email: string; password: string; totp: string }) => Promise<void>
   setError: (err: ApiError | null) => void
@@ -111,7 +163,6 @@ function PlatformLoginForm({
     password?: string
     totp?: string
   }>({})
-  const [submitting, setSubmitting] = useState(false)
   const submission = useRef(false)
   const releaseProtection = useProtection(submitting)
 
@@ -146,7 +197,7 @@ function PlatformLoginForm({
           label="邮箱"
           type="email"
           autoComplete="email"
-          autoFocus
+          autoFocus={initial}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           error={fieldErrors.email}
@@ -180,10 +231,15 @@ function PlatformLoginForm({
 }
 
 /** App 管理入口：只收集 App Key，经 BFF 换取重定向后跳转真实 OIDC + PKCE + MFA 流程。 */
-function AppLoginForm({ setError }: { setError: (err: ApiError | null) => void }) {
-  const [appKey, setAppKey] = useState('')
+function AppLoginForm({
+  initial,
+  setError,
+  submitting,
+  setSubmitting,
+  initialKey,
+}: Busy & { initialKey: string; setError: (err: ApiError | null) => void }) {
+  const [appKey, setAppKey] = useState(initialKey)
   const [fieldError, setFieldError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
   const submission = useRef(false)
   const releaseProtection = useProtection(submitting)
 
@@ -219,14 +275,14 @@ function AppLoginForm({ setError }: { setError: (err: ApiError | null) => void }
         <TextField
           label="App Key"
           autoComplete="off"
-          autoFocus
+          autoFocus={initial}
           value={appKey}
           onChange={(e) => {
             setAppKey(e.target.value)
             if (fieldError) setFieldError(null)
           }}
           error={fieldError ?? undefined}
-          hint="可在应用概览页查看"
+          hint="请向应用负责人索取 App Key 或应用管理登录链接。不要填写客户端密钥。"
           required
         />
         <Button type="submit" variant="primary" loading={submitting} className="login-submit">

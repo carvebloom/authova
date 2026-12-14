@@ -125,12 +125,12 @@ export function PlatformOperatorsPage() {
               <tbody>
                 {list.items.map((op) => (
                   <tr key={op.id}>
-                    <td>{op.email}</td>
-                    <td>{roleLabel(op.role)}</td>
-                    <td>
+                    <td data-label="邮箱">{op.email}</td>
+                    <td data-label="角色">{roleLabel(op.role)}</td>
+                    <td data-label="状态">
                       <StatusBadge status={op.status} />
                     </td>
-                    <td>
+                    <td data-label="范围">
                       {op.app_id ? (
                         <span className="mono" title={op.app_id}>
                           App 级（{shortenId(op.app_id)}）
@@ -140,7 +140,7 @@ export function PlatformOperatorsPage() {
                       )}
                     </td>
                     {canManageOperators ? (
-                      <td className="table-actions">
+                      <td data-label="操作" className="table-actions">
                         {op.status === 'quarantined' ? (
                           <span className="help">需部署管理员带外核验后恢复</span>
                         ) : (

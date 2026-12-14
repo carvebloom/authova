@@ -9,6 +9,30 @@ afterEach(() => {
 })
 
 describe('ReasonDialog', () => {
+  it('切换对象清除旧原因，按 UTF-8 字节上限校验', async () => {
+    const user = userEvent.setup()
+    const submit = vi.fn(async () => {})
+    const dialog = (title: string, open: boolean) => (
+      <ReasonDialog
+        open={open}
+        title={title}
+        confirmLabel="撤销"
+        onClose={() => {}}
+        onSubmit={submit}
+      />
+    )
+    const view = render(dialog('A', true))
+    await user.type(screen.getByRole('textbox'), '仅适用于 A')
+    view.rerender(dialog('A', false))
+    view.rerender(dialog('B', true))
+    const input = screen.getByRole('textbox')
+    expect(input).toHaveValue('')
+    await user.click(input)
+    await user.paste('字'.repeat(167))
+    await user.click(screen.getByText('撤销'))
+    expect(submit).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('500 字节')
+  })
   it('原因必填：空提交展示字段错误且不调用 onSubmit', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn(async () => {})

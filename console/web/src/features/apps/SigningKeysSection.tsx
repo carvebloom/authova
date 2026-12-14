@@ -94,17 +94,23 @@ export function SigningKeysSection({
                 const status = keyStatus(key)
                 return (
                   <tr key={key.key_id}>
-                    <td className="mono" title={key.key_id}>
+                    <td data-label="密钥 ID（kid）" className="mono" title={key.key_id}>
                       {shortenId(key.key_id)}
                     </td>
-                    <td>
+                    <td data-label="状态">
                       <span className={`badge badge-${status.tone}`}>{status.label}</span>
                     </td>
-                    <td className="nowrap">{formatUnixSeconds(key.created_at)}</td>
-                    <td className="nowrap">{formatUnixSeconds(key.retire_at)}</td>
-                    <td className="nowrap">{formatUnixSeconds(key.revoked_at)}</td>
+                    <td data-label="创建时间" className="nowrap">
+                      {formatUnixSeconds(key.created_at)}
+                    </td>
+                    <td data-label="验签保留至" className="nowrap">
+                      {formatUnixSeconds(key.retire_at)}
+                    </td>
+                    <td data-label="吊销时间" className="nowrap">
+                      {formatUnixSeconds(key.revoked_at)}
+                    </td>
                     {canRotateKeys ? (
-                      <td className="table-actions">
+                      <td data-label="操作" className="table-actions">
                         {key.revoked_at === 0 ? (
                           <Button
                             size="sm"

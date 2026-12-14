@@ -4,6 +4,7 @@ import { useSession } from '../features/session/useSession'
 
 export interface AppContextValue {
   app: App
+  userSearch?: { value: string; save: (value: string) => void }
   reloadApp: () => Promise<boolean>
 }
 

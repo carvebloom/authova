@@ -24,6 +24,15 @@ interface Slot<T> {
   loadingMore: boolean
 }
 
+function checkPage<T>(page: ListResponse<T>, cursor?: string) {
+  if (
+    !Array.isArray(page?.items) ||
+    page.items.some((item) => item == null) ||
+    (page.next_cursor != null &&
+      (typeof page.next_cursor !== 'string' || page.next_cursor === cursor))
+  )
+    throw new ApiError({ status: 502, detail: '列表响应异常，请重新加载。' })
+}
 function idleSlot<T>(key: string, loading: boolean): Slot<T> {
   return {
     key,
@@ -116,6 +125,7 @@ export function usePagedList<T>(
       .current(undefined)
       .then((res) => {
         if (cancelled || gen.current !== current) return
+        checkPage(res)
         setSlot({ ...idleSlot(key, false), items: res.items, nextCursor: res.next_cursor })
         settleWaiters(current, true)
       })
@@ -157,6 +167,7 @@ export function usePagedList<T>(
       .then((res) => {
         release()
         if (gen.current !== current) return
+        checkPage(res, cursor)
         setSlot((prev) => {
           // 游标已漂移（如 reload 抢先重置）则丢弃此次响应
           if (prev.key !== key || prev.nextCursor !== cursor) return prev

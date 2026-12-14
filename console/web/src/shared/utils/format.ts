@@ -35,7 +35,7 @@ export function shortenId(id: string, head = 8, tail = 4): string {
 }
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-export const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/
+export const SLUG_RE = /^[a-z][a-z0-9-]{1,62}$/
 export const TOTP_RE = /^\d{6}$/
 /** E.164：+ 开头，8–15 位数字 */
 export const E164_RE = /^\+[1-9]\d{6,14}$/

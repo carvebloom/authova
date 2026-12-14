@@ -136,6 +136,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   // 请求启动时的认证 generation：响应期的 401 只能终止“启动时同一代”的会话
   const authGen = authGeneration
 
+  const signal = AbortSignal.timeout(25_000)
   let res: Response
   try {
     res = await fetch(buildUrl(path, options.query), {
@@ -143,12 +144,16 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       credentials: 'same-origin',
+      signal,
     })
   } catch {
     throw new ApiError({
       status: 0,
-      title: '网络错误',
-      detail: '无法连接服务器，请检查网络后重试。',
+      title: signal.aborted ? '请求超时' : '网络错误',
+      detail:
+        method === 'GET'
+          ? '暂时无法读取数据，请检查网络后重试。'
+          : '未收到操作结果，请先核对当前状态，不要重复提交。',
     })
   }
 

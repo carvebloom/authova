@@ -128,6 +128,8 @@ describe('ClientsTab 客户端密钥轮换', () => {
 
     // 一次性密钥面板：复制 + 显式确认才关闭
     expect(await screen.findByText('新的客户端密钥仅此一次显示')).toBeInTheDocument()
+    expect(screen.queryByText('rotated-secret-1')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '显示密钥' }))
     expect(screen.getByText('rotated-secret-1')).toBeInTheDocument()
     expect(screen.getByText(/宽限期为 0：旧密钥已立即失效/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '我已保存，关闭' }))

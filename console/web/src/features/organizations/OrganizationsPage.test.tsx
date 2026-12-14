@@ -1,0 +1,162 @@
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router-dom'
+import {
+  makeSession,
+  renderWithSession,
+  stubFetch,
+  jsonResponse,
+  errorResponse,
+} from '../../test/utils'
+import { OrganizationsPage } from './OrganizationsPage'
+const operator = { id: 'op', email: 'team@example.test', role: 'owner' }
+const org = {
+  id: 'org',
+  identity_app_id: 'realm',
+  config_version: 1,
+  slug: 'team',
+  name: '团队',
+  status: 'pending_bootstrap',
+}
+const app = { id: 'realm', name: '团队身份域' }
+function show(path = '/organizations', session = makeSession({ operator })) {
+  renderWithSession(
+    <Routes>
+      <Route path="/organizations/:orgId?" element={<OrganizationsPage />} />
+    </Routes>,
+    session,
+    [path],
+  )
+}
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+describe('组织管理', () => {
+  it('应用 owner 不能访问平台组织', () => {
+    const { calls } = stubFetch(() => errorResponse(500))
+    show('/organizations', makeSession({ operator: { ...operator, app_id: 'local' } }))
+    expect(screen.getByText(/仅平台所有者/)).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
+  })
+  it('创建结果不确定只能以原键原参数重查', async () => {
+    const user = userEvent.setup()
+    let n = 0
+    const { calls } = stubFetch((c) =>
+      c.method === 'GET'
+        ? jsonResponse({ items: [], next_cursor: null })
+        : ++n === 1
+          ? errorResponse(503)
+          : jsonResponse({ organization: org, app }, 201),
+    )
+    show()
+    await user.click(screen.getByText('创建组织'))
+    await user.type(screen.getByLabelText('组织名称'), '团队')
+    await user.type(screen.getByLabelText('组织标识'), 'team')
+    await user.type(screen.getByLabelText('操作原因'), '团队接入')
+    await user.click(screen.getByText('创建'))
+    expect(await screen.findByLabelText('组织名称')).toBeDisabled()
+    await user.click(await screen.findByText('原键核对'))
+    expect(await screen.findByText(/继续设置/)).toHaveAttribute('href', '/organizations/org')
+    const writes = calls.filter((c) => c.method === 'POST')
+    expect(writes[0]?.headers['Idempotency-Key']).toBeTruthy()
+    expect(writes[1]).toEqual(writes[0])
+  })
+  it('组织与身份域不符时不拉取成员', async () => {
+    const { calls } = stubFetch(() => jsonResponse({ organization: org, app: { id: 'other' } }))
+    show('/organizations/org')
+    await screen.findByText('组织与身份域不一致。')
+    expect(calls).toHaveLength(1)
+  })
+  it('从待初始化目录显式添加首位所有者，再用组织版本启用', async () => {
+    const user = userEvent.setup()
+    let enabled = false,
+      joined = false
+    const owner = {
+      id: 'member-1',
+      organization_id: 'org',
+      app_id: 'realm',
+      user_id: 'u',
+      status: 'active',
+      role: 'owner',
+      config_version: 1,
+    }
+    const { calls } = stubFetch((c) => {
+      if (c.url.startsWith('/bff/apps/realm/users'))
+        return jsonResponse({
+          items: [{ id: 'u', app_id: 'realm', display_name: '普通用户', status: 'active' }],
+          next_cursor: null,
+        })
+      if (c.url.endsWith('/members/u') && c.method === 'PUT') {
+        joined = true
+        return jsonResponse(owner)
+      }
+      if (c.url.includes('/members'))
+        return jsonResponse({ items: joined ? [owner] : [], next_cursor: null })
+      if (c.method === 'PUT') {
+        enabled = true
+        return jsonResponse({ ...org, status: 'active', config_version: 2 })
+      }
+      return jsonResponse({
+        organization: enabled ? { ...org, status: 'active', config_version: 2 } : org,
+        app,
+      })
+    })
+    show('/organizations/org')
+    await user.click(await screen.findByText('添加成员'))
+    await user.selectOptions(await screen.findByLabelText(/选择身份域/), 'u')
+    await user.selectOptions(screen.getByLabelText(/目录角色/), 'owner')
+    await user.click(screen.getByText('核对变更'))
+    await user.type(screen.getByLabelText('操作原因'), '指定首位所有者')
+    await user.click(screen.getByText('确认保存'))
+    await screen.findByText('管理成员')
+    await user.click(screen.getByText('启用组织'))
+    await user.type(screen.getByLabelText('操作原因'), '成员已确认')
+    await user.click(screen.getByText('确认变更'))
+    await screen.findByText('停用组织')
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => [c.url, c.body])).toEqual([
+      [
+        '/bff/organizations/org/members/u',
+        { role: 'owner', status: 'active', config_version: 0, reason: '指定首位所有者' },
+      ],
+      ['/bff/organizations/org', { status: 'active', config_version: 1, reason: '成员已确认' }],
+    ])
+  })
+  it('准入必须绑定精确成员客户端，不能把其他成员的许可显示为有效', async () => {
+    const user = userEvent.setup()
+    const member = {
+      id: 'person',
+      organization_id: org.id,
+      app_id: app.id,
+      user_id: 'user',
+      role: 'member',
+      status: 'active',
+      config_version: 2,
+    }
+    const { calls } = stubFetch((c) => {
+      if (c.url.includes('/members/user/clients/'))
+        return jsonResponse({ ...member, member_id: 'other', client_id: 'browser' })
+      if (c.url.includes('/clients'))
+        return jsonResponse({
+          items: [
+            {
+              app_id: app.id,
+              client_id: 'browser',
+              name: 'Browser',
+              grant_types: ['authorization_code'],
+              status: 'active',
+            },
+          ],
+          next_cursor: null,
+        })
+      if (c.url.includes('/members')) return jsonResponse({ items: [member], next_cursor: null })
+      return jsonResponse({ organization: { ...org, status: 'active' }, app })
+    })
+    show('/organizations/org')
+    await user.click(await screen.findByText('项目准入'))
+    await user.selectOptions(await screen.findByRole('combobox'), 'browser')
+    await screen.findByText('准入记录与当前成员或客户端不一致。')
+    expect(calls.every((c) => c.method === 'GET')).toBe(true)
+    expect(screen.queryByText('开放准入')).toBeNull()
+  })
+})

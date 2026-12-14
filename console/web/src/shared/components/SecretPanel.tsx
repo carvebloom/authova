@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button } from './Button'
 import { Dialog } from './Dialog'
 import { useProtection } from '../../app/protectionState'
@@ -23,13 +23,22 @@ export function SecretPanel({
   onClose: () => void
   children?: ReactNode
 }) {
+  const [visible, setVisible] = useState(false)
   const release = useProtection(true, '请先安全保存一次性密钥并确认关闭，再离开此页面。')
   return (
     <Dialog open title={title} dismissible={false} onClose={() => {}}>
-      <div className="secret-panel" role="alert">
+      <div className="secret-panel">
         <p className="notice-detail">{description}</p>
         <div className="secret-row">
-          <code className="mono secret-value">{secret}</code>
+          <code className="mono secret-value">{visible ? secret : '••••••••••••'}</code>
+          <Button
+            size="sm"
+            type="button"
+            aria-pressed={visible}
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? '隐藏密钥' : '显示密钥'}
+          </Button>
           <CopyButton value={secret} label="复制密钥" />
         </div>
         {children}

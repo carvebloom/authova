@@ -1,7 +1,7 @@
 import type { Operator } from '../../api/types'
 
 /**
- * 固定角色能力模型（无组织或自定义业务 RBAC）：
+ * 控制台能力由管理身份决定。组织成员身份不授予平台或应用管理权。
  * - 平台级（operator 无 app_id）owner/admin：应用管理写能力，含创建应用与暂停/恢复
  * - App 级（operator.app_id 存在）owner：管理本 App 数据、轮换密钥、设置管理员角色
  * - App 级 admin：管理本 App 数据（客户端/用户/连接）

@@ -80,7 +80,7 @@ export function ClientsTab() {
       {secret?.client_secret ? (
         <SecretPanel
           title="客户端密钥仅此一次显示"
-          description="请立即复制并妥善保存。关闭此提示后将无法再次查看，只能重新创建客户端。"
+          description="请安全保存密钥。关闭后无法在列表查看，如丢失请在客户端中轮换密钥并更新接入配置。"
           secret={secret.client_secret}
           confirmLabel="我已保存，关闭"
           onClose={() => setSecret(null)}
@@ -134,10 +134,10 @@ export function ClientsTab() {
               <tbody>
                 {list.items.map((client) => (
                   <tr key={client.id}>
-                    <td className="mono" title={client.client_id}>
+                    <td data-label="Client ID" className="mono" title={client.client_id}>
                       {shortenId(client.client_id)}
                     </td>
-                    <td>
+                    <td data-label="名称">
                       {client.name}
                       {client.system ? (
                         <span
@@ -148,14 +148,14 @@ export function ClientsTab() {
                         </span>
                       ) : null}
                     </td>
-                    <td>
+                    <td data-label="类型">
                       {client.kind === 'public'
                         ? '公开'
                         : client.kind === 'confidential'
                           ? '机密'
                           : client.kind}
                     </td>
-                    <td>
+                    <td data-label="状态">
                       <StatusBadge status={client.status} />
                       {client.kind === 'confidential' &&
                       previousSecretLive(client.previous_secret_expires_at) ? (
@@ -167,9 +167,11 @@ export function ClientsTab() {
                         </span>
                       ) : null}
                     </td>
-                    <td className="nowrap">{formatTime(client.created_at)}</td>
+                    <td data-label="创建时间" className="nowrap">
+                      {formatTime(client.created_at)}
+                    </td>
                     {canMutate ? (
-                      <td className="table-actions">
+                      <td data-label="操作" className="table-actions">
                         {client.system ? null : (
                           <>
                             <Button size="sm" onClick={() => setEditing(client)}>

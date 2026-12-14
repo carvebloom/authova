@@ -29,6 +29,20 @@ function renderLogin(sessionOverrides = {}) {
 }
 
 describe('LoginPage', () => {
+  it('方向键切换时保留页签焦点，发起跳转时锁定登录方式', async () => {
+    const user = userEvent.setup()
+    renderLogin()
+    screen.getByRole('tab', { name: '平台管理' }).focus()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: '应用管理' })).toHaveFocus()
+    await user.keyboard('{Home}')
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('平台管理')
+    await user.keyboard('{End}')
+    stubFetch(() => jsonResponse({ redirect_to: 'https://example.org/authorize' }))
+    await user.type(screen.getByLabelText('App Key'), 'ak_1')
+    await user.click(screen.getByRole('button', { name: '进入应用管理' }))
+    expect(screen.getByRole('tab', { name: '平台管理' })).toBeDisabled()
+  })
   it('渲染邮箱/密码/TOTP 三个带标签的控件', () => {
     renderLogin()
     expect(screen.getByLabelText('邮箱')).toBeInTheDocument()

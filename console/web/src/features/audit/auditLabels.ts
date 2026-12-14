@@ -3,6 +3,11 @@
  * 词条与 Core 审计写入点一一对应（见 authova/internal 的 audit 调用）。
  */
 const ACTION_LABELS: Record<string, string> = {
+  'organization.create': '创建团队组织',
+  'organization.realm_create': '创建组织身份域',
+  'organization.update': '变更组织状态',
+  'organization.member_update': '变更组织成员',
+  'organization.admission_update': '变更项目准入',
   'app.create': '创建应用',
   'app.update': '更新应用配置',
   'app.authentication_policy_update': '更新登录策略',

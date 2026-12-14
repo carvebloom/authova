@@ -108,7 +108,7 @@ export function OverviewTab() {
   const connectionStatus = connections.data
     ? connections.data.items.length === 0
       ? '待添加连接'
-      : `已创建 ${connections.data.items.length} 个连接`
+      : `已创建 ${connections.data.next_cursor ? '至少 ' : ''}${connections.data.items.length} 个连接`
     : undefined
 
   const tasks: TaskEntry[] = [

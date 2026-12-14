@@ -39,6 +39,23 @@ afterEach(() => {
 })
 
 describe('UsersTab 服务端精确查询', () => {
+  it('用户ID走当前应用精确路径，拒绝错域响应', async () => {
+    const id = '01928374-5678-7000-a000-0123456789ab'
+    const user = userEvent.setup()
+    const { calls } = stubFetch((call) =>
+      jsonResponse(
+        call.url.endsWith(id)
+          ? { app_id: 'other', id, display_name: '不应显示' }
+          : { items: [], next_cursor: null },
+      ),
+    )
+    renderUsers()
+    await user.type(screen.getByLabelText('搜索用户'), id)
+    await user.click(screen.getByRole('button', { name: '搜索' }))
+    expect(await screen.findByText('返回的用户与当前查询不符')).toBeInTheDocument()
+    expect(screen.queryByText('不应显示')).not.toBeInTheDocument()
+    expect(calls.at(-1)?.url).toBe('/bff/apps/app-1/users/' + id)
+  })
   it('完整邮箱查询：q 原样随请求提交', async () => {
     const user = userEvent.setup()
     const { calls } = stubFetch(() =>

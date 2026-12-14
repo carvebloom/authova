@@ -225,15 +225,15 @@ export function ConnectionsTab() {
             <tbody>
               {connections.map((conn) => (
                 <tr key={conn.id}>
-                  <td>{conn.name}</td>
-                  <td>{providerLabel(conn.provider_type)}</td>
-                  <td className="mono" title={conn.issuer}>
+                  <td data-label="名称">{conn.name}</td>
+                  <td data-label="类型">{providerLabel(conn.provider_type)}</td>
+                  <td data-label="Issuer" className="mono" title={conn.issuer}>
                     {conn.issuer}
                   </td>
-                  <td className="mono" title={conn.client_id}>
+                  <td data-label="Client ID" className="mono" title={conn.client_id}>
                     {conn.client_id}
                   </td>
-                  <td>
+                  <td data-label="状态">
                     <StatusBadge status={conn.status} />
                     {conn.status === 'active' && effectiveKnown ? (
                       <p className="cell-sub">
@@ -246,7 +246,7 @@ export function ConnectionsTab() {
                     ) : null}
                   </td>
                   {canMutate ? (
-                    <td className="table-actions">
+                    <td data-label="操作" className="table-actions">
                       <Button
                         size="sm"
                         disabled={editBusy || (pendingEdit !== null && pendingEdit.id !== conn.id)}

@@ -111,7 +111,9 @@ describe('endpoints 与冻结契约一致', () => {
   })
 
   it('suspend/resume/rotate/disable 均携带 {reason}', async () => {
-    const { calls } = stubFetch(() => jsonResponse(null, 204))
+    const { calls } = stubFetch((call) =>
+      call.url.endsWith('/disable') ? jsonResponse({ disabled: true }) : jsonResponse(null, 204),
+    )
     await api.suspendApp('app-1', '违规排查')
     await api.resumeApp('app-1', '排查结束')
     await api.rotateKeys('app-1', '例行轮换')
@@ -271,7 +273,9 @@ describe('endpoints 与冻结契约一致', () => {
   })
 
   it('setAppAdministrator 走 PUT /administrators/{user_id}，空 role 即撤销', async () => {
-    const { calls } = stubFetch(() => jsonResponse(null, 204))
+    const { calls } = stubFetch((call) =>
+      jsonResponse({ user_id: 'user-1', role: (call.body as { role: string }).role }),
+    )
     await api.setAppAdministrator('app-1', 'user-1', 'auditor', '任命为审计员')
     await api.setAppAdministrator('app-1', 'user-1', '', '卸任')
     expect(calls[0]?.url).toBe('/bff/apps/app-1/administrators/user-1')

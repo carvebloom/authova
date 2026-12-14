@@ -10,18 +10,20 @@ async function copyText(value: string): Promise<boolean> {
   } catch {
     // 继续走回退方案
   }
+  const ta = document.createElement('textarea')
   try {
-    const ta = document.createElement('textarea')
     ta.value = value
     ta.style.position = 'fixed'
     ta.style.opacity = '0'
     document.body.appendChild(ta)
     ta.select()
     const ok = document.execCommand('copy')
-    document.body.removeChild(ta)
     return ok
   } catch {
     return false
+  } finally {
+    ta.value = ''
+    ta.remove()
   }
 }
 

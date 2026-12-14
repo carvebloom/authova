@@ -19,6 +19,7 @@ import { APP_TABS, appTabPath } from '../../app/navigation'
 export function AppLayout() {
   const { appId = '' } = useParams<{ appId: string }>()
   const state = useAsync(`app:${appId}`, () => api.getApp(appId))
+  const [search, setSearch] = useState({ id: '', value: '' })
   const [switcherOpen, setSwitcherOpen] = useState(false)
 
   if (state.loading) return <Loading />
@@ -72,7 +73,23 @@ export function AppLayout() {
             </div>
             <div className="app-meta-item">
               <dt>Issuer</dt>
-              <dd className="mono">{app.issuer}</dd>
+              <dd className="mono">
+                {app.issuer} <CopyButton value={app.issuer} label="复制发行方" />
+              </dd>
+            </div>
+            <div className="app-meta-item">
+              <dt>应用管理登录链接</dt>
+              <dd>
+                <CopyButton
+                  label="复制登录链接"
+                  value={
+                    window.location.origin +
+                    window.location.pathname +
+                    '#/login?app_key=' +
+                    encodeURIComponent(app.app_key)
+                  }
+                />
+              </dd>
             </div>
           </dl>
         </details>
@@ -93,7 +110,18 @@ export function AppLayout() {
       </nav>
 
       {state.error ? <ErrorNotice error={state.error} onRetry={state.reload} /> : null}
-      <Outlet context={{ app, reloadApp: state.reload } satisfies AppContextValue} />
+      <Outlet
+        context={
+          {
+            app,
+            reloadApp: state.reload,
+            userSearch: {
+              value: search.id === app.id ? search.value : '',
+              save: (value) => setSearch({ id: app.id, value }),
+            },
+          } satisfies AppContextValue
+        }
+      />
 
       <AppSwitcher open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
     </section>

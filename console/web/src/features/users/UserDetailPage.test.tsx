@@ -54,7 +54,10 @@ function renderDetail(session = makeSession()) {
 
 function stubUserApi(user: User, putHandler?: () => Response) {
   return stubFetch((call) => {
-    if (call.method === 'PUT') return putHandler ? putHandler() : jsonResponse(null, 204)
+    if (call.method === 'PUT')
+      return putHandler
+        ? putHandler()
+        : jsonResponse({ user_id: user.id, role: (call.body as { role: string }).role })
     if (call.url === '/bff/apps/app-1/users/user-1') return jsonResponse(user)
     return jsonResponse({ items: [], next_cursor: null })
   })
@@ -65,6 +68,34 @@ afterEach(() => {
 })
 
 describe('UserDetailPage 固定管理员角色', () => {
+  it('禁用后重新读取会话并移除无效的权限入口', async () => {
+    let disabled = false
+    let sessionReads = 0
+    stubFetch((call) => {
+      if (call.method === 'POST' && call.url.endsWith('/disable')) {
+        disabled = true
+        return jsonResponse({ disabled })
+      }
+      if (call.url.split('?')[0]?.endsWith('/sessions')) {
+        sessionReads++
+        return jsonResponse({
+          items: [{ id: 'session-one', amr: ['pwd'], status: disabled ? 'revoked' : 'active' }],
+          next_cursor: null,
+        })
+      }
+      return jsonResponse({ ...baseUser, status: disabled ? 'disabled' : 'active' })
+    })
+    const user = userEvent.setup()
+    renderDetail(makeSession({ operator: { id: 'op', role: 'owner', email: 'test@example.com' } }))
+    await screen.findByText('变更管理员角色')
+    await user.click(screen.getByText('禁用用户'))
+    await user.type(screen.getByLabelText('操作原因'), '测试禁用')
+    await user.click(screen.getByText('确认禁用'))
+    await screen.findByText('已撤销')
+    expect(sessionReads).toBe(2)
+    expect(screen.queryByText('变更管理员角色')).not.toBeInTheDocument()
+    expect(screen.queryByText('撤销')).not.toBeInTheDocument()
+  })
   it('展示用户的 admin_role（auditor → 审计员）', async () => {
     stubUserApi(baseUser)
     renderDetail()

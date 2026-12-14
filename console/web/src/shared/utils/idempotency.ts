@@ -32,5 +32,5 @@ export function samePayload(a: unknown, b: unknown): boolean {
 
 /** 是否仍在幂等回放窗口内；超出后不得再宣称“原键重试安全”，须先核对实际状态 */
 export function isReplayWindowOpen(at: number, now: number = Date.now()): boolean {
-  return now - at < IDEMPOTENCY_REPLAY_WINDOW_MS
+  return now >= at && now - at < IDEMPOTENCY_REPLAY_WINDOW_MS
 }

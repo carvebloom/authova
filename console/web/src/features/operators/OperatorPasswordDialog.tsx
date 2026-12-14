@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useLayoutEffect, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import * as api from '../../api/endpoints'
 import { useProtection } from '../../app/protectionState'
@@ -36,7 +36,9 @@ export function OperatorPasswordDialog({
   const { operator, status } = useSession()
   const actor = `${status}:${operator?.app_id ?? ''}:${operator?.id ?? ''}:${operator?.role ?? ''}`
   const currentActor = useRef(actor)
-  currentActor.current = actor
+  useLayoutEffect(() => {
+    currentActor.current = actor
+  }, [actor])
   useEffect(() => {
     mounted.current = true
     return () => {
@@ -53,8 +55,8 @@ export function OperatorPasswordDialog({
     if ([...password].length < 15 || new TextEncoder().encode(password).length > 1024)
       return setValidation('新密码至少 15 个字符，且不超过 1024 字节')
     if (password !== confirmation) return setValidation('两次输入的新密码不一致')
-    if (!reason.trim() || reason.trim().length > 500)
-      return setValidation('请填写操作原因（不超过 500 个字符）')
+    if (!reason.trim() || new TextEncoder().encode(reason.trim()).length > 500)
+      return setValidation('请填写操作原因（不超过 500 字节）')
     inFlight.current = true
     setSubmitting(true)
     setError(null)

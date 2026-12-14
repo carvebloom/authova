@@ -275,15 +275,21 @@ export function listUsers(appId: string, options: ListUsersOptions = {}) {
   })
 }
 
-export function getUser(appId: string, userId: string) {
-  return apiFetch<User>(`/apps/${encodeURIComponent(appId)}/users/${encodeURIComponent(userId)}`)
+export async function getUser(appId: string, userId: string) {
+  const user = await apiFetch<User>(
+    `/apps/${encodeURIComponent(appId)}/users/${encodeURIComponent(userId)}`,
+  )
+  if (user?.app_id !== appId || user.id !== userId)
+    throw new ApiError({ status: 502, detail: '返回的用户与当前查询不符' })
+  return user
 }
 
-export function disableUser(appId: string, userId: string, reason: string) {
-  return apiFetch<null>(
+export async function disableUser(appId: string, userId: string, reason: string) {
+  const result = await apiFetch<{ disabled: boolean }>(
     `/apps/${encodeURIComponent(appId)}/users/${encodeURIComponent(userId)}/disable`,
-    { method: 'POST', body: { reason } },
+    { method: 'POST', body: { reason }, expectedStatus: 200 },
   )
+  if (result?.disabled !== true) unknownAcknowledgement()
 }
 
 /**
@@ -308,16 +314,17 @@ export async function enableUser(appId: string, userId: string, input: EnableUse
 }
 
 /** 设置/撤销用户的固定 App 管理员角色（role 为空串即撤销）；仅 owner 可调用 */
-export function setAppAdministrator(
+export async function setAppAdministrator(
   appId: string,
   userId: string,
   role: AdminRole | '',
   reason: string,
 ) {
-  return apiFetch<null>(
+  const result = await apiFetch<{ user_id: string; role: string }>(
     `/apps/${encodeURIComponent(appId)}/administrators/${encodeURIComponent(userId)}`,
-    { method: 'PUT', body: { role, reason } },
+    { method: 'PUT', body: { role, reason }, expectedStatus: 200 },
   )
+  if (result?.user_id !== userId || result.role !== role) unknownAcknowledgement()
 }
 
 export function listUserSessions(appId: string, userId: string, options: ListOptions = {}) {
@@ -335,7 +342,7 @@ export function revokeUserSession(
 ) {
   return apiFetch<null>(
     `/apps/${encodeURIComponent(appId)}/users/${encodeURIComponent(userId)}/sessions/${encodeURIComponent(sessionId)}`,
-    { method: 'DELETE', body: { reason } },
+    { method: 'DELETE', body: { reason }, expectedStatus: 204 },
   )
 }
 

@@ -33,7 +33,7 @@ export interface ReasonDialogProps {
  * 结果未知或 409 后锁住确认，只允许「权威读回 → 重新编辑 → 人工再提交」。
  */
 export function ReasonDialog(props: ReasonDialogProps) {
-  return <ReasonForm {...props} />
+  return props.open ? <ReasonForm {...props} /> : null
 }
 
 function ReasonForm({
@@ -87,8 +87,8 @@ function ReasonForm({
     e.preventDefault()
     if (busyRef.current || locked) return
     const trimmed = reason.trim()
-    if (!trimmed) {
-      setFieldError('请填写操作原因')
+    if (!trimmed || new TextEncoder().encode(trimmed).length > 500) {
+      setFieldError(!trimmed ? '请填写操作原因' : '操作原因不能超过 500 字节')
       return
     }
     busyRef.current = true
@@ -100,7 +100,7 @@ function ReasonForm({
     } catch (err) {
       const apiErr =
         err instanceof ApiError ? err : new ApiError({ status: 0, detail: String(err) })
-      if (apiErr.isOutcomeUnknown) {
+      if (apiErr.isOutcomeUnknown || apiErr.status >= 500) {
         // 结果未知：锁定提交 + 通知页面级留存；权威读回前不得再提交
         setUnknown(apiErr)
         onUnknown?.(apiErr)
@@ -165,7 +165,7 @@ function ReasonForm({
             if (fieldError) setFieldError(null)
           }}
           error={fieldError ?? undefined}
-          hint="将随请求一并记录到审计日志"
+          hint={`将记入审计日志 · ${new TextEncoder().encode(reason.trim()).length}/500 字节`}
           rows={3}
           required
           autoFocus
