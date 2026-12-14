@@ -22,6 +22,10 @@ import (
 	"github.com/carvebloom/authova/internal/ent/oauthclient"
 	"github.com/carvebloom/authova/internal/ent/oauthconsent"
 	"github.com/carvebloom/authova/internal/ent/operator"
+	"github.com/carvebloom/authova/internal/ent/organization"
+	"github.com/carvebloom/authova/internal/ent/organizationclientadmission"
+	"github.com/carvebloom/authova/internal/ent/organizationmember"
+	"github.com/carvebloom/authova/internal/ent/organizationtoken"
 	"github.com/carvebloom/authova/internal/ent/outboxmessage"
 	"github.com/carvebloom/authova/internal/ent/passkey"
 	"github.com/carvebloom/authova/internal/ent/passkeyceremony"
@@ -376,6 +380,102 @@ func init() {
 	operatorDescID := operatorFields[0].Descriptor()
 	// operator.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	operator.IDValidator = operatorDescID.Validators[0].(func(string) error)
+	organizationFields := schema.Organization{}.Fields()
+	_ = organizationFields
+	// organizationDescAppID is the schema descriptor for app_id field.
+	organizationDescAppID := organizationFields[1].Descriptor()
+	// organization.AppIDValidator is a validator for the "app_id" field. It is called by the builders before save.
+	organization.AppIDValidator = organizationDescAppID.Validators[0].(func(string) error)
+	// organizationDescSlug is the schema descriptor for slug field.
+	organizationDescSlug := organizationFields[2].Descriptor()
+	// organization.SlugValidator is a validator for the "slug" field. It is called by the builders before save.
+	organization.SlugValidator = organizationDescSlug.Validators[0].(func(string) error)
+	// organizationDescName is the schema descriptor for name field.
+	organizationDescName := organizationFields[3].Descriptor()
+	// organization.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	organization.NameValidator = organizationDescName.Validators[0].(func(string) error)
+	// organizationDescStatus is the schema descriptor for status field.
+	organizationDescStatus := organizationFields[4].Descriptor()
+	// organization.StatusValidator is a validator for the "status" field. It is called by the builders before save.
+	organization.StatusValidator = organizationDescStatus.Validators[0].(func(string) error)
+	// organizationDescID is the schema descriptor for id field.
+	organizationDescID := organizationFields[0].Descriptor()
+	// organization.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	organization.IDValidator = organizationDescID.Validators[0].(func(string) error)
+	organizationclientadmissionFields := schema.OrganizationClientAdmission{}.Fields()
+	_ = organizationclientadmissionFields
+	// organizationclientadmissionDescAppID is the schema descriptor for app_id field.
+	organizationclientadmissionDescAppID := organizationclientadmissionFields[1].Descriptor()
+	// organizationclientadmission.AppIDValidator is a validator for the "app_id" field. It is called by the builders before save.
+	organizationclientadmission.AppIDValidator = organizationclientadmissionDescAppID.Validators[0].(func(string) error)
+	// organizationclientadmissionDescOrganizationID is the schema descriptor for organization_id field.
+	organizationclientadmissionDescOrganizationID := organizationclientadmissionFields[2].Descriptor()
+	// organizationclientadmission.OrganizationIDValidator is a validator for the "organization_id" field. It is called by the builders before save.
+	organizationclientadmission.OrganizationIDValidator = organizationclientadmissionDescOrganizationID.Validators[0].(func(string) error)
+	// organizationclientadmissionDescMemberID is the schema descriptor for member_id field.
+	organizationclientadmissionDescMemberID := organizationclientadmissionFields[3].Descriptor()
+	// organizationclientadmission.MemberIDValidator is a validator for the "member_id" field. It is called by the builders before save.
+	organizationclientadmission.MemberIDValidator = organizationclientadmissionDescMemberID.Validators[0].(func(string) error)
+	// organizationclientadmissionDescClientID is the schema descriptor for client_id field.
+	organizationclientadmissionDescClientID := organizationclientadmissionFields[4].Descriptor()
+	// organizationclientadmission.ClientIDValidator is a validator for the "client_id" field. It is called by the builders before save.
+	organizationclientadmission.ClientIDValidator = organizationclientadmissionDescClientID.Validators[0].(func(string) error)
+	// organizationclientadmissionDescStatus is the schema descriptor for status field.
+	organizationclientadmissionDescStatus := organizationclientadmissionFields[5].Descriptor()
+	// organizationclientadmission.StatusValidator is a validator for the "status" field. It is called by the builders before save.
+	organizationclientadmission.StatusValidator = organizationclientadmissionDescStatus.Validators[0].(func(string) error)
+	// organizationclientadmissionDescID is the schema descriptor for id field.
+	organizationclientadmissionDescID := organizationclientadmissionFields[0].Descriptor()
+	// organizationclientadmission.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	organizationclientadmission.IDValidator = organizationclientadmissionDescID.Validators[0].(func(string) error)
+	organizationmemberFields := schema.OrganizationMember{}.Fields()
+	_ = organizationmemberFields
+	// organizationmemberDescAppID is the schema descriptor for app_id field.
+	organizationmemberDescAppID := organizationmemberFields[1].Descriptor()
+	// organizationmember.AppIDValidator is a validator for the "app_id" field. It is called by the builders before save.
+	organizationmember.AppIDValidator = organizationmemberDescAppID.Validators[0].(func(string) error)
+	// organizationmemberDescOrganizationID is the schema descriptor for organization_id field.
+	organizationmemberDescOrganizationID := organizationmemberFields[2].Descriptor()
+	// organizationmember.OrganizationIDValidator is a validator for the "organization_id" field. It is called by the builders before save.
+	organizationmember.OrganizationIDValidator = organizationmemberDescOrganizationID.Validators[0].(func(string) error)
+	// organizationmemberDescUserID is the schema descriptor for user_id field.
+	organizationmemberDescUserID := organizationmemberFields[3].Descriptor()
+	// organizationmember.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	organizationmember.UserIDValidator = organizationmemberDescUserID.Validators[0].(func(string) error)
+	// organizationmemberDescRole is the schema descriptor for role field.
+	organizationmemberDescRole := organizationmemberFields[4].Descriptor()
+	// organizationmember.RoleValidator is a validator for the "role" field. It is called by the builders before save.
+	organizationmember.RoleValidator = organizationmemberDescRole.Validators[0].(func(string) error)
+	// organizationmemberDescStatus is the schema descriptor for status field.
+	organizationmemberDescStatus := organizationmemberFields[5].Descriptor()
+	// organizationmember.StatusValidator is a validator for the "status" field. It is called by the builders before save.
+	organizationmember.StatusValidator = organizationmemberDescStatus.Validators[0].(func(string) error)
+	// organizationmemberDescID is the schema descriptor for id field.
+	organizationmemberDescID := organizationmemberFields[0].Descriptor()
+	// organizationmember.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	organizationmember.IDValidator = organizationmemberDescID.Validators[0].(func(string) error)
+	organizationtokenFields := schema.OrganizationToken{}.Fields()
+	_ = organizationtokenFields
+	// organizationtokenDescAppID is the schema descriptor for app_id field.
+	organizationtokenDescAppID := organizationtokenFields[1].Descriptor()
+	// organizationtoken.AppIDValidator is a validator for the "app_id" field. It is called by the builders before save.
+	organizationtoken.AppIDValidator = organizationtokenDescAppID.Validators[0].(func(string) error)
+	// organizationtokenDescOrganizationID is the schema descriptor for organization_id field.
+	organizationtokenDescOrganizationID := organizationtokenFields[2].Descriptor()
+	// organizationtoken.OrganizationIDValidator is a validator for the "organization_id" field. It is called by the builders before save.
+	organizationtoken.OrganizationIDValidator = organizationtokenDescOrganizationID.Validators[0].(func(string) error)
+	// organizationtokenDescMemberID is the schema descriptor for member_id field.
+	organizationtokenDescMemberID := organizationtokenFields[3].Descriptor()
+	// organizationtoken.MemberIDValidator is a validator for the "member_id" field. It is called by the builders before save.
+	organizationtoken.MemberIDValidator = organizationtokenDescMemberID.Validators[0].(func(string) error)
+	// organizationtokenDescAdmissionID is the schema descriptor for admission_id field.
+	organizationtokenDescAdmissionID := organizationtokenFields[4].Descriptor()
+	// organizationtoken.AdmissionIDValidator is a validator for the "admission_id" field. It is called by the builders before save.
+	organizationtoken.AdmissionIDValidator = organizationtokenDescAdmissionID.Validators[0].(func(string) error)
+	// organizationtokenDescID is the schema descriptor for id field.
+	organizationtokenDescID := organizationtokenFields[0].Descriptor()
+	// organizationtoken.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	organizationtoken.IDValidator = organizationtokenDescID.Validators[0].(func(string) error)
 	outboxmessageFields := schema.OutboxMessage{}.Fields()
 	_ = outboxmessageFields
 	// outboxmessageDescDeliveryState is the schema descriptor for delivery_state field.

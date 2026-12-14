@@ -50,15 +50,26 @@ func run() error {
 	if len(os.Args) == 2 && os.Args[1] == "ci-oidc-proof" {
 		return ciOIDCProof(os.Stdin, os.Stdout)
 	}
-	c, e := config.Load()
-	if e != nil {
-		return e
-	}
 	command := "serve"
 	if len(os.Args) > 1 {
 		command = os.Args[1]
 	}
+	var expectedFrom, expectedTo int
+	if command == "migrate" {
+		var err error
+		expectedFrom, expectedTo, err = migrationVersions(os.Args[2:])
+		if err != nil {
+			return err
+		}
+	}
+	c, e := config.Load()
+	if e != nil {
+		return e
+	}
 	dsn := c.DSN
+	if expectedFrom != 0 && c.MigrationDSN == "" {
+		return errors.New("guarded migration requires AUTHOVA_MIGRATION_DATABASE_URL")
+	}
 	if command == "migrate" && c.MigrationDSN != "" {
 		dsn = c.MigrationDSN
 	}
@@ -74,6 +85,9 @@ func run() error {
 	}
 	defer store.Close()
 	if command == "migrate" {
+		if expectedFrom != 0 {
+			return store.MigrateFrom(ctx, expectedFrom, expectedTo)
+		}
 		return store.Migrate(ctx)
 	}
 	startup, startupDone := context.WithTimeout(ctx, 10*time.Second)

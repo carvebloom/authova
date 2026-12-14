@@ -21,6 +21,7 @@ import (
 // It never calls Schema.Create or produces an executable Ent-only diff.
 func TestEntPhysicalMapping(t *testing.T) {
 	keys := map[string][]string{
+		"organizations": {"id"}, "organization_members": {"app_id", "id"}, "organization_client_admissions": {"app_id", "id"}, "organization_tokens": {"app_id", "token_id"},
 		"apps": {"id"}, "operators": {"id"}, "management_sessions": {"digest"}, "outbox": {"id"},
 		"clients": {"app_id", "id"}, "users": {"app_id", "id"}, "sessions": {"app_id", "id"}, "flows": {"app_id", "id"},
 		"codes": {"app_id", "digest"}, "refresh_tokens": {"app_id", "digest"}, "refresh_families": {"app_id", "id"}, "access_tokens": {"app_id", "id"},
@@ -30,7 +31,7 @@ func TestEntPhysicalMapping(t *testing.T) {
 		"agents": {"app_id", "id"}, "agent_installations": {"app_id", "id"}, "agent_grants": {"app_id", "id"}, "agent_tokens": {"app_id", "token_id"},
 		"passkeys": {"app_id", "id"}, "passkey_ceremonies": {"app_id", "id"},
 	}
-	fkCounts := map[string]int{"clients": 1, "users": 1, "sessions": 1, "flows": 1, "codes": 1, "refresh_tokens": 1, "refresh_families": 2, "access_tokens": 4, "challenges": 1, "connections": 1, "signing_keys": 1, "identifiers": 1, "admin_grants": 1, "oauth_consents": 2, "external_identities": 2, "idempotency": 1, "platform_idempotency": 1, "management_sessions": 1, "outbox": 1, "agents": 1, "agent_installations": 2, "agent_grants": 3, "agent_tokens": 4, "passkeys": 1, "passkey_ceremonies": 1}
+	fkCounts := map[string]int{"organizations": 1, "organization_members": 2, "organization_client_admissions": 2, "organization_tokens": 3, "clients": 1, "users": 1, "sessions": 1, "flows": 1, "codes": 1, "refresh_tokens": 1, "refresh_families": 2, "access_tokens": 4, "challenges": 1, "connections": 1, "signing_keys": 1, "identifiers": 1, "admin_grants": 1, "oauth_consents": 2, "external_identities": 2, "idempotency": 1, "platform_idempotency": 1, "management_sessions": 1, "outbox": 1, "agents": 1, "agent_installations": 2, "agent_grants": 3, "agent_tokens": 4, "passkeys": 1, "passkey_ceremonies": 1}
 	uniques := map[string][]string{"clients": {"app_id", "client_id"}, "sessions": {"app_id", "handle_digest"}, "refresh_tokens": {"app_id", "family_id", "generation"}, "agents": {"app_id", "client_id"}, "passkeys": {"app_id", "credential_hash"}}
 	for _, dialect := range []string{"postgres", "mysql"} {
 		t.Run(dialect, func(t *testing.T) {

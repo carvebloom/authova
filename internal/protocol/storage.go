@@ -134,6 +134,22 @@ func (s *Storage) SaveAuthCode(ctx context.Context, id, code string) error {
 	if !secure.Equal(f.CookieDigest, s.Service.Digest(req(ctx).App.ID, "flow-cookie", req(ctx).Cookie)) {
 		return domain.ErrForbidden
 	}
+	proof, e := application.OrganizationProof(req(ctx).Tx, f.UserID, f.ClientID)
+	if e != nil {
+		return organizationProtocolError(ctx, e)
+	}
+	var request Request
+	if e = json.Unmarshal(f.Data, &request); e != nil {
+		return dependency(ctx, e)
+	}
+	request.OrganizationAdmission = proof
+	f.Data, e = json.Marshal(request)
+	if e != nil {
+		return dependency(ctx, e)
+	}
+	if e = req(ctx).Tx.PutFlow(f); e != nil {
+		return dependency(ctx, e)
+	}
 	return dependency(ctx, req(ctx).Tx.PutCode(domain.Code{Digest: s.Service.Digest(req(ctx).App.ID, "code", code), FlowID: id, Expires: time.Now().Add(time.Minute).Unix()}))
 }
 func (s *Storage) DeleteAuthRequest(ctx context.Context, id string) error {
@@ -233,6 +249,21 @@ func (s *Storage) requestToken(ctx context.Context, r op.TokenRequest, family st
 		}
 		tok.Epoch = u.Epoch
 	}
+	proof, e := application.OrganizationProof(info.Tx, tok.UserID, tok.ClientID)
+	if e != nil {
+		return tok, organizationProtocolError(ctx, e)
+	}
+	var issued *domain.OrganizationAdmission
+	switch v := r.(type) {
+	case *Request:
+		issued = v.OrganizationAdmission
+	case *RefreshRequest:
+		issued = v.Value.OrganizationAdmission
+	}
+	if (proof == nil) != (issued == nil) || (proof != nil && *proof != *issued) {
+		return tok, oidc.ErrInvalidGrant().WithDescription("organization admission changed")
+	}
+	info.OrganizationAdmission = proof
 	installation, grantID, mode := "", "", domain.AgentAutonomous
 	switch v := r.(type) {
 	case *Request:
@@ -261,6 +292,9 @@ func (s *Storage) CreateAccessToken(ctx context.Context, r op.TokenRequest) (id 
 		return "", exp, e
 	}
 	e = req(ctx).Tx.PutToken(tok)
+	if e == nil && req(ctx).OrganizationAdmission != nil {
+		e = req(ctx).Tx.BindOrganizationToken(tok.ID, *req(ctx).OrganizationAdmission)
+	}
 	if e == nil && req(ctx).AgentBinding != nil {
 		e = req(ctx).Tx.PutAgentToken(*req(ctx).AgentBinding)
 		if e == nil {
@@ -310,6 +344,11 @@ func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, r op.TokenRe
 	if e = t.PutToken(tok); e != nil {
 		return "", "", exp, dependency(ctx, e)
 	}
+	if proof := req(ctx).OrganizationAdmission; proof != nil {
+		if e = t.BindOrganizationToken(tok.ID, *proof); e != nil {
+			return "", "", exp, dependency(ctx, e)
+		}
+	}
 	if req(ctx).AgentBinding != nil {
 		if e = t.PutAgentToken(*req(ctx).AgentBinding); e != nil {
 			return "", "", exp, dependency(ctx, e)
@@ -319,7 +358,7 @@ func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, r op.TokenRe
 		}
 	}
 	newToken = secure.Random(32)
-	data, _ := json.Marshal(&Request{AgentInstallationID: agentInstallation(req(ctx).AgentBinding), AgentGrantID: agentGrant(req(ctx).AgentBinding), ClientID: tok.ClientID, UserID: tok.UserID, SessionID: tok.SessionID, FamilyID: family, Scopes: tok.Scopes, Audiences: tok.Audiences, AMR: tok.AMR, AuthTime: tok.AuthTime, Epoch: tok.Epoch})
+	data, _ := json.Marshal(&Request{OrganizationAdmission: req(ctx).OrganizationAdmission, AgentInstallationID: agentInstallation(req(ctx).AgentBinding), AgentGrantID: agentGrant(req(ctx).AgentBinding), ClientID: tok.ClientID, UserID: tok.UserID, SessionID: tok.SessionID, FamilyID: family, Scopes: tok.Scopes, Audiences: tok.Audiences, AMR: tok.AMR, AuthTime: tok.AuthTime, Epoch: tok.Epoch})
 	refresh := domain.Refresh{Digest: s.Service.Digest(req(ctx).App.ID, "refresh", newToken), FamilyID: family, ClientID: tok.ClientID, Generation: generation, Expires: expires, Data: data}
 	if e = t.PutRefresh(refresh); e != nil {
 		return "", "", exp, dependency(ctx, e)
@@ -535,4 +574,11 @@ func (s *Storage) ClientCredentialsTokenRequest(ctx context.Context, id string, 
 		return nil, oidc.ErrInvalidScope()
 	}
 	return &machineRequest{client: id, scopes: scopes, audiences: c.Audiences}, nil
+}
+
+func organizationProtocolError(ctx context.Context, e error) error {
+	if errors.Is(e, domain.ErrForbidden) || errors.Is(e, domain.ErrNotFound) {
+		return oidc.ErrInvalidGrant().WithDescription("organization admission refused")
+	}
+	return dependency(ctx, e)
 }

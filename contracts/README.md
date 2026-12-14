@@ -26,7 +26,7 @@ python3 ../scripts/generate-api.py --check
 
 生成文件提交入库，编译和运行不要求联网生成。API 修改须同步 Core 实现、OpenAPI、生成 Client、Console DTO 兼容断言及实际两库/浏览器用例；Client 配置更新使用 `config_version`，创建使用 `Idempotency-Key`。网络超时可能为结果未知，SDK 不把它当作确定失败重试。
 
-`openapi/drafts/` 和早期 `docs/` 是历史设计参考，不是另一个已上线 API。与首版实现不同的部分以 Proto 派生的 `openapi/v1/management.yaml` 和 Core 实施报告为准；不存在组织、业务 RBAC/PDP 或通用权限 Check API。
+`openapi/drafts/` 和早期 `docs/` 是历史设计参考，不是另一个已上线 API。与首版实现不同的部分以 Proto 派生的 `openapi/v1/management.yaml` 和 Core 实施报告为准；组织目录/成员/RP 准入为本分支新增候选接口，尚待双库与真实流程验收；业务 RBAC/PDP 或通用权限 Check API 仍不提供。
 
 规范 lint/类型编译属于契约结构证据，不能替代 Core 的数据库隔离、协议互操作、安全审查或部署 HA 验收。仓库同步状态以 Git 记录为准；本地门禁不能替代远端 CI 或稳定版本发布验收。
 

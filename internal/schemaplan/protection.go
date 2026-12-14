@@ -24,7 +24,8 @@ type Protection struct {
 func protectedTables() map[string]bool {
 	out := map[string]bool{"owner_locks": true}
 	for _, t := range entmodel.Tables {
-		if t.Name == "outbox" {
+		// Organization rows contain platform directory metadata, like apps.
+		if t.Name == "outbox" || t.Name == "organizations" {
 			continue
 		}
 		for _, c := range t.Columns {

@@ -24,6 +24,9 @@ func (commitFaultDriver) Open(string) (driver.Conn, error) { return commitFaultC
 func (commitFaultConn) Prepare(string) (driver.Stmt, error) {
 	return nil, errors.New("unexpected prepare")
 }
+func (commitFaultConn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
+	return absentOrganizationCommitProbe(ctx, query, args, "app")
+}
 func (commitFaultConn) Close() error              { return nil }
 func (commitFaultConn) Begin() (driver.Tx, error) { return commitFaultTx{}, nil }
 func (commitFaultConn) BeginTx(context.Context, driver.TxOptions) (driver.Tx, error) {

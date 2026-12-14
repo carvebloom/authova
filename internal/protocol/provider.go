@@ -276,6 +276,9 @@ func (p *Provider) profile(ctx context.Context, rec *httptest.ResponseRecorder) 
 			return e
 		}
 		ic["aud"] = []string{c.ClientID}
+		if proof := req(ctx).OrganizationAdmission; proof != nil {
+			ic["authova_org"] = organizationClaim(*proof)
+		}
 		hash, e := oidc.ClaimHash(access, jose.RS256)
 		if e != nil {
 			return e
@@ -557,4 +560,12 @@ func publicOAuthCode(code string) string {
 		return code
 	}
 	return "server_error"
+}
+
+// Only inserted into a newly verified/re-signed ID token in the issuance transaction.
+func organizationClaim(p domain.OrganizationAdmission) map[string]any {
+	return map[string]any{
+		"version": 1, "organization_id": p.OrganizationID, "member_id": p.MemberID, "admission_id": p.AdmissionID,
+		"organization_version": p.OrganizationVersion, "member_version": p.MemberVersion, "admission_version": p.AdmissionVersion,
+	}
 }

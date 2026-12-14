@@ -129,6 +129,9 @@ func (s *Service) EraseSelf(ctx context.Context, scope domain.Scope, handle stri
 		if e = t.EraseUserPasskeys(u.ID); e != nil {
 			return e
 		}
+		if e = ProtectOrganizationOwner(t, u.ID); e != nil {
+			return e
+		}
 		u.Status = "deleted"
 		u.Email = ""
 		u.Phone = ""

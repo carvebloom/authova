@@ -13,16 +13,18 @@ import (
 const recoveryPage = 100
 
 type IdentityQuarantineReport struct {
-	Apps               int                   `json:"apps_completed"`
-	Operators          int                   `json:"operators_quarantined"`
-	Users              int                   `json:"users_quarantined"`
-	Clients            int                   `json:"clients_disabled"`
-	Keys               int                   `json:"signing_keys_revoked"`
-	Sessions           int                   `json:"sessions_revoked"`
-	Families           int                   `json:"refresh_families_revoked"`
-	Flows              int                   `json:"flows_expired"`
-	ManagementSessions int                   `json:"management_sessions_revoked"`
-	Agents             AgentQuarantineReport `json:"agents"`
+	OrganizationMembers    int                   `json:"organization_members_disabled"`
+	OrganizationAdmissions int                   `json:"organization_admissions_revoked"`
+	Apps                   int                   `json:"apps_completed"`
+	Operators              int                   `json:"operators_quarantined"`
+	Users                  int                   `json:"users_quarantined"`
+	Clients                int                   `json:"clients_disabled"`
+	Keys                   int                   `json:"signing_keys_revoked"`
+	Sessions               int                   `json:"sessions_revoked"`
+	Families               int                   `json:"refresh_families_revoked"`
+	Flows                  int                   `json:"flows_expired"`
+	ManagementSessions     int                   `json:"management_sessions_revoked"`
+	Agents                 AgentQuarantineReport `json:"agents"`
 }
 
 func recoveryMarker(a domain.App) string {
@@ -144,6 +146,20 @@ func (s *Service) quarantineRecoveredApp(ctx context.Context, scope domain.Scope
 		if e = t.UpdateAppConfig(a); e != nil {
 			return e
 		}
+		o, e := t.Organization()
+		if e != nil && !errors.Is(e, domain.ErrNotFound) {
+			return e
+		}
+		if e == nil && o.Status != "disabled" {
+			o.Status = "disabled"
+			o.Version++
+			if e = t.UpdateOrganization(o); e != nil {
+				return e
+			}
+			if e = t.Audit(audit(scope.ID(), "local-recovery", "organization.recovery_fence", o.ID, reason)); e != nil {
+				return e
+			}
+		}
 		return t.Audit(audit(scope.ID(), "local-recovery", "app.recovery_fence", a.ID, reason))
 	})
 	if err != nil || complete {
@@ -233,7 +249,7 @@ func (s *Service) quarantineRecoveredApp(ctx context.Context, scope domain.Scope
 		}
 		after = next
 	}
-	for _, kind := range []domain.RecoveryFact{domain.RecoverySessions, domain.RecoveryFamilies, domain.RecoveryFlows} {
+	for _, kind := range []domain.RecoveryFact{domain.RecoverySessions, domain.RecoveryFamilies, domain.RecoveryFlows, domain.RecoveryOrganizationMembers, domain.RecoveryOrganizationAdmissions} {
 		for after := ""; ; {
 			var batch domain.RecoveryBatch
 			err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
@@ -251,6 +267,10 @@ func (s *Service) quarantineRecoveredApp(ctx context.Context, scope domain.Scope
 				report.Families += batch.Changed
 			case domain.RecoveryFlows:
 				report.Flows += batch.Changed
+			case domain.RecoveryOrganizationMembers:
+				report.OrganizationMembers += batch.Changed
+			case domain.RecoveryOrganizationAdmissions:
+				report.OrganizationAdmissions += batch.Changed
 			}
 			if batch.Scanned == 0 {
 				break

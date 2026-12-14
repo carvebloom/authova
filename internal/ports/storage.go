@@ -41,6 +41,7 @@ type PoolStats struct {
 // All AppTx methods use the bound App; identifiers cannot select another App.
 // Transactions and repositories must not escape the callback.
 type AppTx interface {
+	OrganizationTx
 	RecoveryKeys(string, int) ([]domain.SigningKey, error)
 	RecoveryBatch(domain.RecoveryFact, string, int) (domain.RecoveryBatch, error)
 	AgentTx
@@ -168,6 +169,7 @@ type IdempotencyTx interface {
 }
 
 type PlatformTx interface {
+	OrganizationPlatformTx
 	RecoveryManagementSessions(string, int) (domain.RecoveryBatch, error)
 	Idempotency(string, string, string) ([]byte, error)
 	PutIdempotency(string, string, string, []byte, int64) error

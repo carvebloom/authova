@@ -1784,6 +1784,285 @@
         ],
         "type": "object"
       },
+      "Organization": {
+        "additionalProperties": false,
+        "properties": {
+          "config_version": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "identity_app_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "identity_app_id",
+          "status",
+          "config_version"
+        ],
+        "type": "object"
+      },
+      "OrganizationAdmissionPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "config_version": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "revoked"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "config_version",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "OrganizationClientAdmission": {
+        "additionalProperties": false,
+        "properties": {
+          "app_id": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "config_version": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "app_id",
+          "member_id",
+          "client_id",
+          "status",
+          "config_version"
+        ],
+        "type": "object"
+      },
+      "OrganizationCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "slug": {
+            "pattern": "^[a-z][a-z0-9-]{1,62}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "OrganizationMember": {
+        "additionalProperties": false,
+        "properties": {
+          "app_id": {
+            "type": "string"
+          },
+          "config_version": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "app_id",
+          "user_id",
+          "role",
+          "status",
+          "config_version"
+        ],
+        "type": "object"
+      },
+      "OrganizationMemberPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationMember"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "OrganizationMemberPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "config_version": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "status",
+          "config_version",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "OrganizationPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Organization"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "OrganizationPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "config_version": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "config_version",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "OrganizationResult": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/App"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/Organization"
+          }
+        },
+        "required": [
+          "organization",
+          "app"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "additionalProperties": false,
         "properties": {
@@ -2170,7 +2449,7 @@
     }
   },
   "info": {
-    "description": "Implemented API candidate. App is the identity isolation boundary. No organizations or business authorization API. Platform opaque management sessions and scoped App OIDC access tokens both require current server-side role checks.",
+    "description": "Implemented API candidate. App is the identity isolation boundary. Organization directory with explicit member/RP admission; no business permission engine. Platform opaque management sessions and scoped App OIDC access tokens both require current server-side role checks.",
     "license": {
       "identifier": "Apache-2.0",
       "name": "Apache 2.0"
@@ -7541,6 +7820,758 @@
           }
         ],
         "summary": "revoke user session",
+        "tags": [
+          "Management"
+        ]
+      }
+    },
+    "/api/v1/organizations": {
+      "get": {
+        "operationId": "list_organizations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationPage"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          }
+        },
+        "security": [
+          {
+            "managementBearer": []
+          }
+        ],
+        "summary": "ListOrganizations",
+        "tags": [
+          "Management"
+        ]
+      },
+      "post": {
+        "operationId": "create_organization",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationResult"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          }
+        },
+        "security": [
+          {
+            "managementBearer": []
+          }
+        ],
+        "summary": "CreateOrganization",
+        "tags": [
+          "Management"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}": {
+      "get": {
+        "operationId": "get_organization",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationResult"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          }
+        },
+        "security": [
+          {
+            "managementBearer": []
+          }
+        ],
+        "summary": "GetOrganization",
+        "tags": [
+          "Management"
+        ]
+      },
+      "put": {
+        "operationId": "change_organization",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Organization"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          }
+        },
+        "security": [
+          {
+            "managementBearer": []
+          }
+        ],
+        "summary": "ChangeOrganization",
+        "tags": [
+          "Management"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/members": {
+      "get": {
+        "operationId": "list_organization_members",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationMemberPage"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          }
+        },
+        "security": [
+          {
+            "managementBearer": []
+          }
+        ],
+        "summary": "ListOrganizationMembers",
+        "tags": [
+          "Management"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/members/{user_id}": {
+      "get": {
+        "operationId": "get_organization_member",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationMember"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          }
+        },
+        "security": [
+          {
+            "managementBearer": []
+          }
+        ],
+        "summary": "GetOrganizationMember",
+        "tags": [
+          "Management"
+        ]
+      },
+      "put": {
+        "operationId": "set_organization_member",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationMemberPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationMember"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          }
+        },
+        "security": [
+          {
+            "managementBearer": []
+          }
+        ],
+        "summary": "SetOrganizationMember",
+        "tags": [
+          "Management"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/members/{user_id}/clients/{client_id}": {
+      "get": {
+        "operationId": "get_organization_admission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationClientAdmission"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          }
+        },
+        "security": [
+          {
+            "managementBearer": []
+          }
+        ],
+        "summary": "GetOrganizationAdmission",
+        "tags": [
+          "Management"
+        ]
+      },
+      "put": {
+        "operationId": "set_organization_admission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationAdmissionPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationClientAdmission"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "Explicit failure"
+          }
+        },
+        "security": [
+          {
+            "managementBearer": []
+          }
+        ],
+        "summary": "SetOrganizationAdmission",
         "tags": [
           "Management"
         ]

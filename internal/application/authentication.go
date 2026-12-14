@@ -450,6 +450,9 @@ func (s *Service) Complete(ctx context.Context, scope domain.Scope, flow string)
 		if client.Status != "active" {
 			return domain.ErrForbidden
 		}
+		if _, e = OrganizationProof(t, f.UserID, f.ClientID); e != nil {
+			return e
+		}
 		var approved struct {
 			RedirectURI       string
 			Scopes, Audiences []string

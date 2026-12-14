@@ -6,6 +6,7 @@ from pathlib import Path
 import argparse,hashlib,json,os,secrets,shutil,signal,socket,subprocess,time,urllib.request
 root=Path(__file__).resolve().parents[2]
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('--evidence',type=Path,required=True);a=p.parse_args();out=a.evidence.resolve()
+if any((root/'internal/migrations/sql/mysql').glob('002_*.sql')):p.error('Historical proposed-v2 rehearsal requires a v1-only source catalog; use the actual reviewed organization upgrade contract')
 if root/'.migration' not in out.parents:p.error('evidence must be in this checkout .migration')
 out.mkdir(parents=True,exist_ok=False,mode=0o700)
 copy=out/'future-source';copy.mkdir()

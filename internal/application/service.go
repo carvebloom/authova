@@ -453,6 +453,9 @@ func validClient(c domain.Client, insecure bool) bool {
 	return len(c.Grants) > 0
 }
 func (s *Service) DisableUser(t ports.AppTx, actor, app, id string, reasons ...string) error {
+	if e := ProtectOrganizationOwner(t, id); e != nil {
+		return e
+	}
 	if e := t.LockOwners(); e != nil {
 		return e
 	}

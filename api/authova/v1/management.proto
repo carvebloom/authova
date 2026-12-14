@@ -6,7 +6,7 @@ option go_package = "github.com/carvebloom/authova/api/authova/v1;v1";
 import "api/authova/wire/options.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/empty.proto";
-option (authova.wire.document) = "{\"components\":{\"securitySchemes\":{\"managementBearer\":{\"description\":\"Opaque platform management session or valid App management access token; never a generic business access token.\",\"scheme\":\"bearer\",\"type\":\"http\"}}},\"info\":{\"description\":\"Implemented API candidate. App is the identity isolation boundary. No organizations or business authorization API. Platform opaque management sessions and scoped App OIDC access tokens both require current server-side role checks.\",\"license\":{\"identifier\":\"Apache-2.0\",\"name\":\"Apache 2.0\"},\"title\":\"Authova Management API\",\"version\":\"0.1.0-rc.1\"},\"openapi\":\"3.1.2\",\"servers\":[{\"url\":\"https://authova.example.invalid\"}],\"tags\":[{\"description\":\"Authova identity administration\",\"name\":\"Management\"}]}";
+option (authova.wire.document) = "{\"components\":{\"securitySchemes\":{\"managementBearer\":{\"description\":\"Opaque platform management session or valid App management access token; never a generic business access token.\",\"scheme\":\"bearer\",\"type\":\"http\"}}},\"info\":{\"description\":\"Implemented API candidate. App is the identity isolation boundary. Organization directory with explicit member/RP admission; no business permission engine. Platform opaque management sessions and scoped App OIDC access tokens both require current server-side role checks.\",\"license\":{\"identifier\":\"Apache-2.0\",\"name\":\"Apache 2.0\"},\"title\":\"Authova Management API\",\"version\":\"0.1.0-rc.1\"},\"openapi\":\"3.1.2\",\"servers\":[{\"url\":\"https://authova.example.invalid\"}],\"tags\":[{\"description\":\"Authova identity administration\",\"name\":\"Management\"}]}";
 message AdminGrant {
   option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"role\",\"reason\"]}";
   optional string reason = 1 [json_name = "reason", (authova.wire.property) = "{\"minLength\":1}"];
@@ -970,4 +970,155 @@ service AppInventory {
     option (google.api.http) = { post: "/api/v1/apps" body: "body" additional_bindings { post: "/api/v1/apps/" body: "body" } };
     option (authova.wire.operation) = "{\"operationId\":\"create_app\",\"requestBody\":{\"content\":{\"application/json\":{}},\"required\":true},\"responses\":{\"201\":{\"content\":{\"application/json\":{}},\"description\":\"Success\"},\"400\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"401\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"403\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"404\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"409\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"429\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"503\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"}},\"security\":[{\"managementBearer\":[]}],\"summary\":\"create app\",\"tags\":[\"Management\"]}";
   }
+}
+
+// Organization directory operations. Platform-owner management only.
+message Organization {
+ option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"id\",\"slug\",\"name\",\"identity_app_id\",\"status\",\"config_version\"]}";
+ optional string id = 1 [json_name="id", (authova.wire.property)="{}"];
+ optional string slug = 2 [json_name="slug", (authova.wire.property)="{}"];
+ optional string name = 3 [json_name="name", (authova.wire.property)="{}"];
+ optional string identity_app_id = 4 [json_name="identity_app_id", (authova.wire.property)="{}"];
+ optional string status = 5 [json_name="status", (authova.wire.property)="{}"];
+ optional int64 config_version = 6 [json_name="config_version", (authova.wire.property)="{}"];
+}
+message OrganizationMember {
+ option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"id\",\"organization_id\",\"app_id\",\"user_id\",\"role\",\"status\",\"config_version\"]}";
+ optional string id = 1 [json_name="id", (authova.wire.property)="{}"];
+ optional string organization_id = 2 [json_name="organization_id", (authova.wire.property)="{}"];
+ optional string app_id = 3 [json_name="app_id", (authova.wire.property)="{}"];
+ optional string user_id = 4 [json_name="user_id", (authova.wire.property)="{}"];
+ optional string role = 5 [json_name="role", (authova.wire.property)="{}"];
+ optional string status = 6 [json_name="status", (authova.wire.property)="{}"];
+ optional int64 config_version = 7 [json_name="config_version", (authova.wire.property)="{}"];
+}
+message OrganizationClientAdmission {
+ option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"id\",\"organization_id\",\"app_id\",\"member_id\",\"client_id\",\"status\",\"config_version\"]}";
+ optional string id = 1 [json_name="id", (authova.wire.property)="{}"];
+ optional string organization_id = 2 [json_name="organization_id", (authova.wire.property)="{}"];
+ optional string app_id = 3 [json_name="app_id", (authova.wire.property)="{}"];
+ optional string member_id = 4 [json_name="member_id", (authova.wire.property)="{}"];
+ optional string client_id = 5 [json_name="client_id", (authova.wire.property)="{}"];
+ optional string status = 6 [json_name="status", (authova.wire.property)="{}"];
+ optional int64 config_version = 7 [json_name="config_version", (authova.wire.property)="{}"];
+}
+message OrganizationResult {
+ option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"organization\",\"app\"]}";
+ Organization organization = 1 [json_name="organization", (authova.wire.property)="{}"];
+ App app = 2 [json_name="app", (authova.wire.property)="{}"];
+}
+message OrganizationCreate {
+ option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"name\",\"slug\",\"reason\"]}";
+ optional string name = 1 [json_name="name", (authova.wire.property)="{\"minLength\":1,\"maxLength\":200}"];
+ optional string slug = 2 [json_name="slug", (authova.wire.property)="{\"pattern\":\"^[a-z][a-z0-9-]{1,62}$\"}"];
+ optional string reason = 3 [json_name="reason", (authova.wire.property)="{\"minLength\":1,\"maxLength\":500}"];
+}
+message OrganizationPatch {
+ option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"status\",\"config_version\",\"reason\"]}";
+ optional string status = 1 [json_name="status", (authova.wire.property)="{\"enum\":[\"active\",\"disabled\"]}"];
+ optional int64 config_version = 2 [json_name="config_version", (authova.wire.property)="{\"minimum\":1}"];
+ optional string reason = 3 [json_name="reason", (authova.wire.property)="{\"minLength\":1,\"maxLength\":500}"];
+}
+message OrganizationMemberPatch {
+ option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"role\",\"status\",\"config_version\",\"reason\"]}";
+ optional string role = 1 [json_name="role", (authova.wire.property)="{\"enum\":[\"owner\",\"admin\",\"member\"]}"];
+ optional string status = 2 [json_name="status", (authova.wire.property)="{\"enum\":[\"active\",\"disabled\"]}"];
+ optional int64 config_version = 3 [json_name="config_version", (authova.wire.property)="{\"minimum\":0}"];
+ optional string reason = 4 [json_name="reason", (authova.wire.property)="{\"minLength\":1,\"maxLength\":500}"];
+}
+message OrganizationAdmissionPatch {
+ option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"status\",\"config_version\",\"reason\"]}";
+ optional string status = 1 [json_name="status", (authova.wire.property)="{\"enum\":[\"active\",\"revoked\"]}"];
+ optional int64 config_version = 2 [json_name="config_version", (authova.wire.property)="{\"minimum\":0}"];
+ optional string reason = 3 [json_name="reason", (authova.wire.property)="{\"minLength\":1,\"maxLength\":500}"];
+}
+message OrganizationPage {
+ option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"items\",\"next_cursor\"]}";
+ OrganizationPageItemsList items = 1 [json_name="items", (authova.wire.property)="{}"];
+ authova.wire.NullableString next_cursor = 2 [json_name="next_cursor", (authova.wire.property)="{\"x-authova-nullable\":true}"];
+}
+message OrganizationPageItemsList { option(authova.wire.unwrapped_list)=true; repeated Organization values=1; bool is_null=2; }
+message OrganizationMemberPage {
+ option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"items\",\"next_cursor\"]}";
+ OrganizationMemberPageItemsList items = 1 [json_name="items", (authova.wire.property)="{}"];
+ authova.wire.NullableString next_cursor = 2 [json_name="next_cursor", (authova.wire.property)="{\"x-authova-nullable\":true}"];
+}
+message OrganizationMemberPageItemsList { option(authova.wire.unwrapped_list)=true; repeated OrganizationMember values=1; bool is_null=2; }
+message ListOrganizationsRequest {
+ optional string cursor=1 [(authova.wire.parameter)="{\"in\":\"query\",\"name\":\"cursor\",\"required\":false}"];
+ optional int64 limit=2 [(authova.wire.parameter)="{\"in\":\"query\",\"name\":\"limit\",\"required\":false}"];
+}
+message CreateOrganizationRequest {
+ optional string idempotency_key=1 [(authova.wire.parameter)="{\"in\":\"header\",\"name\":\"Idempotency-Key\",\"required\":true}"];
+ OrganizationCreate body=2;
+}
+message GetOrganizationRequest {
+ optional string organization_id=1 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}"];
+}
+message ChangeOrganizationRequest {
+ optional string organization_id=1 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}"];
+ OrganizationPatch body=2;
+}
+message ListOrganizationMembersRequest {
+ optional string organization_id=1 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}"];
+ optional string cursor=2 [(authova.wire.parameter)="{\"in\":\"query\",\"name\":\"cursor\",\"required\":false}"];
+ optional int64 limit=3 [(authova.wire.parameter)="{\"in\":\"query\",\"name\":\"limit\",\"required\":false}"];
+}
+message GetOrganizationMemberRequest {
+ optional string organization_id=1 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}"];
+ optional string user_id=2 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"user_id\",\"required\":true}"];
+}
+message SetOrganizationMemberRequest {
+ optional string organization_id=1 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}"];
+ optional string user_id=2 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"user_id\",\"required\":true}"];
+ OrganizationMemberPatch body=3;
+}
+message GetOrganizationAdmissionRequest {
+ optional string organization_id=1 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}"];
+ optional string user_id=2 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"user_id\",\"required\":true}"];
+ optional string client_id=3 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"client_id\",\"required\":true}"];
+}
+message SetOrganizationAdmissionRequest {
+ optional string organization_id=1 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}"];
+ optional string user_id=2 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"user_id\",\"required\":true}"];
+ optional string client_id=3 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"client_id\",\"required\":true}"];
+ OrganizationAdmissionPatch body=4;
+}
+service Organizations {
+ rpc ListOrganizations(ListOrganizationsRequest) returns (OrganizationPage) {
+ option(google.api.http)={get:"/api/v1/organizations"};
+ option(authova.wire.operation)="{\"operationId\":\"list_organizations\",\"tags\":[\"Management\"],\"summary\":\"ListOrganizations\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}},\"x-authova-document-schemas\":[\"Organization\",\"OrganizationMember\",\"OrganizationClientAdmission\",\"OrganizationResult\",\"OrganizationCreate\",\"OrganizationPatch\",\"OrganizationMemberPatch\",\"OrganizationAdmissionPatch\",\"OrganizationPage\",\"OrganizationMemberPage\"]}";
+ }
+ rpc CreateOrganization(CreateOrganizationRequest) returns (OrganizationResult) {
+ option(google.api.http)={post:"/api/v1/organizations" body:"body"};
+ option(authova.wire.operation)="{\"operationId\":\"create_organization\",\"tags\":[\"Management\"],\"summary\":\"CreateOrganization\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"201\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}},\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{}}}}";
+ }
+ rpc GetOrganization(GetOrganizationRequest) returns (OrganizationResult) {
+ option(google.api.http)={get:"/api/v1/organizations/{organization_id}"};
+ option(authova.wire.operation)="{\"operationId\":\"get_organization\",\"tags\":[\"Management\"],\"summary\":\"GetOrganization\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}}}";
+ }
+ rpc ChangeOrganization(ChangeOrganizationRequest) returns (Organization) {
+ option(google.api.http)={put:"/api/v1/organizations/{organization_id}" body:"body"};
+ option(authova.wire.operation)="{\"operationId\":\"change_organization\",\"tags\":[\"Management\"],\"summary\":\"ChangeOrganization\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}},\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{}}}}";
+ }
+ rpc ListOrganizationMembers(ListOrganizationMembersRequest) returns (OrganizationMemberPage) {
+ option(google.api.http)={get:"/api/v1/organizations/{organization_id}/members"};
+ option(authova.wire.operation)="{\"operationId\":\"list_organization_members\",\"tags\":[\"Management\"],\"summary\":\"ListOrganizationMembers\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}}}";
+ }
+ rpc GetOrganizationMember(GetOrganizationMemberRequest) returns (OrganizationMember) {
+ option(google.api.http)={get:"/api/v1/organizations/{organization_id}/members/{user_id}"};
+ option(authova.wire.operation)="{\"operationId\":\"get_organization_member\",\"tags\":[\"Management\"],\"summary\":\"GetOrganizationMember\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}}}";
+ }
+ rpc SetOrganizationMember(SetOrganizationMemberRequest) returns (OrganizationMember) {
+ option(google.api.http)={put:"/api/v1/organizations/{organization_id}/members/{user_id}" body:"body"};
+ option(authova.wire.operation)="{\"operationId\":\"set_organization_member\",\"tags\":[\"Management\"],\"summary\":\"SetOrganizationMember\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}},\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{}}}}";
+ }
+ rpc GetOrganizationAdmission(GetOrganizationAdmissionRequest) returns (OrganizationClientAdmission) {
+ option(google.api.http)={get:"/api/v1/organizations/{organization_id}/members/{user_id}/clients/{client_id}"};
+ option(authova.wire.operation)="{\"operationId\":\"get_organization_admission\",\"tags\":[\"Management\"],\"summary\":\"GetOrganizationAdmission\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}}}";
+ }
+ rpc SetOrganizationAdmission(SetOrganizationAdmissionRequest) returns (OrganizationClientAdmission) {
+ option(google.api.http)={put:"/api/v1/organizations/{organization_id}/members/{user_id}/clients/{client_id}" body:"body"};
+ option(authova.wire.operation)="{\"operationId\":\"set_organization_admission\",\"tags\":[\"Management\"],\"summary\":\"SetOrganizationAdmission\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}},\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{}}}}";
+ }
 }

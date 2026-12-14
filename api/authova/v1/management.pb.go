@@ -9753,6 +9753,1283 @@ func (x *OperatorUpdated) GetUpdated() bool {
 	return false
 }
 
+// Organization directory operations. Platform-owner management only.
+type Organization struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            *string                `protobuf:"bytes,1,opt,name=id,proto3,oneof" json:"id,omitempty"`
+	Slug          *string                `protobuf:"bytes,2,opt,name=slug,proto3,oneof" json:"slug,omitempty"`
+	Name          *string                `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	IdentityAppId *string                `protobuf:"bytes,4,opt,name=identity_app_id,proto3,oneof" json:"identity_app_id,omitempty"`
+	Status        *string                `protobuf:"bytes,5,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	ConfigVersion *int64                 `protobuf:"varint,6,opt,name=config_version,proto3,oneof" json:"config_version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Organization) Reset() {
+	*x = Organization{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[157]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Organization) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Organization) ProtoMessage() {}
+
+func (x *Organization) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[157]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Organization.ProtoReflect.Descriptor instead.
+func (*Organization) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{157}
+}
+
+func (x *Organization) GetId() string {
+	if x != nil && x.Id != nil {
+		return *x.Id
+	}
+	return ""
+}
+
+func (x *Organization) GetSlug() string {
+	if x != nil && x.Slug != nil {
+		return *x.Slug
+	}
+	return ""
+}
+
+func (x *Organization) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *Organization) GetIdentityAppId() string {
+	if x != nil && x.IdentityAppId != nil {
+		return *x.IdentityAppId
+	}
+	return ""
+}
+
+func (x *Organization) GetStatus() string {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return ""
+}
+
+func (x *Organization) GetConfigVersion() int64 {
+	if x != nil && x.ConfigVersion != nil {
+		return *x.ConfigVersion
+	}
+	return 0
+}
+
+type OrganizationMember struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             *string                `protobuf:"bytes,1,opt,name=id,proto3,oneof" json:"id,omitempty"`
+	OrganizationId *string                `protobuf:"bytes,2,opt,name=organization_id,proto3,oneof" json:"organization_id,omitempty"`
+	AppId          *string                `protobuf:"bytes,3,opt,name=app_id,proto3,oneof" json:"app_id,omitempty"`
+	UserId         *string                `protobuf:"bytes,4,opt,name=user_id,proto3,oneof" json:"user_id,omitempty"`
+	Role           *string                `protobuf:"bytes,5,opt,name=role,proto3,oneof" json:"role,omitempty"`
+	Status         *string                `protobuf:"bytes,6,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	ConfigVersion  *int64                 `protobuf:"varint,7,opt,name=config_version,proto3,oneof" json:"config_version,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *OrganizationMember) Reset() {
+	*x = OrganizationMember{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[158]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizationMember) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizationMember) ProtoMessage() {}
+
+func (x *OrganizationMember) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[158]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizationMember.ProtoReflect.Descriptor instead.
+func (*OrganizationMember) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{158}
+}
+
+func (x *OrganizationMember) GetId() string {
+	if x != nil && x.Id != nil {
+		return *x.Id
+	}
+	return ""
+}
+
+func (x *OrganizationMember) GetOrganizationId() string {
+	if x != nil && x.OrganizationId != nil {
+		return *x.OrganizationId
+	}
+	return ""
+}
+
+func (x *OrganizationMember) GetAppId() string {
+	if x != nil && x.AppId != nil {
+		return *x.AppId
+	}
+	return ""
+}
+
+func (x *OrganizationMember) GetUserId() string {
+	if x != nil && x.UserId != nil {
+		return *x.UserId
+	}
+	return ""
+}
+
+func (x *OrganizationMember) GetRole() string {
+	if x != nil && x.Role != nil {
+		return *x.Role
+	}
+	return ""
+}
+
+func (x *OrganizationMember) GetStatus() string {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return ""
+}
+
+func (x *OrganizationMember) GetConfigVersion() int64 {
+	if x != nil && x.ConfigVersion != nil {
+		return *x.ConfigVersion
+	}
+	return 0
+}
+
+type OrganizationClientAdmission struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             *string                `protobuf:"bytes,1,opt,name=id,proto3,oneof" json:"id,omitempty"`
+	OrganizationId *string                `protobuf:"bytes,2,opt,name=organization_id,proto3,oneof" json:"organization_id,omitempty"`
+	AppId          *string                `protobuf:"bytes,3,opt,name=app_id,proto3,oneof" json:"app_id,omitempty"`
+	MemberId       *string                `protobuf:"bytes,4,opt,name=member_id,proto3,oneof" json:"member_id,omitempty"`
+	ClientId       *string                `protobuf:"bytes,5,opt,name=client_id,proto3,oneof" json:"client_id,omitempty"`
+	Status         *string                `protobuf:"bytes,6,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	ConfigVersion  *int64                 `protobuf:"varint,7,opt,name=config_version,proto3,oneof" json:"config_version,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *OrganizationClientAdmission) Reset() {
+	*x = OrganizationClientAdmission{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[159]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizationClientAdmission) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizationClientAdmission) ProtoMessage() {}
+
+func (x *OrganizationClientAdmission) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[159]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizationClientAdmission.ProtoReflect.Descriptor instead.
+func (*OrganizationClientAdmission) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{159}
+}
+
+func (x *OrganizationClientAdmission) GetId() string {
+	if x != nil && x.Id != nil {
+		return *x.Id
+	}
+	return ""
+}
+
+func (x *OrganizationClientAdmission) GetOrganizationId() string {
+	if x != nil && x.OrganizationId != nil {
+		return *x.OrganizationId
+	}
+	return ""
+}
+
+func (x *OrganizationClientAdmission) GetAppId() string {
+	if x != nil && x.AppId != nil {
+		return *x.AppId
+	}
+	return ""
+}
+
+func (x *OrganizationClientAdmission) GetMemberId() string {
+	if x != nil && x.MemberId != nil {
+		return *x.MemberId
+	}
+	return ""
+}
+
+func (x *OrganizationClientAdmission) GetClientId() string {
+	if x != nil && x.ClientId != nil {
+		return *x.ClientId
+	}
+	return ""
+}
+
+func (x *OrganizationClientAdmission) GetStatus() string {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return ""
+}
+
+func (x *OrganizationClientAdmission) GetConfigVersion() int64 {
+	if x != nil && x.ConfigVersion != nil {
+		return *x.ConfigVersion
+	}
+	return 0
+}
+
+type OrganizationResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Organization  *Organization          `protobuf:"bytes,1,opt,name=organization,proto3" json:"organization,omitempty"`
+	App           *App                   `protobuf:"bytes,2,opt,name=app,proto3" json:"app,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrganizationResult) Reset() {
+	*x = OrganizationResult{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[160]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizationResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizationResult) ProtoMessage() {}
+
+func (x *OrganizationResult) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[160]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizationResult.ProtoReflect.Descriptor instead.
+func (*OrganizationResult) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{160}
+}
+
+func (x *OrganizationResult) GetOrganization() *Organization {
+	if x != nil {
+		return x.Organization
+	}
+	return nil
+}
+
+func (x *OrganizationResult) GetApp() *App {
+	if x != nil {
+		return x.App
+	}
+	return nil
+}
+
+type OrganizationCreate struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          *string                `protobuf:"bytes,1,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Slug          *string                `protobuf:"bytes,2,opt,name=slug,proto3,oneof" json:"slug,omitempty"`
+	Reason        *string                `protobuf:"bytes,3,opt,name=reason,proto3,oneof" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrganizationCreate) Reset() {
+	*x = OrganizationCreate{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[161]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizationCreate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizationCreate) ProtoMessage() {}
+
+func (x *OrganizationCreate) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[161]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizationCreate.ProtoReflect.Descriptor instead.
+func (*OrganizationCreate) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{161}
+}
+
+func (x *OrganizationCreate) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *OrganizationCreate) GetSlug() string {
+	if x != nil && x.Slug != nil {
+		return *x.Slug
+	}
+	return ""
+}
+
+func (x *OrganizationCreate) GetReason() string {
+	if x != nil && x.Reason != nil {
+		return *x.Reason
+	}
+	return ""
+}
+
+type OrganizationPatch struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *string                `protobuf:"bytes,1,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	ConfigVersion *int64                 `protobuf:"varint,2,opt,name=config_version,proto3,oneof" json:"config_version,omitempty"`
+	Reason        *string                `protobuf:"bytes,3,opt,name=reason,proto3,oneof" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrganizationPatch) Reset() {
+	*x = OrganizationPatch{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[162]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizationPatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizationPatch) ProtoMessage() {}
+
+func (x *OrganizationPatch) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[162]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizationPatch.ProtoReflect.Descriptor instead.
+func (*OrganizationPatch) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{162}
+}
+
+func (x *OrganizationPatch) GetStatus() string {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return ""
+}
+
+func (x *OrganizationPatch) GetConfigVersion() int64 {
+	if x != nil && x.ConfigVersion != nil {
+		return *x.ConfigVersion
+	}
+	return 0
+}
+
+func (x *OrganizationPatch) GetReason() string {
+	if x != nil && x.Reason != nil {
+		return *x.Reason
+	}
+	return ""
+}
+
+type OrganizationMemberPatch struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Role          *string                `protobuf:"bytes,1,opt,name=role,proto3,oneof" json:"role,omitempty"`
+	Status        *string                `protobuf:"bytes,2,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	ConfigVersion *int64                 `protobuf:"varint,3,opt,name=config_version,proto3,oneof" json:"config_version,omitempty"`
+	Reason        *string                `protobuf:"bytes,4,opt,name=reason,proto3,oneof" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrganizationMemberPatch) Reset() {
+	*x = OrganizationMemberPatch{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[163]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizationMemberPatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizationMemberPatch) ProtoMessage() {}
+
+func (x *OrganizationMemberPatch) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[163]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizationMemberPatch.ProtoReflect.Descriptor instead.
+func (*OrganizationMemberPatch) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{163}
+}
+
+func (x *OrganizationMemberPatch) GetRole() string {
+	if x != nil && x.Role != nil {
+		return *x.Role
+	}
+	return ""
+}
+
+func (x *OrganizationMemberPatch) GetStatus() string {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return ""
+}
+
+func (x *OrganizationMemberPatch) GetConfigVersion() int64 {
+	if x != nil && x.ConfigVersion != nil {
+		return *x.ConfigVersion
+	}
+	return 0
+}
+
+func (x *OrganizationMemberPatch) GetReason() string {
+	if x != nil && x.Reason != nil {
+		return *x.Reason
+	}
+	return ""
+}
+
+type OrganizationAdmissionPatch struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *string                `protobuf:"bytes,1,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	ConfigVersion *int64                 `protobuf:"varint,2,opt,name=config_version,proto3,oneof" json:"config_version,omitempty"`
+	Reason        *string                `protobuf:"bytes,3,opt,name=reason,proto3,oneof" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrganizationAdmissionPatch) Reset() {
+	*x = OrganizationAdmissionPatch{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[164]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizationAdmissionPatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizationAdmissionPatch) ProtoMessage() {}
+
+func (x *OrganizationAdmissionPatch) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[164]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizationAdmissionPatch.ProtoReflect.Descriptor instead.
+func (*OrganizationAdmissionPatch) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{164}
+}
+
+func (x *OrganizationAdmissionPatch) GetStatus() string {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return ""
+}
+
+func (x *OrganizationAdmissionPatch) GetConfigVersion() int64 {
+	if x != nil && x.ConfigVersion != nil {
+		return *x.ConfigVersion
+	}
+	return 0
+}
+
+func (x *OrganizationAdmissionPatch) GetReason() string {
+	if x != nil && x.Reason != nil {
+		return *x.Reason
+	}
+	return ""
+}
+
+type OrganizationPage struct {
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	Items         *OrganizationPageItemsList `protobuf:"bytes,1,opt,name=items,proto3" json:"items,omitempty"`
+	NextCursor    *wire.NullableString       `protobuf:"bytes,2,opt,name=next_cursor,proto3" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrganizationPage) Reset() {
+	*x = OrganizationPage{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[165]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizationPage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizationPage) ProtoMessage() {}
+
+func (x *OrganizationPage) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[165]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizationPage.ProtoReflect.Descriptor instead.
+func (*OrganizationPage) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{165}
+}
+
+func (x *OrganizationPage) GetItems() *OrganizationPageItemsList {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *OrganizationPage) GetNextCursor() *wire.NullableString {
+	if x != nil {
+		return x.NextCursor
+	}
+	return nil
+}
+
+type OrganizationPageItemsList struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        []*Organization        `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	IsNull        bool                   `protobuf:"varint,2,opt,name=is_null,json=isNull,proto3" json:"is_null,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrganizationPageItemsList) Reset() {
+	*x = OrganizationPageItemsList{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[166]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizationPageItemsList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizationPageItemsList) ProtoMessage() {}
+
+func (x *OrganizationPageItemsList) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[166]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizationPageItemsList.ProtoReflect.Descriptor instead.
+func (*OrganizationPageItemsList) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{166}
+}
+
+func (x *OrganizationPageItemsList) GetValues() []*Organization {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+func (x *OrganizationPageItemsList) GetIsNull() bool {
+	if x != nil {
+		return x.IsNull
+	}
+	return false
+}
+
+type OrganizationMemberPage struct {
+	state         protoimpl.MessageState           `protogen:"open.v1"`
+	Items         *OrganizationMemberPageItemsList `protobuf:"bytes,1,opt,name=items,proto3" json:"items,omitempty"`
+	NextCursor    *wire.NullableString             `protobuf:"bytes,2,opt,name=next_cursor,proto3" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrganizationMemberPage) Reset() {
+	*x = OrganizationMemberPage{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[167]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizationMemberPage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizationMemberPage) ProtoMessage() {}
+
+func (x *OrganizationMemberPage) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[167]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizationMemberPage.ProtoReflect.Descriptor instead.
+func (*OrganizationMemberPage) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{167}
+}
+
+func (x *OrganizationMemberPage) GetItems() *OrganizationMemberPageItemsList {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *OrganizationMemberPage) GetNextCursor() *wire.NullableString {
+	if x != nil {
+		return x.NextCursor
+	}
+	return nil
+}
+
+type OrganizationMemberPageItemsList struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        []*OrganizationMember  `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	IsNull        bool                   `protobuf:"varint,2,opt,name=is_null,json=isNull,proto3" json:"is_null,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrganizationMemberPageItemsList) Reset() {
+	*x = OrganizationMemberPageItemsList{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[168]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizationMemberPageItemsList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizationMemberPageItemsList) ProtoMessage() {}
+
+func (x *OrganizationMemberPageItemsList) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[168]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizationMemberPageItemsList.ProtoReflect.Descriptor instead.
+func (*OrganizationMemberPageItemsList) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{168}
+}
+
+func (x *OrganizationMemberPageItemsList) GetValues() []*OrganizationMember {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+func (x *OrganizationMemberPageItemsList) GetIsNull() bool {
+	if x != nil {
+		return x.IsNull
+	}
+	return false
+}
+
+type ListOrganizationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cursor        *string                `protobuf:"bytes,1,opt,name=cursor,proto3,oneof" json:"cursor,omitempty"`
+	Limit         *int64                 `protobuf:"varint,2,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOrganizationsRequest) Reset() {
+	*x = ListOrganizationsRequest{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[169]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOrganizationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOrganizationsRequest) ProtoMessage() {}
+
+func (x *ListOrganizationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[169]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOrganizationsRequest.ProtoReflect.Descriptor instead.
+func (*ListOrganizationsRequest) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{169}
+}
+
+func (x *ListOrganizationsRequest) GetCursor() string {
+	if x != nil && x.Cursor != nil {
+		return *x.Cursor
+	}
+	return ""
+}
+
+func (x *ListOrganizationsRequest) GetLimit() int64 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+type CreateOrganizationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey *string                `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3,oneof" json:"idempotency_key,omitempty"`
+	Body           *OrganizationCreate    `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CreateOrganizationRequest) Reset() {
+	*x = CreateOrganizationRequest{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[170]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateOrganizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateOrganizationRequest) ProtoMessage() {}
+
+func (x *CreateOrganizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[170]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateOrganizationRequest.ProtoReflect.Descriptor instead.
+func (*CreateOrganizationRequest) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{170}
+}
+
+func (x *CreateOrganizationRequest) GetIdempotencyKey() string {
+	if x != nil && x.IdempotencyKey != nil {
+		return *x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *CreateOrganizationRequest) GetBody() *OrganizationCreate {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+type GetOrganizationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId *string                `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3,oneof" json:"organization_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetOrganizationRequest) Reset() {
+	*x = GetOrganizationRequest{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[171]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOrganizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOrganizationRequest) ProtoMessage() {}
+
+func (x *GetOrganizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[171]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOrganizationRequest.ProtoReflect.Descriptor instead.
+func (*GetOrganizationRequest) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{171}
+}
+
+func (x *GetOrganizationRequest) GetOrganizationId() string {
+	if x != nil && x.OrganizationId != nil {
+		return *x.OrganizationId
+	}
+	return ""
+}
+
+type ChangeOrganizationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId *string                `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3,oneof" json:"organization_id,omitempty"`
+	Body           *OrganizationPatch     `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ChangeOrganizationRequest) Reset() {
+	*x = ChangeOrganizationRequest{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[172]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeOrganizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeOrganizationRequest) ProtoMessage() {}
+
+func (x *ChangeOrganizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[172]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeOrganizationRequest.ProtoReflect.Descriptor instead.
+func (*ChangeOrganizationRequest) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{172}
+}
+
+func (x *ChangeOrganizationRequest) GetOrganizationId() string {
+	if x != nil && x.OrganizationId != nil {
+		return *x.OrganizationId
+	}
+	return ""
+}
+
+func (x *ChangeOrganizationRequest) GetBody() *OrganizationPatch {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+type ListOrganizationMembersRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId *string                `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3,oneof" json:"organization_id,omitempty"`
+	Cursor         *string                `protobuf:"bytes,2,opt,name=cursor,proto3,oneof" json:"cursor,omitempty"`
+	Limit          *int64                 `protobuf:"varint,3,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListOrganizationMembersRequest) Reset() {
+	*x = ListOrganizationMembersRequest{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[173]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOrganizationMembersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOrganizationMembersRequest) ProtoMessage() {}
+
+func (x *ListOrganizationMembersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[173]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOrganizationMembersRequest.ProtoReflect.Descriptor instead.
+func (*ListOrganizationMembersRequest) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{173}
+}
+
+func (x *ListOrganizationMembersRequest) GetOrganizationId() string {
+	if x != nil && x.OrganizationId != nil {
+		return *x.OrganizationId
+	}
+	return ""
+}
+
+func (x *ListOrganizationMembersRequest) GetCursor() string {
+	if x != nil && x.Cursor != nil {
+		return *x.Cursor
+	}
+	return ""
+}
+
+func (x *ListOrganizationMembersRequest) GetLimit() int64 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+type GetOrganizationMemberRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId *string                `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3,oneof" json:"organization_id,omitempty"`
+	UserId         *string                `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3,oneof" json:"user_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetOrganizationMemberRequest) Reset() {
+	*x = GetOrganizationMemberRequest{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[174]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOrganizationMemberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOrganizationMemberRequest) ProtoMessage() {}
+
+func (x *GetOrganizationMemberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[174]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOrganizationMemberRequest.ProtoReflect.Descriptor instead.
+func (*GetOrganizationMemberRequest) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{174}
+}
+
+func (x *GetOrganizationMemberRequest) GetOrganizationId() string {
+	if x != nil && x.OrganizationId != nil {
+		return *x.OrganizationId
+	}
+	return ""
+}
+
+func (x *GetOrganizationMemberRequest) GetUserId() string {
+	if x != nil && x.UserId != nil {
+		return *x.UserId
+	}
+	return ""
+}
+
+type SetOrganizationMemberRequest struct {
+	state          protoimpl.MessageState   `protogen:"open.v1"`
+	OrganizationId *string                  `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3,oneof" json:"organization_id,omitempty"`
+	UserId         *string                  `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3,oneof" json:"user_id,omitempty"`
+	Body           *OrganizationMemberPatch `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SetOrganizationMemberRequest) Reset() {
+	*x = SetOrganizationMemberRequest{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[175]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetOrganizationMemberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetOrganizationMemberRequest) ProtoMessage() {}
+
+func (x *SetOrganizationMemberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[175]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetOrganizationMemberRequest.ProtoReflect.Descriptor instead.
+func (*SetOrganizationMemberRequest) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{175}
+}
+
+func (x *SetOrganizationMemberRequest) GetOrganizationId() string {
+	if x != nil && x.OrganizationId != nil {
+		return *x.OrganizationId
+	}
+	return ""
+}
+
+func (x *SetOrganizationMemberRequest) GetUserId() string {
+	if x != nil && x.UserId != nil {
+		return *x.UserId
+	}
+	return ""
+}
+
+func (x *SetOrganizationMemberRequest) GetBody() *OrganizationMemberPatch {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+type GetOrganizationAdmissionRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId *string                `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3,oneof" json:"organization_id,omitempty"`
+	UserId         *string                `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3,oneof" json:"user_id,omitempty"`
+	ClientId       *string                `protobuf:"bytes,3,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetOrganizationAdmissionRequest) Reset() {
+	*x = GetOrganizationAdmissionRequest{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[176]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOrganizationAdmissionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOrganizationAdmissionRequest) ProtoMessage() {}
+
+func (x *GetOrganizationAdmissionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[176]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOrganizationAdmissionRequest.ProtoReflect.Descriptor instead.
+func (*GetOrganizationAdmissionRequest) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{176}
+}
+
+func (x *GetOrganizationAdmissionRequest) GetOrganizationId() string {
+	if x != nil && x.OrganizationId != nil {
+		return *x.OrganizationId
+	}
+	return ""
+}
+
+func (x *GetOrganizationAdmissionRequest) GetUserId() string {
+	if x != nil && x.UserId != nil {
+		return *x.UserId
+	}
+	return ""
+}
+
+func (x *GetOrganizationAdmissionRequest) GetClientId() string {
+	if x != nil && x.ClientId != nil {
+		return *x.ClientId
+	}
+	return ""
+}
+
+type SetOrganizationAdmissionRequest struct {
+	state          protoimpl.MessageState      `protogen:"open.v1"`
+	OrganizationId *string                     `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3,oneof" json:"organization_id,omitempty"`
+	UserId         *string                     `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3,oneof" json:"user_id,omitempty"`
+	ClientId       *string                     `protobuf:"bytes,3,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
+	Body           *OrganizationAdmissionPatch `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SetOrganizationAdmissionRequest) Reset() {
+	*x = SetOrganizationAdmissionRequest{}
+	mi := &file_api_authova_v1_management_proto_msgTypes[177]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetOrganizationAdmissionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetOrganizationAdmissionRequest) ProtoMessage() {}
+
+func (x *SetOrganizationAdmissionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_authova_v1_management_proto_msgTypes[177]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetOrganizationAdmissionRequest.ProtoReflect.Descriptor instead.
+func (*SetOrganizationAdmissionRequest) Descriptor() ([]byte, []int) {
+	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{177}
+}
+
+func (x *SetOrganizationAdmissionRequest) GetOrganizationId() string {
+	if x != nil && x.OrganizationId != nil {
+		return *x.OrganizationId
+	}
+	return ""
+}
+
+func (x *SetOrganizationAdmissionRequest) GetUserId() string {
+	if x != nil && x.UserId != nil {
+		return *x.UserId
+	}
+	return ""
+}
+
+func (x *SetOrganizationAdmissionRequest) GetClientId() string {
+	if x != nil && x.ClientId != nil {
+		return *x.ClientId
+	}
+	return ""
+}
+
+func (x *SetOrganizationAdmissionRequest) GetBody() *OrganizationAdmissionPatch {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
 var File_api_authova_v1_management_proto protoreflect.FileDescriptor
 
 const file_api_authova_v1_management_proto_rawDesc = "" +
@@ -10854,7 +12131,153 @@ const file_api_authova_v1_management_proto_rawDesc = "" +
 	"\x0fOperatorUpdated\x12%\n" +
 	"\aupdated\x18\x01 \x01(\bB\x06\xda\xf3\x18\x02{}H\x00R\aupdated\x88\x01\x01:9\xca\xf3\x185{\"additionalProperties\":false,\"required\":[\"updated\"]}B\n" +
 	"\n" +
-	"\b_updated2\xde\xfc\x04\n" +
+	"\b_updated\"\xb9\x03\n" +
+	"\fOrganization\x12\x1b\n" +
+	"\x02id\x18\x01 \x01(\tB\x06\xda\xf3\x18\x02{}H\x00R\x02id\x88\x01\x01\x12\x1f\n" +
+	"\x04slug\x18\x02 \x01(\tB\x06\xda\xf3\x18\x02{}H\x01R\x04slug\x88\x01\x01\x12\x1f\n" +
+	"\x04name\x18\x03 \x01(\tB\x06\xda\xf3\x18\x02{}H\x02R\x04name\x88\x01\x01\x125\n" +
+	"\x0fidentity_app_id\x18\x04 \x01(\tB\x06\xda\xf3\x18\x02{}H\x03R\x0fidentity_app_id\x88\x01\x01\x12#\n" +
+	"\x06status\x18\x05 \x01(\tB\x06\xda\xf3\x18\x02{}H\x04R\x06status\x88\x01\x01\x123\n" +
+	"\x0econfig_version\x18\x06 \x01(\x03B\x06\xda\xf3\x18\x02{}H\x05R\x0econfig_version\x88\x01\x01:n\xca\xf3\x18j{\"additionalProperties\":false,\"required\":[\"id\",\"slug\",\"name\",\"identity_app_id\",\"status\",\"config_version\"]}B\x05\n" +
+	"\x03_idB\a\n" +
+	"\x05_slugB\a\n" +
+	"\x05_nameB\x12\n" +
+	"\x10_identity_app_idB\t\n" +
+	"\a_statusB\x11\n" +
+	"\x0f_config_version\"\x84\x04\n" +
+	"\x12OrganizationMember\x12\x1b\n" +
+	"\x02id\x18\x01 \x01(\tB\x06\xda\xf3\x18\x02{}H\x00R\x02id\x88\x01\x01\x125\n" +
+	"\x0forganization_id\x18\x02 \x01(\tB\x06\xda\xf3\x18\x02{}H\x01R\x0forganization_id\x88\x01\x01\x12#\n" +
+	"\x06app_id\x18\x03 \x01(\tB\x06\xda\xf3\x18\x02{}H\x02R\x06app_id\x88\x01\x01\x12%\n" +
+	"\auser_id\x18\x04 \x01(\tB\x06\xda\xf3\x18\x02{}H\x03R\auser_id\x88\x01\x01\x12\x1f\n" +
+	"\x04role\x18\x05 \x01(\tB\x06\xda\xf3\x18\x02{}H\x04R\x04role\x88\x01\x01\x12#\n" +
+	"\x06status\x18\x06 \x01(\tB\x06\xda\xf3\x18\x02{}H\x05R\x06status\x88\x01\x01\x123\n" +
+	"\x0econfig_version\x18\a \x01(\x03B\x06\xda\xf3\x18\x02{}H\x06R\x0econfig_version\x88\x01\x01:z\xca\xf3\x18v{\"additionalProperties\":false,\"required\":[\"id\",\"organization_id\",\"app_id\",\"user_id\",\"role\",\"status\",\"config_version\"]}B\x05\n" +
+	"\x03_idB\x12\n" +
+	"\x10_organization_idB\t\n" +
+	"\a_app_idB\n" +
+	"\n" +
+	"\b_user_idB\a\n" +
+	"\x05_roleB\t\n" +
+	"\a_statusB\x11\n" +
+	"\x0f_config_version\"\xaa\x04\n" +
+	"\x1bOrganizationClientAdmission\x12\x1b\n" +
+	"\x02id\x18\x01 \x01(\tB\x06\xda\xf3\x18\x02{}H\x00R\x02id\x88\x01\x01\x125\n" +
+	"\x0forganization_id\x18\x02 \x01(\tB\x06\xda\xf3\x18\x02{}H\x01R\x0forganization_id\x88\x01\x01\x12#\n" +
+	"\x06app_id\x18\x03 \x01(\tB\x06\xda\xf3\x18\x02{}H\x02R\x06app_id\x88\x01\x01\x12)\n" +
+	"\tmember_id\x18\x04 \x01(\tB\x06\xda\xf3\x18\x02{}H\x03R\tmember_id\x88\x01\x01\x12)\n" +
+	"\tclient_id\x18\x05 \x01(\tB\x06\xda\xf3\x18\x02{}H\x04R\tclient_id\x88\x01\x01\x12#\n" +
+	"\x06status\x18\x06 \x01(\tB\x06\xda\xf3\x18\x02{}H\x05R\x06status\x88\x01\x01\x123\n" +
+	"\x0econfig_version\x18\a \x01(\x03B\x06\xda\xf3\x18\x02{}H\x06R\x0econfig_version\x88\x01\x01:\x81\x01\xca\xf3\x18}{\"additionalProperties\":false,\"required\":[\"id\",\"organization_id\",\"app_id\",\"member_id\",\"client_id\",\"status\",\"config_version\"]}B\x05\n" +
+	"\x03_idB\x12\n" +
+	"\x10_organization_idB\t\n" +
+	"\a_app_idB\f\n" +
+	"\n" +
+	"_member_idB\f\n" +
+	"\n" +
+	"_client_idB\t\n" +
+	"\a_statusB\x11\n" +
+	"\x0f_config_version\"\xe1\x01\n" +
+	"\x12OrganizationResult\x12O\n" +
+	"\forganization\x18\x01 \x01(\v2#.authova.management.v1.OrganizationB\x06\xda\xf3\x18\x02{}R\forganization\x124\n" +
+	"\x03app\x18\x02 \x01(\v2\x1a.authova.management.v1.AppB\x06\xda\xf3\x18\x02{}R\x03app:D\xca\xf3\x18@{\"additionalProperties\":false,\"required\":[\"organization\",\"app\"]}\"\xbc\x02\n" +
+	"\x12OrganizationCreate\x12<\n" +
+	"\x04name\x18\x01 \x01(\tB#\xda\xf3\x18\x1f{\"minLength\":1,\"maxLength\":200}H\x00R\x04name\x88\x01\x01\x12A\n" +
+	"\x04slug\x18\x02 \x01(\tB(\xda\xf3\x18${\"pattern\":\"^[a-z][a-z0-9-]{1,62}$\"}H\x01R\x04slug\x88\x01\x01\x12@\n" +
+	"\x06reason\x18\x03 \x01(\tB#\xda\xf3\x18\x1f{\"minLength\":1,\"maxLength\":500}H\x02R\x06reason\x88\x01\x01:F\xca\xf3\x18B{\"additionalProperties\":false,\"required\":[\"name\",\"slug\",\"reason\"]}B\a\n" +
+	"\x05_nameB\a\n" +
+	"\x05_slugB\t\n" +
+	"\a_reason\"\xd3\x02\n" +
+	"\x11OrganizationPatch\x12?\n" +
+	"\x06status\x18\x01 \x01(\tB\"\xda\xf3\x18\x1e{\"enum\":[\"active\",\"disabled\"]}H\x00R\x06status\x88\x01\x01\x12>\n" +
+	"\x0econfig_version\x18\x02 \x01(\x03B\x11\xda\xf3\x18\r{\"minimum\":1}H\x01R\x0econfig_version\x88\x01\x01\x12@\n" +
+	"\x06reason\x18\x03 \x01(\tB#\xda\xf3\x18\x1f{\"minLength\":1,\"maxLength\":500}H\x02R\x06reason\x88\x01\x01:R\xca\xf3\x18N{\"additionalProperties\":false,\"required\":[\"status\",\"config_version\",\"reason\"]}B\t\n" +
+	"\a_statusB\x11\n" +
+	"\x0f_config_versionB\t\n" +
+	"\a_reason\"\xab\x03\n" +
+	"\x17OrganizationMemberPatch\x12@\n" +
+	"\x04role\x18\x01 \x01(\tB'\xda\xf3\x18#{\"enum\":[\"owner\",\"admin\",\"member\"]}H\x00R\x04role\x88\x01\x01\x12?\n" +
+	"\x06status\x18\x02 \x01(\tB\"\xda\xf3\x18\x1e{\"enum\":[\"active\",\"disabled\"]}H\x01R\x06status\x88\x01\x01\x12>\n" +
+	"\x0econfig_version\x18\x03 \x01(\x03B\x11\xda\xf3\x18\r{\"minimum\":0}H\x02R\x0econfig_version\x88\x01\x01\x12@\n" +
+	"\x06reason\x18\x04 \x01(\tB#\xda\xf3\x18\x1f{\"minLength\":1,\"maxLength\":500}H\x03R\x06reason\x88\x01\x01:Y\xca\xf3\x18U{\"additionalProperties\":false,\"required\":[\"role\",\"status\",\"config_version\",\"reason\"]}B\a\n" +
+	"\x05_roleB\t\n" +
+	"\a_statusB\x11\n" +
+	"\x0f_config_versionB\t\n" +
+	"\a_reason\"\xdb\x02\n" +
+	"\x1aOrganizationAdmissionPatch\x12>\n" +
+	"\x06status\x18\x01 \x01(\tB!\xda\xf3\x18\x1d{\"enum\":[\"active\",\"revoked\"]}H\x00R\x06status\x88\x01\x01\x12>\n" +
+	"\x0econfig_version\x18\x02 \x01(\x03B\x11\xda\xf3\x18\r{\"minimum\":0}H\x01R\x0econfig_version\x88\x01\x01\x12@\n" +
+	"\x06reason\x18\x03 \x01(\tB#\xda\xf3\x18\x1f{\"minLength\":1,\"maxLength\":500}H\x02R\x06reason\x88\x01\x01:R\xca\xf3\x18N{\"additionalProperties\":false,\"required\":[\"status\",\"config_version\",\"reason\"]}B\t\n" +
+	"\a_statusB\x11\n" +
+	"\x0f_config_versionB\t\n" +
+	"\a_reason\"\x8a\x02\n" +
+	"\x10OrganizationPage\x12N\n" +
+	"\x05items\x18\x01 \x01(\v20.authova.management.v1.OrganizationPageItemsListB\x06\xda\xf3\x18\x02{}R\x05items\x12_\n" +
+	"\vnext_cursor\x18\x02 \x01(\v2\x1c.authova.wire.NullableStringB\x1f\xda\xf3\x18\x1b{\"x-authova-nullable\":true}R\vnext_cursor:E\xca\xf3\x18A{\"additionalProperties\":false,\"required\":[\"items\",\"next_cursor\"]}\"w\n" +
+	"\x19OrganizationPageItemsList\x12;\n" +
+	"\x06values\x18\x01 \x03(\v2#.authova.management.v1.OrganizationR\x06values\x12\x17\n" +
+	"\ais_null\x18\x02 \x01(\bR\x06isNull:\x04\xd0\xf3\x18\x01\"\x96\x02\n" +
+	"\x16OrganizationMemberPage\x12T\n" +
+	"\x05items\x18\x01 \x01(\v26.authova.management.v1.OrganizationMemberPageItemsListB\x06\xda\xf3\x18\x02{}R\x05items\x12_\n" +
+	"\vnext_cursor\x18\x02 \x01(\v2\x1c.authova.wire.NullableStringB\x1f\xda\xf3\x18\x1b{\"x-authova-nullable\":true}R\vnext_cursor:E\xca\xf3\x18A{\"additionalProperties\":false,\"required\":[\"items\",\"next_cursor\"]}\"\x83\x01\n" +
+	"\x1fOrganizationMemberPageItemsList\x12A\n" +
+	"\x06values\x18\x01 \x03(\v2).authova.management.v1.OrganizationMemberR\x06values\x12\x17\n" +
+	"\ais_null\x18\x02 \x01(\bR\x06isNull:\x04\xd0\xf3\x18\x01\"\xd0\x01\n" +
+	"\x18ListOrganizationsRequest\x12P\n" +
+	"\x06cursor\x18\x01 \x01(\tB3\xea\xf3\x18/{\"in\":\"query\",\"name\":\"cursor\",\"required\":false}H\x00R\x06cursor\x88\x01\x01\x12M\n" +
+	"\x05limit\x18\x02 \x01(\x03B2\xea\xf3\x18.{\"in\":\"query\",\"name\":\"limit\",\"required\":false}H\x01R\x05limit\x88\x01\x01B\t\n" +
+	"\a_cursorB\b\n" +
+	"\x06_limit\"\xda\x01\n" +
+	"\x19CreateOrganizationRequest\x12j\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tB<\xea\xf3\x188{\"in\":\"header\",\"name\":\"Idempotency-Key\",\"required\":true}H\x00R\x0eidempotencyKey\x88\x01\x01\x12=\n" +
+	"\x04body\x18\x02 \x01(\v2).authova.management.v1.OrganizationCreateR\x04bodyB\x12\n" +
+	"\x10_idempotency_key\"\x96\x01\n" +
+	"\x16GetOrganizationRequest\x12h\n" +
+	"\x0forganization_id\x18\x01 \x01(\tB:\xea\xf3\x186{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}H\x00R\x0eorganizationId\x88\x01\x01B\x12\n" +
+	"\x10_organization_id\"\xd7\x01\n" +
+	"\x19ChangeOrganizationRequest\x12h\n" +
+	"\x0forganization_id\x18\x01 \x01(\tB:\xea\xf3\x186{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}H\x00R\x0eorganizationId\x88\x01\x01\x12<\n" +
+	"\x04body\x18\x02 \x01(\v2(.authova.management.v1.OrganizationPatchR\x04bodyB\x12\n" +
+	"\x10_organization_id\"\xd4\x02\n" +
+	"\x1eListOrganizationMembersRequest\x12h\n" +
+	"\x0forganization_id\x18\x01 \x01(\tB:\xea\xf3\x186{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}H\x00R\x0eorganizationId\x88\x01\x01\x12P\n" +
+	"\x06cursor\x18\x02 \x01(\tB3\xea\xf3\x18/{\"in\":\"query\",\"name\":\"cursor\",\"required\":false}H\x01R\x06cursor\x88\x01\x01\x12M\n" +
+	"\x05limit\x18\x03 \x01(\x03B2\xea\xf3\x18.{\"in\":\"query\",\"name\":\"limit\",\"required\":false}H\x02R\x05limit\x88\x01\x01B\x12\n" +
+	"\x10_organization_idB\t\n" +
+	"\a_cursorB\b\n" +
+	"\x06_limit\"\xfa\x01\n" +
+	"\x1cGetOrganizationMemberRequest\x12h\n" +
+	"\x0forganization_id\x18\x01 \x01(\tB:\xea\xf3\x186{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}H\x00R\x0eorganizationId\x88\x01\x01\x12P\n" +
+	"\auser_id\x18\x02 \x01(\tB2\xea\xf3\x18.{\"in\":\"path\",\"name\":\"user_id\",\"required\":true}H\x01R\x06userId\x88\x01\x01B\x12\n" +
+	"\x10_organization_idB\n" +
+	"\n" +
+	"\b_user_id\"\xbe\x02\n" +
+	"\x1cSetOrganizationMemberRequest\x12h\n" +
+	"\x0forganization_id\x18\x01 \x01(\tB:\xea\xf3\x186{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}H\x00R\x0eorganizationId\x88\x01\x01\x12P\n" +
+	"\auser_id\x18\x02 \x01(\tB2\xea\xf3\x18.{\"in\":\"path\",\"name\":\"user_id\",\"required\":true}H\x01R\x06userId\x88\x01\x01\x12B\n" +
+	"\x04body\x18\x03 \x01(\v2..authova.management.v1.OrganizationMemberPatchR\x04bodyB\x12\n" +
+	"\x10_organization_idB\n" +
+	"\n" +
+	"\b_user_id\"\xe3\x02\n" +
+	"\x1fGetOrganizationAdmissionRequest\x12h\n" +
+	"\x0forganization_id\x18\x01 \x01(\tB:\xea\xf3\x186{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}H\x00R\x0eorganizationId\x88\x01\x01\x12P\n" +
+	"\auser_id\x18\x02 \x01(\tB2\xea\xf3\x18.{\"in\":\"path\",\"name\":\"user_id\",\"required\":true}H\x01R\x06userId\x88\x01\x01\x12V\n" +
+	"\tclient_id\x18\x03 \x01(\tB4\xea\xf3\x180{\"in\":\"path\",\"name\":\"client_id\",\"required\":true}H\x02R\bclientId\x88\x01\x01B\x12\n" +
+	"\x10_organization_idB\n" +
+	"\n" +
+	"\b_user_idB\f\n" +
+	"\n" +
+	"_client_id\"\xaa\x03\n" +
+	"\x1fSetOrganizationAdmissionRequest\x12h\n" +
+	"\x0forganization_id\x18\x01 \x01(\tB:\xea\xf3\x186{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}H\x00R\x0eorganizationId\x88\x01\x01\x12P\n" +
+	"\auser_id\x18\x02 \x01(\tB2\xea\xf3\x18.{\"in\":\"path\",\"name\":\"user_id\",\"required\":true}H\x01R\x06userId\x88\x01\x01\x12V\n" +
+	"\tclient_id\x18\x03 \x01(\tB4\xea\xf3\x180{\"in\":\"path\",\"name\":\"client_id\",\"required\":true}H\x02R\bclientId\x88\x01\x01\x12E\n" +
+	"\x04body\x18\x04 \x01(\v21.authova.management.v1.OrganizationAdmissionPatchR\x04bodyB\x12\n" +
+	"\x10_organization_idB\n" +
+	"\n" +
+	"\b_user_idB\f\n" +
+	"\n" +
+	"_client_id2\xde\xfc\x04\n" +
 	"\n" +
 	"Management\x12\x93\f\n" +
 	"\x06GetApp\x12$.authova.management.v1.GetAppRequest\x1a\x1a.authova.management.v1.App\"\xc6\v\xf2\xf3\x18\xa4\v{\"operationId\":\"get_app\",\"responses\":{\"200\":{\"content\":{\"application/json\":{}},\"description\":\"Success\"},\"400\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"401\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"403\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"404\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"409\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"429\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"503\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"}},\"security\":[{\"managementBearer\":[]}],\"summary\":\"get app\",\"tags\":[\"Management\"]}\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1/apps/{app_id}\x12\xe7\f\n" +
@@ -10911,7 +12334,17 @@ const file_api_authova_v1_management_proto_rawDesc = "" +
 	"\x17CreateManagementSession\x125.authova.management.v1.CreateManagementSessionRequest\x1a..authova.management.v1.ManagementLoginResponse\"\x9f\f\xf2\xf3\x18\xf3\v{\"operationId\":\"create_management_session\",\"requestBody\":{\"content\":{\"application/json\":{}},\"required\":true},\"responses\":{\"201\":{\"content\":{\"application/json\":{}},\"description\":\"Success\"},\"400\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"401\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"403\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"404\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"409\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"429\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"503\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"}},\"security\":[],\"summary\":\"create management session\",\"tags\":[\"Management\"]}\x82\xd3\xe4\x93\x02!:\x04body\"\x19/api/v1/platform/sessions2\xa7!\n" +
 	"\fAppInventory\x12\x9e\x14\n" +
 	"\bListApps\x12&.authova.management.v1.ListAppsRequest\x1a\x1e.authova.management.v1.AppPage\"\xc9\x13\xf2\xf3\x18\x9f\x13{\"operationId\":\"list_apps\",\"responses\":{\"200\":{\"content\":{\"application/json\":{}},\"description\":\"Success\"},\"400\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"401\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"403\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"404\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"409\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"429\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"503\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"}},\"security\":[{\"managementBearer\":[]}],\"summary\":\"list apps\",\"tags\":[\"Management\"],\"x-authova-document-schemas\":[\"AdminGrant\",\"Agent\",\"AgentCreate\",\"AgentGrant\",\"AgentGrantPage\",\"AgentInstallation\",\"AgentInstallationCreate\",\"AgentInstallationPage\",\"AgentInstallationPatch\",\"AgentOperation\",\"AgentPage\",\"AgentPatch\",\"AlipayCredentials\",\"App\",\"AppCreate\",\"AppPage\",\"AppPatch\",\"Audit\",\"AuditPage\",\"AuthenticationConfig\",\"AuthenticationPolicy\",\"AuthenticationPolicyPatch\",\"Client\",\"ClientCreate\",\"ClientPage\",\"ClientPatch\",\"ClientSecretRotate\",\"ClientSecretRotated\",\"Connection\",\"ConnectionCreate\",\"ConnectionPage\",\"ConnectionPatch\",\"CreatedAgent\",\"CreatedClient\",\"CurrentOperator\",\"EnableUser\",\"KeyRevoked\",\"ManagementLogin\",\"ManagementLoginResponse\",\"Operator\",\"OperatorCreate\",\"OperatorCreated\",\"OperatorPage\",\"OperatorPatch\",\"Problem\",\"Reason\",\"ResourceConfig\",\"ResourceLimits\",\"ResourcePolicyPatch\",\"Session\",\"SessionPage\",\"SigningKey\",\"SigningKeyPage\",\"User\",\"UserPage\",\"VersionedReason\",\"UserDisabled\",\"ManagementClientProvisioned\",\"SigningKeyRotated\",\"AdministratorAssigned\",\"OperatorUpdated\"]}\x82\xd3\xe4\x93\x02\x1fZ\x0f\x12\r/api/v1/apps/\x12\f/api/v1/apps\x12\xf5\f\n" +
-	"\tCreateApp\x12'.authova.management.v1.CreateAppRequest\x1a\x1a.authova.management.v1.App\"\xa2\f\xf2\xf3\x18\xec\v{\"operationId\":\"create_app\",\"requestBody\":{\"content\":{\"application/json\":{}},\"required\":true},\"responses\":{\"201\":{\"content\":{\"application/json\":{}},\"description\":\"Success\"},\"400\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"401\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"403\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"404\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"409\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"429\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"503\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"}},\"security\":[{\"managementBearer\":[]}],\"summary\":\"create app\",\"tags\":[\"Management\"]}\x82\xd3\xe4\x93\x02+:\x04bodyZ\x15:\x04body\"\r/api/v1/apps/\"\f/api/v1/appsB\x98\x06\xc2\xf3\x18\xe2\x05{\"components\":{\"securitySchemes\":{\"managementBearer\":{\"description\":\"Opaque platform management session or valid App management access token; never a generic business access token.\",\"scheme\":\"bearer\",\"type\":\"http\"}}},\"info\":{\"description\":\"Implemented API candidate. App is the identity isolation boundary. No organizations or business authorization API. Platform opaque management sessions and scoped App OIDC access tokens both require current server-side role checks.\",\"license\":{\"identifier\":\"Apache-2.0\",\"name\":\"Apache 2.0\"},\"title\":\"Authova Management API\",\"version\":\"0.1.0-rc.1\"},\"openapi\":\"3.1.2\",\"servers\":[{\"url\":\"https://authova.example.invalid\"}],\"tags\":[{\"description\":\"Authova identity administration\",\"name\":\"Management\"}]}Z/github.com/carvebloom/authova/api/authova/v1;v1b\x06proto3"
+	"\tCreateApp\x12'.authova.management.v1.CreateAppRequest\x1a\x1a.authova.management.v1.App\"\xa2\f\xf2\xf3\x18\xec\v{\"operationId\":\"create_app\",\"requestBody\":{\"content\":{\"application/json\":{}},\"required\":true},\"responses\":{\"201\":{\"content\":{\"application/json\":{}},\"description\":\"Success\"},\"400\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"401\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"403\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"404\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"409\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"429\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"},\"503\":{\"content\":{\"application/problem+json\":{\"schema\":{\"$ref\":\"#/components/schemas/Problem\"}}},\"description\":\"Explicit failure; no positive authorization on dependency errors.\"}},\"security\":[{\"managementBearer\":[]}],\"summary\":\"create app\",\"tags\":[\"Management\"]}\x82\xd3\xe4\x93\x02+:\x04bodyZ\x15:\x04body\"\r/api/v1/apps/\"\f/api/v1/apps2\xb0C\n" +
+	"\rOrganizations\x12\xd3\b\n" +
+	"\x11ListOrganizations\x12/.authova.management.v1.ListOrganizationsRequest\x1a'.authova.management.v1.OrganizationPage\"\xe3\a\xf2\xf3\x18\xc1\a{\"operationId\":\"list_organizations\",\"tags\":[\"Management\"],\"summary\":\"ListOrganizations\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}},\"x-authova-document-schemas\":[\"Organization\",\"OrganizationMember\",\"OrganizationClientAdmission\",\"OrganizationResult\",\"OrganizationCreate\",\"OrganizationPatch\",\"OrganizationMemberPatch\",\"OrganizationAdmissionPatch\",\"OrganizationPage\",\"OrganizationMemberPage\"]}\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1/organizations\x12\x9f\a\n" +
+	"\x12CreateOrganization\x120.authova.management.v1.CreateOrganizationRequest\x1a).authova.management.v1.OrganizationResult\"\xab\x06\xf2\xf3\x18\x83\x06{\"operationId\":\"create_organization\",\"tags\":[\"Management\"],\"summary\":\"CreateOrganization\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"201\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}},\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{}}}}\x82\xd3\xe4\x93\x02\x1d:\x04body\"\x15/api/v1/organizations\x12\xdd\x06\n" +
+	"\x0fGetOrganization\x12-.authova.management.v1.GetOrganizationRequest\x1a).authova.management.v1.OrganizationResult\"\xef\x05\xf2\xf3\x18\xbb\x05{\"operationId\":\"get_organization\",\"tags\":[\"Management\"],\"summary\":\"GetOrganization\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}}}\x82\xd3\xe4\x93\x02)\x12'/api/v1/organizations/{organization_id}\x12\xab\a\n" +
+	"\x12ChangeOrganization\x120.authova.management.v1.ChangeOrganizationRequest\x1a#.authova.management.v1.Organization\"\xbd\x06\xf2\xf3\x18\x83\x06{\"operationId\":\"change_organization\",\"tags\":[\"Management\"],\"summary\":\"ChangeOrganization\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}},\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{}}}}\x82\xd3\xe4\x93\x02/:\x04body\x1a'/api/v1/organizations/{organization_id}\x12\x8a\a\n" +
+	"\x17ListOrganizationMembers\x125.authova.management.v1.ListOrganizationMembersRequest\x1a-.authova.management.v1.OrganizationMemberPage\"\x88\x06\xf2\xf3\x18\xcc\x05{\"operationId\":\"list_organization_members\",\"tags\":[\"Management\"],\"summary\":\"ListOrganizationMembers\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}}}\x82\xd3\xe4\x93\x021\x12//api/v1/organizations/{organization_id}/members\x12\x88\a\n" +
+	"\x15GetOrganizationMember\x123.authova.management.v1.GetOrganizationMemberRequest\x1a).authova.management.v1.OrganizationMember\"\x8e\x06\xf2\xf3\x18\xc8\x05{\"operationId\":\"get_organization_member\",\"tags\":[\"Management\"],\"summary\":\"GetOrganizationMember\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}}}\x82\xd3\xe4\x93\x02;\x129/api/v1/organizations/{organization_id}/members/{user_id}\x12\xd0\a\n" +
+	"\x15SetOrganizationMember\x123.authova.management.v1.SetOrganizationMemberRequest\x1a).authova.management.v1.OrganizationMember\"\xd6\x06\xf2\xf3\x18\x8a\x06{\"operationId\":\"set_organization_member\",\"tags\":[\"Management\"],\"summary\":\"SetOrganizationMember\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}},\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{}}}}\x82\xd3\xe4\x93\x02A:\x04body\x1a9/api/v1/organizations/{organization_id}/members/{user_id}\x12\xb1\a\n" +
+	"\x18GetOrganizationAdmission\x126.authova.management.v1.GetOrganizationAdmissionRequest\x1a2.authova.management.v1.OrganizationClientAdmission\"\xa8\x06\xf2\xf3\x18\xce\x05{\"operationId\":\"get_organization_admission\",\"tags\":[\"Management\"],\"summary\":\"GetOrganizationAdmission\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}}}\x82\xd3\xe4\x93\x02O\x12M/api/v1/organizations/{organization_id}/members/{user_id}/clients/{client_id}\x12\xf9\a\n" +
+	"\x18SetOrganizationAdmission\x126.authova.management.v1.SetOrganizationAdmissionRequest\x1a2.authova.management.v1.OrganizationClientAdmission\"\xf0\x06\xf2\xf3\x18\x90\x06{\"operationId\":\"set_organization_admission\",\"tags\":[\"Management\"],\"summary\":\"SetOrganizationAdmission\",\"security\":[{\"managementBearer\":[]}],\"responses\":{\"200\":{\"description\":\"Success\",\"content\":{\"application/json\":{}}},\"400\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"401\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"403\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"404\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"409\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}},\"503\":{\"description\":\"Explicit failure\",\"content\":{\"application/problem+json\":{}}}},\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{}}}}\x82\xd3\xe4\x93\x02U:\x04body\x1aM/api/v1/organizations/{organization_id}/members/{user_id}/clients/{client_id}B\xc1\x06\xc2\xf3\x18\x8b\x06{\"components\":{\"securitySchemes\":{\"managementBearer\":{\"description\":\"Opaque platform management session or valid App management access token; never a generic business access token.\",\"scheme\":\"bearer\",\"type\":\"http\"}}},\"info\":{\"description\":\"Implemented API candidate. App is the identity isolation boundary. Organization directory with explicit member/RP admission; no business permission engine. Platform opaque management sessions and scoped App OIDC access tokens both require current server-side role checks.\",\"license\":{\"identifier\":\"Apache-2.0\",\"name\":\"Apache 2.0\"},\"title\":\"Authova Management API\",\"version\":\"0.1.0-rc.1\"},\"openapi\":\"3.1.2\",\"servers\":[{\"url\":\"https://authova.example.invalid\"}],\"tags\":[{\"description\":\"Authova identity administration\",\"name\":\"Management\"}]}Z/github.com/carvebloom/authova/api/authova/v1;v1b\x06proto3"
 
 var (
 	file_api_authova_v1_management_proto_rawDescOnce sync.Once
@@ -10925,7 +12358,7 @@ func file_api_authova_v1_management_proto_rawDescGZIP() []byte {
 	return file_api_authova_v1_management_proto_rawDescData
 }
 
-var file_api_authova_v1_management_proto_msgTypes = make([]protoimpl.MessageInfo, 157)
+var file_api_authova_v1_management_proto_msgTypes = make([]protoimpl.MessageInfo, 178)
 var file_api_authova_v1_management_proto_goTypes = []any{
 	(*AdminGrant)(nil),                                     // 0: authova.management.v1.AdminGrant
 	(*Agent)(nil),                                          // 1: authova.management.v1.Agent
@@ -11084,8 +12517,29 @@ var file_api_authova_v1_management_proto_goTypes = []any{
 	(*SigningKeyRotated)(nil),                              // 154: authova.management.v1.SigningKeyRotated
 	(*AdministratorAssigned)(nil),                          // 155: authova.management.v1.AdministratorAssigned
 	(*OperatorUpdated)(nil),                                // 156: authova.management.v1.OperatorUpdated
-	(*wire.NullableString)(nil),                            // 157: authova.wire.NullableString
-	(*emptypb.Empty)(nil),                                  // 158: google.protobuf.Empty
+	(*Organization)(nil),                                   // 157: authova.management.v1.Organization
+	(*OrganizationMember)(nil),                             // 158: authova.management.v1.OrganizationMember
+	(*OrganizationClientAdmission)(nil),                    // 159: authova.management.v1.OrganizationClientAdmission
+	(*OrganizationResult)(nil),                             // 160: authova.management.v1.OrganizationResult
+	(*OrganizationCreate)(nil),                             // 161: authova.management.v1.OrganizationCreate
+	(*OrganizationPatch)(nil),                              // 162: authova.management.v1.OrganizationPatch
+	(*OrganizationMemberPatch)(nil),                        // 163: authova.management.v1.OrganizationMemberPatch
+	(*OrganizationAdmissionPatch)(nil),                     // 164: authova.management.v1.OrganizationAdmissionPatch
+	(*OrganizationPage)(nil),                               // 165: authova.management.v1.OrganizationPage
+	(*OrganizationPageItemsList)(nil),                      // 166: authova.management.v1.OrganizationPageItemsList
+	(*OrganizationMemberPage)(nil),                         // 167: authova.management.v1.OrganizationMemberPage
+	(*OrganizationMemberPageItemsList)(nil),                // 168: authova.management.v1.OrganizationMemberPageItemsList
+	(*ListOrganizationsRequest)(nil),                       // 169: authova.management.v1.ListOrganizationsRequest
+	(*CreateOrganizationRequest)(nil),                      // 170: authova.management.v1.CreateOrganizationRequest
+	(*GetOrganizationRequest)(nil),                         // 171: authova.management.v1.GetOrganizationRequest
+	(*ChangeOrganizationRequest)(nil),                      // 172: authova.management.v1.ChangeOrganizationRequest
+	(*ListOrganizationMembersRequest)(nil),                 // 173: authova.management.v1.ListOrganizationMembersRequest
+	(*GetOrganizationMemberRequest)(nil),                   // 174: authova.management.v1.GetOrganizationMemberRequest
+	(*SetOrganizationMemberRequest)(nil),                   // 175: authova.management.v1.SetOrganizationMemberRequest
+	(*GetOrganizationAdmissionRequest)(nil),                // 176: authova.management.v1.GetOrganizationAdmissionRequest
+	(*SetOrganizationAdmissionRequest)(nil),                // 177: authova.management.v1.SetOrganizationAdmissionRequest
+	(*wire.NullableString)(nil),                            // 178: authova.wire.NullableString
+	(*emptypb.Empty)(nil),                                  // 179: google.protobuf.Empty
 }
 var file_api_authova_v1_management_proto_depIdxs = []int32{
 	107, // 0: authova.management.v1.Agent.allowed_modes:type_name -> authova.management.v1.AgentAllowedModesList
@@ -11097,19 +12551,19 @@ var file_api_authova_v1_management_proto_depIdxs = []int32{
 	113, // 6: authova.management.v1.AgentCreate.redirect_uris:type_name -> authova.management.v1.AgentCreateRedirectUrisList
 	114, // 7: authova.management.v1.AgentGrant.scopes:type_name -> authova.management.v1.AgentGrantScopesList
 	115, // 8: authova.management.v1.AgentGrantPage.items:type_name -> authova.management.v1.AgentGrantPageItemsList
-	157, // 9: authova.management.v1.AgentGrantPage.next_cursor:type_name -> authova.wire.NullableString
+	178, // 9: authova.management.v1.AgentGrantPage.next_cursor:type_name -> authova.wire.NullableString
 	116, // 10: authova.management.v1.AgentInstallation.allowed_modes:type_name -> authova.management.v1.AgentInstallationAllowedModesList
 	117, // 11: authova.management.v1.AgentInstallation.allowed_scopes:type_name -> authova.management.v1.AgentInstallationAllowedScopesList
 	118, // 12: authova.management.v1.AgentInstallationCreate.allowed_modes:type_name -> authova.management.v1.AgentInstallationCreateAllowedModesList
 	119, // 13: authova.management.v1.AgentInstallationCreate.allowed_scopes:type_name -> authova.management.v1.AgentInstallationCreateAllowedScopesList
 	120, // 14: authova.management.v1.AgentInstallationPage.items:type_name -> authova.management.v1.AgentInstallationPageItemsList
-	157, // 15: authova.management.v1.AgentInstallationPage.next_cursor:type_name -> authova.wire.NullableString
+	178, // 15: authova.management.v1.AgentInstallationPage.next_cursor:type_name -> authova.wire.NullableString
 	121, // 16: authova.management.v1.AgentPage.items:type_name -> authova.management.v1.AgentPageItemsList
-	157, // 17: authova.management.v1.AgentPage.next_cursor:type_name -> authova.wire.NullableString
+	178, // 17: authova.management.v1.AgentPage.next_cursor:type_name -> authova.wire.NullableString
 	122, // 18: authova.management.v1.AppPage.items:type_name -> authova.management.v1.AppPageItemsList
-	157, // 19: authova.management.v1.AppPage.next_cursor:type_name -> authova.wire.NullableString
+	178, // 19: authova.management.v1.AppPage.next_cursor:type_name -> authova.wire.NullableString
 	123, // 20: authova.management.v1.AuditPage.items:type_name -> authova.management.v1.AuditPageItemsList
-	157, // 21: authova.management.v1.AuditPage.next_cursor:type_name -> authova.wire.NullableString
+	178, // 21: authova.management.v1.AuditPage.next_cursor:type_name -> authova.wire.NullableString
 	20,  // 22: authova.management.v1.AuthenticationConfig.policy:type_name -> authova.management.v1.AuthenticationPolicy
 	124, // 23: authova.management.v1.AuthenticationConfig.provider_types:type_name -> authova.management.v1.AuthenticationConfigProviderTypesList
 	20,  // 24: authova.management.v1.AuthenticationPolicyPatch.policy:type_name -> authova.management.v1.AuthenticationPolicy
@@ -11124,7 +12578,7 @@ var file_api_authova_v1_management_proto_depIdxs = []int32{
 	133, // 33: authova.management.v1.ClientCreate.grant_types:type_name -> authova.management.v1.ClientCreateGrantTypesList
 	134, // 34: authova.management.v1.ClientCreate.redirect_uris:type_name -> authova.management.v1.ClientCreateRedirectUrisList
 	135, // 35: authova.management.v1.ClientPage.items:type_name -> authova.management.v1.ClientPageItemsList
-	157, // 36: authova.management.v1.ClientPage.next_cursor:type_name -> authova.wire.NullableString
+	178, // 36: authova.management.v1.ClientPage.next_cursor:type_name -> authova.wire.NullableString
 	136, // 37: authova.management.v1.ClientPatch.allowed_audiences:type_name -> authova.management.v1.ClientPatchAllowedAudiencesList
 	137, // 38: authova.management.v1.ClientPatch.allowed_introspection_audiences:type_name -> authova.management.v1.ClientPatchAllowedIntrospectionAudiencesList
 	138, // 39: authova.management.v1.ClientPatch.allowed_scopes:type_name -> authova.management.v1.ClientPatchAllowedScopesList
@@ -11133,7 +12587,7 @@ var file_api_authova_v1_management_proto_depIdxs = []int32{
 	22,  // 42: authova.management.v1.ClientSecretRotated.client:type_name -> authova.management.v1.Client
 	12,  // 43: authova.management.v1.ConnectionCreate.alipay_credentials:type_name -> authova.management.v1.AlipayCredentials
 	141, // 44: authova.management.v1.ConnectionPage.items:type_name -> authova.management.v1.ConnectionPageItemsList
-	157, // 45: authova.management.v1.ConnectionPage.next_cursor:type_name -> authova.wire.NullableString
+	178, // 45: authova.management.v1.ConnectionPage.next_cursor:type_name -> authova.wire.NullableString
 	12,  // 46: authova.management.v1.ConnectionPatch.alipay_credentials:type_name -> authova.management.v1.AlipayCredentials
 	1,   // 47: authova.management.v1.CreatedAgent.agent:type_name -> authova.management.v1.Agent
 	142, // 48: authova.management.v1.CreatedClient.allowed_audiences:type_name -> authova.management.v1.CreatedClientAllowedAudiencesList
@@ -11145,16 +12599,16 @@ var file_api_authova_v1_management_proto_depIdxs = []int32{
 	39,  // 54: authova.management.v1.ManagementLoginResponse.operator:type_name -> authova.management.v1.Operator
 	39,  // 55: authova.management.v1.OperatorCreated.operator:type_name -> authova.management.v1.Operator
 	147, // 56: authova.management.v1.OperatorPage.items:type_name -> authova.management.v1.OperatorPageItemsList
-	157, // 57: authova.management.v1.OperatorPage.next_cursor:type_name -> authova.wire.NullableString
+	178, // 57: authova.management.v1.OperatorPage.next_cursor:type_name -> authova.wire.NullableString
 	47,  // 58: authova.management.v1.ResourceConfig.effective_limits:type_name -> authova.management.v1.ResourceLimits
 	47,  // 59: authova.management.v1.ResourceConfig.limits:type_name -> authova.management.v1.ResourceLimits
 	47,  // 60: authova.management.v1.ResourcePolicyPatch.limits:type_name -> authova.management.v1.ResourceLimits
 	148, // 61: authova.management.v1.Session.amr:type_name -> authova.management.v1.SessionAmrList
 	149, // 62: authova.management.v1.SessionPage.items:type_name -> authova.management.v1.SessionPageItemsList
-	157, // 63: authova.management.v1.SessionPage.next_cursor:type_name -> authova.wire.NullableString
+	178, // 63: authova.management.v1.SessionPage.next_cursor:type_name -> authova.wire.NullableString
 	150, // 64: authova.management.v1.SigningKeyPage.items:type_name -> authova.management.v1.SigningKeyPageItemsList
 	151, // 65: authova.management.v1.UserPage.items:type_name -> authova.management.v1.UserPageItemsList
-	157, // 66: authova.management.v1.UserPage.next_cursor:type_name -> authova.wire.NullableString
+	178, // 66: authova.management.v1.UserPage.next_cursor:type_name -> authova.wire.NullableString
 	14,  // 67: authova.management.v1.CreateAppRequest.body:type_name -> authova.management.v1.AppCreate
 	16,  // 68: authova.management.v1.UpdateAppRequest.body:type_name -> authova.management.v1.AppPatch
 	0,   // 69: authova.management.v1.SetAppAdministratorRequest.body:type_name -> authova.management.v1.AdminGrant
@@ -11193,113 +12647,143 @@ var file_api_authova_v1_management_proto_depIdxs = []int32{
 	49,  // 102: authova.management.v1.SessionPageItemsList.values:type_name -> authova.management.v1.Session
 	51,  // 103: authova.management.v1.SigningKeyPageItemsList.values:type_name -> authova.management.v1.SigningKey
 	53,  // 104: authova.management.v1.UserPageItemsList.values:type_name -> authova.management.v1.User
-	58,  // 105: authova.management.v1.Management.GetApp:input_type -> authova.management.v1.GetAppRequest
-	59,  // 106: authova.management.v1.Management.UpdateApp:input_type -> authova.management.v1.UpdateAppRequest
-	60,  // 107: authova.management.v1.Management.SetAppAdministrator:input_type -> authova.management.v1.SetAppAdministratorRequest
-	61,  // 108: authova.management.v1.Management.ListAgentGrants:input_type -> authova.management.v1.ListAgentGrantsRequest
-	62,  // 109: authova.management.v1.Management.GetAgentGrant:input_type -> authova.management.v1.GetAgentGrantRequest
-	63,  // 110: authova.management.v1.Management.RevokeAgentGrant:input_type -> authova.management.v1.RevokeAgentGrantRequest
-	64,  // 111: authova.management.v1.Management.ListAgentInstallations:input_type -> authova.management.v1.ListAgentInstallationsRequest
-	65,  // 112: authova.management.v1.Management.CreateAgentInstallation:input_type -> authova.management.v1.CreateAgentInstallationRequest
-	66,  // 113: authova.management.v1.Management.GetAgentInstallation:input_type -> authova.management.v1.GetAgentInstallationRequest
-	67,  // 114: authova.management.v1.Management.UpdateAgentInstallation:input_type -> authova.management.v1.UpdateAgentInstallationRequest
-	68,  // 115: authova.management.v1.Management.RenewAutonomousAgentGrant:input_type -> authova.management.v1.RenewAutonomousAgentGrantRequest
-	69,  // 116: authova.management.v1.Management.GetAgentOperation:input_type -> authova.management.v1.GetAgentOperationRequest
-	70,  // 117: authova.management.v1.Management.ListAgents:input_type -> authova.management.v1.ListAgentsRequest
-	71,  // 118: authova.management.v1.Management.CreateAgent:input_type -> authova.management.v1.CreateAgentRequest
-	72,  // 119: authova.management.v1.Management.GetAgent:input_type -> authova.management.v1.GetAgentRequest
-	73,  // 120: authova.management.v1.Management.UpdateAgent:input_type -> authova.management.v1.UpdateAgentRequest
-	74,  // 121: authova.management.v1.Management.ListAppAudit:input_type -> authova.management.v1.ListAppAuditRequest
-	75,  // 122: authova.management.v1.Management.GetAuthenticationConfig:input_type -> authova.management.v1.GetAuthenticationConfigRequest
-	76,  // 123: authova.management.v1.Management.UpdateAuthenticationPolicy:input_type -> authova.management.v1.UpdateAuthenticationPolicyRequest
-	77,  // 124: authova.management.v1.Management.ListClients:input_type -> authova.management.v1.ListClientsRequest
-	78,  // 125: authova.management.v1.Management.CreateClient:input_type -> authova.management.v1.CreateClientRequest
-	79,  // 126: authova.management.v1.Management.GetClient:input_type -> authova.management.v1.GetClientRequest
-	80,  // 127: authova.management.v1.Management.UpdateClient:input_type -> authova.management.v1.UpdateClientRequest
-	81,  // 128: authova.management.v1.Management.RevokePreviousClientSecret:input_type -> authova.management.v1.RevokePreviousClientSecretRequest
-	82,  // 129: authova.management.v1.Management.RotateClientSecret:input_type -> authova.management.v1.RotateClientSecretRequest
-	83,  // 130: authova.management.v1.Management.ListConnections:input_type -> authova.management.v1.ListConnectionsRequest
-	84,  // 131: authova.management.v1.Management.CreateConnection:input_type -> authova.management.v1.CreateConnectionRequest
-	85,  // 132: authova.management.v1.Management.GetConnection:input_type -> authova.management.v1.GetConnectionRequest
-	86,  // 133: authova.management.v1.Management.UpdateConnection:input_type -> authova.management.v1.UpdateConnectionRequest
-	87,  // 134: authova.management.v1.Management.ListSigningKeys:input_type -> authova.management.v1.ListSigningKeysRequest
-	88,  // 135: authova.management.v1.Management.RotateAppSigningKey:input_type -> authova.management.v1.RotateAppSigningKeyRequest
-	89,  // 136: authova.management.v1.Management.RevokeSigningKey:input_type -> authova.management.v1.RevokeSigningKeyRequest
-	90,  // 137: authova.management.v1.Management.ProvisionSystemManagementClient:input_type -> authova.management.v1.ProvisionSystemManagementClientRequest
-	91,  // 138: authova.management.v1.Management.GetResourcePolicy:input_type -> authova.management.v1.GetResourcePolicyRequest
-	92,  // 139: authova.management.v1.Management.UpdateResourcePolicy:input_type -> authova.management.v1.UpdateResourcePolicyRequest
-	93,  // 140: authova.management.v1.Management.ResumeApp:input_type -> authova.management.v1.ResumeAppRequest
-	94,  // 141: authova.management.v1.Management.SuspendApp:input_type -> authova.management.v1.SuspendAppRequest
-	95,  // 142: authova.management.v1.Management.ListUsers:input_type -> authova.management.v1.ListUsersRequest
-	96,  // 143: authova.management.v1.Management.GetUser:input_type -> authova.management.v1.GetUserRequest
-	97,  // 144: authova.management.v1.Management.DisableUser:input_type -> authova.management.v1.DisableUserRequest
-	98,  // 145: authova.management.v1.Management.EnableUser:input_type -> authova.management.v1.EnableUserRequest
-	99,  // 146: authova.management.v1.Management.ListUserSessions:input_type -> authova.management.v1.ListUserSessionsRequest
-	100, // 147: authova.management.v1.Management.RevokeUserSession:input_type -> authova.management.v1.RevokeUserSessionRequest
-	101, // 148: authova.management.v1.Management.GetManagementPrincipal:input_type -> authova.management.v1.GetManagementPrincipalRequest
-	102, // 149: authova.management.v1.Management.ListPlatformOperators:input_type -> authova.management.v1.ListPlatformOperatorsRequest
-	103, // 150: authova.management.v1.Management.CreatePlatformOperator:input_type -> authova.management.v1.CreatePlatformOperatorRequest
-	104, // 151: authova.management.v1.Management.UpdatePlatformOperator:input_type -> authova.management.v1.UpdatePlatformOperatorRequest
-	105, // 152: authova.management.v1.Management.RevokeManagementSession:input_type -> authova.management.v1.RevokeManagementSessionRequest
-	106, // 153: authova.management.v1.Management.CreateManagementSession:input_type -> authova.management.v1.CreateManagementSessionRequest
-	56,  // 154: authova.management.v1.AppInventory.ListApps:input_type -> authova.management.v1.ListAppsRequest
-	57,  // 155: authova.management.v1.AppInventory.CreateApp:input_type -> authova.management.v1.CreateAppRequest
-	13,  // 156: authova.management.v1.Management.GetApp:output_type -> authova.management.v1.App
-	13,  // 157: authova.management.v1.Management.UpdateApp:output_type -> authova.management.v1.App
-	155, // 158: authova.management.v1.Management.SetAppAdministrator:output_type -> authova.management.v1.AdministratorAssigned
-	4,   // 159: authova.management.v1.Management.ListAgentGrants:output_type -> authova.management.v1.AgentGrantPage
-	3,   // 160: authova.management.v1.Management.GetAgentGrant:output_type -> authova.management.v1.AgentGrant
-	3,   // 161: authova.management.v1.Management.RevokeAgentGrant:output_type -> authova.management.v1.AgentGrant
-	7,   // 162: authova.management.v1.Management.ListAgentInstallations:output_type -> authova.management.v1.AgentInstallationPage
-	5,   // 163: authova.management.v1.Management.CreateAgentInstallation:output_type -> authova.management.v1.AgentInstallation
-	5,   // 164: authova.management.v1.Management.GetAgentInstallation:output_type -> authova.management.v1.AgentInstallation
-	5,   // 165: authova.management.v1.Management.UpdateAgentInstallation:output_type -> authova.management.v1.AgentInstallation
-	5,   // 166: authova.management.v1.Management.RenewAutonomousAgentGrant:output_type -> authova.management.v1.AgentInstallation
-	9,   // 167: authova.management.v1.Management.GetAgentOperation:output_type -> authova.management.v1.AgentOperation
-	10,  // 168: authova.management.v1.Management.ListAgents:output_type -> authova.management.v1.AgentPage
-	32,  // 169: authova.management.v1.Management.CreateAgent:output_type -> authova.management.v1.CreatedAgent
-	1,   // 170: authova.management.v1.Management.GetAgent:output_type -> authova.management.v1.Agent
-	1,   // 171: authova.management.v1.Management.UpdateAgent:output_type -> authova.management.v1.Agent
-	18,  // 172: authova.management.v1.Management.ListAppAudit:output_type -> authova.management.v1.AuditPage
-	19,  // 173: authova.management.v1.Management.GetAuthenticationConfig:output_type -> authova.management.v1.AuthenticationConfig
-	19,  // 174: authova.management.v1.Management.UpdateAuthenticationPolicy:output_type -> authova.management.v1.AuthenticationConfig
-	24,  // 175: authova.management.v1.Management.ListClients:output_type -> authova.management.v1.ClientPage
-	33,  // 176: authova.management.v1.Management.CreateClient:output_type -> authova.management.v1.CreatedClient
-	22,  // 177: authova.management.v1.Management.GetClient:output_type -> authova.management.v1.Client
-	22,  // 178: authova.management.v1.Management.UpdateClient:output_type -> authova.management.v1.Client
-	22,  // 179: authova.management.v1.Management.RevokePreviousClientSecret:output_type -> authova.management.v1.Client
-	27,  // 180: authova.management.v1.Management.RotateClientSecret:output_type -> authova.management.v1.ClientSecretRotated
-	30,  // 181: authova.management.v1.Management.ListConnections:output_type -> authova.management.v1.ConnectionPage
-	28,  // 182: authova.management.v1.Management.CreateConnection:output_type -> authova.management.v1.Connection
-	28,  // 183: authova.management.v1.Management.GetConnection:output_type -> authova.management.v1.Connection
-	28,  // 184: authova.management.v1.Management.UpdateConnection:output_type -> authova.management.v1.Connection
-	52,  // 185: authova.management.v1.Management.ListSigningKeys:output_type -> authova.management.v1.SigningKeyPage
-	154, // 186: authova.management.v1.Management.RotateAppSigningKey:output_type -> authova.management.v1.SigningKeyRotated
-	36,  // 187: authova.management.v1.Management.RevokeSigningKey:output_type -> authova.management.v1.KeyRevoked
-	153, // 188: authova.management.v1.Management.ProvisionSystemManagementClient:output_type -> authova.management.v1.ManagementClientProvisioned
-	46,  // 189: authova.management.v1.Management.GetResourcePolicy:output_type -> authova.management.v1.ResourceConfig
-	46,  // 190: authova.management.v1.Management.UpdateResourcePolicy:output_type -> authova.management.v1.ResourceConfig
-	13,  // 191: authova.management.v1.Management.ResumeApp:output_type -> authova.management.v1.App
-	13,  // 192: authova.management.v1.Management.SuspendApp:output_type -> authova.management.v1.App
-	54,  // 193: authova.management.v1.Management.ListUsers:output_type -> authova.management.v1.UserPage
-	53,  // 194: authova.management.v1.Management.GetUser:output_type -> authova.management.v1.User
-	152, // 195: authova.management.v1.Management.DisableUser:output_type -> authova.management.v1.UserDisabled
-	53,  // 196: authova.management.v1.Management.EnableUser:output_type -> authova.management.v1.User
-	50,  // 197: authova.management.v1.Management.ListUserSessions:output_type -> authova.management.v1.SessionPage
-	158, // 198: authova.management.v1.Management.RevokeUserSession:output_type -> google.protobuf.Empty
-	34,  // 199: authova.management.v1.Management.GetManagementPrincipal:output_type -> authova.management.v1.CurrentOperator
-	42,  // 200: authova.management.v1.Management.ListPlatformOperators:output_type -> authova.management.v1.OperatorPage
-	41,  // 201: authova.management.v1.Management.CreatePlatformOperator:output_type -> authova.management.v1.OperatorCreated
-	156, // 202: authova.management.v1.Management.UpdatePlatformOperator:output_type -> authova.management.v1.OperatorUpdated
-	158, // 203: authova.management.v1.Management.RevokeManagementSession:output_type -> google.protobuf.Empty
-	38,  // 204: authova.management.v1.Management.CreateManagementSession:output_type -> authova.management.v1.ManagementLoginResponse
-	15,  // 205: authova.management.v1.AppInventory.ListApps:output_type -> authova.management.v1.AppPage
-	13,  // 206: authova.management.v1.AppInventory.CreateApp:output_type -> authova.management.v1.App
-	156, // [156:207] is the sub-list for method output_type
-	105, // [105:156] is the sub-list for method input_type
-	105, // [105:105] is the sub-list for extension type_name
-	105, // [105:105] is the sub-list for extension extendee
-	0,   // [0:105] is the sub-list for field type_name
+	157, // 105: authova.management.v1.OrganizationResult.organization:type_name -> authova.management.v1.Organization
+	13,  // 106: authova.management.v1.OrganizationResult.app:type_name -> authova.management.v1.App
+	166, // 107: authova.management.v1.OrganizationPage.items:type_name -> authova.management.v1.OrganizationPageItemsList
+	178, // 108: authova.management.v1.OrganizationPage.next_cursor:type_name -> authova.wire.NullableString
+	157, // 109: authova.management.v1.OrganizationPageItemsList.values:type_name -> authova.management.v1.Organization
+	168, // 110: authova.management.v1.OrganizationMemberPage.items:type_name -> authova.management.v1.OrganizationMemberPageItemsList
+	178, // 111: authova.management.v1.OrganizationMemberPage.next_cursor:type_name -> authova.wire.NullableString
+	158, // 112: authova.management.v1.OrganizationMemberPageItemsList.values:type_name -> authova.management.v1.OrganizationMember
+	161, // 113: authova.management.v1.CreateOrganizationRequest.body:type_name -> authova.management.v1.OrganizationCreate
+	162, // 114: authova.management.v1.ChangeOrganizationRequest.body:type_name -> authova.management.v1.OrganizationPatch
+	163, // 115: authova.management.v1.SetOrganizationMemberRequest.body:type_name -> authova.management.v1.OrganizationMemberPatch
+	164, // 116: authova.management.v1.SetOrganizationAdmissionRequest.body:type_name -> authova.management.v1.OrganizationAdmissionPatch
+	58,  // 117: authova.management.v1.Management.GetApp:input_type -> authova.management.v1.GetAppRequest
+	59,  // 118: authova.management.v1.Management.UpdateApp:input_type -> authova.management.v1.UpdateAppRequest
+	60,  // 119: authova.management.v1.Management.SetAppAdministrator:input_type -> authova.management.v1.SetAppAdministratorRequest
+	61,  // 120: authova.management.v1.Management.ListAgentGrants:input_type -> authova.management.v1.ListAgentGrantsRequest
+	62,  // 121: authova.management.v1.Management.GetAgentGrant:input_type -> authova.management.v1.GetAgentGrantRequest
+	63,  // 122: authova.management.v1.Management.RevokeAgentGrant:input_type -> authova.management.v1.RevokeAgentGrantRequest
+	64,  // 123: authova.management.v1.Management.ListAgentInstallations:input_type -> authova.management.v1.ListAgentInstallationsRequest
+	65,  // 124: authova.management.v1.Management.CreateAgentInstallation:input_type -> authova.management.v1.CreateAgentInstallationRequest
+	66,  // 125: authova.management.v1.Management.GetAgentInstallation:input_type -> authova.management.v1.GetAgentInstallationRequest
+	67,  // 126: authova.management.v1.Management.UpdateAgentInstallation:input_type -> authova.management.v1.UpdateAgentInstallationRequest
+	68,  // 127: authova.management.v1.Management.RenewAutonomousAgentGrant:input_type -> authova.management.v1.RenewAutonomousAgentGrantRequest
+	69,  // 128: authova.management.v1.Management.GetAgentOperation:input_type -> authova.management.v1.GetAgentOperationRequest
+	70,  // 129: authova.management.v1.Management.ListAgents:input_type -> authova.management.v1.ListAgentsRequest
+	71,  // 130: authova.management.v1.Management.CreateAgent:input_type -> authova.management.v1.CreateAgentRequest
+	72,  // 131: authova.management.v1.Management.GetAgent:input_type -> authova.management.v1.GetAgentRequest
+	73,  // 132: authova.management.v1.Management.UpdateAgent:input_type -> authova.management.v1.UpdateAgentRequest
+	74,  // 133: authova.management.v1.Management.ListAppAudit:input_type -> authova.management.v1.ListAppAuditRequest
+	75,  // 134: authova.management.v1.Management.GetAuthenticationConfig:input_type -> authova.management.v1.GetAuthenticationConfigRequest
+	76,  // 135: authova.management.v1.Management.UpdateAuthenticationPolicy:input_type -> authova.management.v1.UpdateAuthenticationPolicyRequest
+	77,  // 136: authova.management.v1.Management.ListClients:input_type -> authova.management.v1.ListClientsRequest
+	78,  // 137: authova.management.v1.Management.CreateClient:input_type -> authova.management.v1.CreateClientRequest
+	79,  // 138: authova.management.v1.Management.GetClient:input_type -> authova.management.v1.GetClientRequest
+	80,  // 139: authova.management.v1.Management.UpdateClient:input_type -> authova.management.v1.UpdateClientRequest
+	81,  // 140: authova.management.v1.Management.RevokePreviousClientSecret:input_type -> authova.management.v1.RevokePreviousClientSecretRequest
+	82,  // 141: authova.management.v1.Management.RotateClientSecret:input_type -> authova.management.v1.RotateClientSecretRequest
+	83,  // 142: authova.management.v1.Management.ListConnections:input_type -> authova.management.v1.ListConnectionsRequest
+	84,  // 143: authova.management.v1.Management.CreateConnection:input_type -> authova.management.v1.CreateConnectionRequest
+	85,  // 144: authova.management.v1.Management.GetConnection:input_type -> authova.management.v1.GetConnectionRequest
+	86,  // 145: authova.management.v1.Management.UpdateConnection:input_type -> authova.management.v1.UpdateConnectionRequest
+	87,  // 146: authova.management.v1.Management.ListSigningKeys:input_type -> authova.management.v1.ListSigningKeysRequest
+	88,  // 147: authova.management.v1.Management.RotateAppSigningKey:input_type -> authova.management.v1.RotateAppSigningKeyRequest
+	89,  // 148: authova.management.v1.Management.RevokeSigningKey:input_type -> authova.management.v1.RevokeSigningKeyRequest
+	90,  // 149: authova.management.v1.Management.ProvisionSystemManagementClient:input_type -> authova.management.v1.ProvisionSystemManagementClientRequest
+	91,  // 150: authova.management.v1.Management.GetResourcePolicy:input_type -> authova.management.v1.GetResourcePolicyRequest
+	92,  // 151: authova.management.v1.Management.UpdateResourcePolicy:input_type -> authova.management.v1.UpdateResourcePolicyRequest
+	93,  // 152: authova.management.v1.Management.ResumeApp:input_type -> authova.management.v1.ResumeAppRequest
+	94,  // 153: authova.management.v1.Management.SuspendApp:input_type -> authova.management.v1.SuspendAppRequest
+	95,  // 154: authova.management.v1.Management.ListUsers:input_type -> authova.management.v1.ListUsersRequest
+	96,  // 155: authova.management.v1.Management.GetUser:input_type -> authova.management.v1.GetUserRequest
+	97,  // 156: authova.management.v1.Management.DisableUser:input_type -> authova.management.v1.DisableUserRequest
+	98,  // 157: authova.management.v1.Management.EnableUser:input_type -> authova.management.v1.EnableUserRequest
+	99,  // 158: authova.management.v1.Management.ListUserSessions:input_type -> authova.management.v1.ListUserSessionsRequest
+	100, // 159: authova.management.v1.Management.RevokeUserSession:input_type -> authova.management.v1.RevokeUserSessionRequest
+	101, // 160: authova.management.v1.Management.GetManagementPrincipal:input_type -> authova.management.v1.GetManagementPrincipalRequest
+	102, // 161: authova.management.v1.Management.ListPlatformOperators:input_type -> authova.management.v1.ListPlatformOperatorsRequest
+	103, // 162: authova.management.v1.Management.CreatePlatformOperator:input_type -> authova.management.v1.CreatePlatformOperatorRequest
+	104, // 163: authova.management.v1.Management.UpdatePlatformOperator:input_type -> authova.management.v1.UpdatePlatformOperatorRequest
+	105, // 164: authova.management.v1.Management.RevokeManagementSession:input_type -> authova.management.v1.RevokeManagementSessionRequest
+	106, // 165: authova.management.v1.Management.CreateManagementSession:input_type -> authova.management.v1.CreateManagementSessionRequest
+	56,  // 166: authova.management.v1.AppInventory.ListApps:input_type -> authova.management.v1.ListAppsRequest
+	57,  // 167: authova.management.v1.AppInventory.CreateApp:input_type -> authova.management.v1.CreateAppRequest
+	169, // 168: authova.management.v1.Organizations.ListOrganizations:input_type -> authova.management.v1.ListOrganizationsRequest
+	170, // 169: authova.management.v1.Organizations.CreateOrganization:input_type -> authova.management.v1.CreateOrganizationRequest
+	171, // 170: authova.management.v1.Organizations.GetOrganization:input_type -> authova.management.v1.GetOrganizationRequest
+	172, // 171: authova.management.v1.Organizations.ChangeOrganization:input_type -> authova.management.v1.ChangeOrganizationRequest
+	173, // 172: authova.management.v1.Organizations.ListOrganizationMembers:input_type -> authova.management.v1.ListOrganizationMembersRequest
+	174, // 173: authova.management.v1.Organizations.GetOrganizationMember:input_type -> authova.management.v1.GetOrganizationMemberRequest
+	175, // 174: authova.management.v1.Organizations.SetOrganizationMember:input_type -> authova.management.v1.SetOrganizationMemberRequest
+	176, // 175: authova.management.v1.Organizations.GetOrganizationAdmission:input_type -> authova.management.v1.GetOrganizationAdmissionRequest
+	177, // 176: authova.management.v1.Organizations.SetOrganizationAdmission:input_type -> authova.management.v1.SetOrganizationAdmissionRequest
+	13,  // 177: authova.management.v1.Management.GetApp:output_type -> authova.management.v1.App
+	13,  // 178: authova.management.v1.Management.UpdateApp:output_type -> authova.management.v1.App
+	155, // 179: authova.management.v1.Management.SetAppAdministrator:output_type -> authova.management.v1.AdministratorAssigned
+	4,   // 180: authova.management.v1.Management.ListAgentGrants:output_type -> authova.management.v1.AgentGrantPage
+	3,   // 181: authova.management.v1.Management.GetAgentGrant:output_type -> authova.management.v1.AgentGrant
+	3,   // 182: authova.management.v1.Management.RevokeAgentGrant:output_type -> authova.management.v1.AgentGrant
+	7,   // 183: authova.management.v1.Management.ListAgentInstallations:output_type -> authova.management.v1.AgentInstallationPage
+	5,   // 184: authova.management.v1.Management.CreateAgentInstallation:output_type -> authova.management.v1.AgentInstallation
+	5,   // 185: authova.management.v1.Management.GetAgentInstallation:output_type -> authova.management.v1.AgentInstallation
+	5,   // 186: authova.management.v1.Management.UpdateAgentInstallation:output_type -> authova.management.v1.AgentInstallation
+	5,   // 187: authova.management.v1.Management.RenewAutonomousAgentGrant:output_type -> authova.management.v1.AgentInstallation
+	9,   // 188: authova.management.v1.Management.GetAgentOperation:output_type -> authova.management.v1.AgentOperation
+	10,  // 189: authova.management.v1.Management.ListAgents:output_type -> authova.management.v1.AgentPage
+	32,  // 190: authova.management.v1.Management.CreateAgent:output_type -> authova.management.v1.CreatedAgent
+	1,   // 191: authova.management.v1.Management.GetAgent:output_type -> authova.management.v1.Agent
+	1,   // 192: authova.management.v1.Management.UpdateAgent:output_type -> authova.management.v1.Agent
+	18,  // 193: authova.management.v1.Management.ListAppAudit:output_type -> authova.management.v1.AuditPage
+	19,  // 194: authova.management.v1.Management.GetAuthenticationConfig:output_type -> authova.management.v1.AuthenticationConfig
+	19,  // 195: authova.management.v1.Management.UpdateAuthenticationPolicy:output_type -> authova.management.v1.AuthenticationConfig
+	24,  // 196: authova.management.v1.Management.ListClients:output_type -> authova.management.v1.ClientPage
+	33,  // 197: authova.management.v1.Management.CreateClient:output_type -> authova.management.v1.CreatedClient
+	22,  // 198: authova.management.v1.Management.GetClient:output_type -> authova.management.v1.Client
+	22,  // 199: authova.management.v1.Management.UpdateClient:output_type -> authova.management.v1.Client
+	22,  // 200: authova.management.v1.Management.RevokePreviousClientSecret:output_type -> authova.management.v1.Client
+	27,  // 201: authova.management.v1.Management.RotateClientSecret:output_type -> authova.management.v1.ClientSecretRotated
+	30,  // 202: authova.management.v1.Management.ListConnections:output_type -> authova.management.v1.ConnectionPage
+	28,  // 203: authova.management.v1.Management.CreateConnection:output_type -> authova.management.v1.Connection
+	28,  // 204: authova.management.v1.Management.GetConnection:output_type -> authova.management.v1.Connection
+	28,  // 205: authova.management.v1.Management.UpdateConnection:output_type -> authova.management.v1.Connection
+	52,  // 206: authova.management.v1.Management.ListSigningKeys:output_type -> authova.management.v1.SigningKeyPage
+	154, // 207: authova.management.v1.Management.RotateAppSigningKey:output_type -> authova.management.v1.SigningKeyRotated
+	36,  // 208: authova.management.v1.Management.RevokeSigningKey:output_type -> authova.management.v1.KeyRevoked
+	153, // 209: authova.management.v1.Management.ProvisionSystemManagementClient:output_type -> authova.management.v1.ManagementClientProvisioned
+	46,  // 210: authova.management.v1.Management.GetResourcePolicy:output_type -> authova.management.v1.ResourceConfig
+	46,  // 211: authova.management.v1.Management.UpdateResourcePolicy:output_type -> authova.management.v1.ResourceConfig
+	13,  // 212: authova.management.v1.Management.ResumeApp:output_type -> authova.management.v1.App
+	13,  // 213: authova.management.v1.Management.SuspendApp:output_type -> authova.management.v1.App
+	54,  // 214: authova.management.v1.Management.ListUsers:output_type -> authova.management.v1.UserPage
+	53,  // 215: authova.management.v1.Management.GetUser:output_type -> authova.management.v1.User
+	152, // 216: authova.management.v1.Management.DisableUser:output_type -> authova.management.v1.UserDisabled
+	53,  // 217: authova.management.v1.Management.EnableUser:output_type -> authova.management.v1.User
+	50,  // 218: authova.management.v1.Management.ListUserSessions:output_type -> authova.management.v1.SessionPage
+	179, // 219: authova.management.v1.Management.RevokeUserSession:output_type -> google.protobuf.Empty
+	34,  // 220: authova.management.v1.Management.GetManagementPrincipal:output_type -> authova.management.v1.CurrentOperator
+	42,  // 221: authova.management.v1.Management.ListPlatformOperators:output_type -> authova.management.v1.OperatorPage
+	41,  // 222: authova.management.v1.Management.CreatePlatformOperator:output_type -> authova.management.v1.OperatorCreated
+	156, // 223: authova.management.v1.Management.UpdatePlatformOperator:output_type -> authova.management.v1.OperatorUpdated
+	179, // 224: authova.management.v1.Management.RevokeManagementSession:output_type -> google.protobuf.Empty
+	38,  // 225: authova.management.v1.Management.CreateManagementSession:output_type -> authova.management.v1.ManagementLoginResponse
+	15,  // 226: authova.management.v1.AppInventory.ListApps:output_type -> authova.management.v1.AppPage
+	13,  // 227: authova.management.v1.AppInventory.CreateApp:output_type -> authova.management.v1.App
+	165, // 228: authova.management.v1.Organizations.ListOrganizations:output_type -> authova.management.v1.OrganizationPage
+	160, // 229: authova.management.v1.Organizations.CreateOrganization:output_type -> authova.management.v1.OrganizationResult
+	160, // 230: authova.management.v1.Organizations.GetOrganization:output_type -> authova.management.v1.OrganizationResult
+	157, // 231: authova.management.v1.Organizations.ChangeOrganization:output_type -> authova.management.v1.Organization
+	167, // 232: authova.management.v1.Organizations.ListOrganizationMembers:output_type -> authova.management.v1.OrganizationMemberPage
+	158, // 233: authova.management.v1.Organizations.GetOrganizationMember:output_type -> authova.management.v1.OrganizationMember
+	158, // 234: authova.management.v1.Organizations.SetOrganizationMember:output_type -> authova.management.v1.OrganizationMember
+	159, // 235: authova.management.v1.Organizations.GetOrganizationAdmission:output_type -> authova.management.v1.OrganizationClientAdmission
+	159, // 236: authova.management.v1.Organizations.SetOrganizationAdmission:output_type -> authova.management.v1.OrganizationClientAdmission
+	177, // [177:237] is the sub-list for method output_type
+	117, // [117:177] is the sub-list for method input_type
+	117, // [117:117] is the sub-list for extension type_name
+	117, // [117:117] is the sub-list for extension extendee
+	0,   // [0:117] is the sub-list for field type_name
 }
 
 func init() { file_api_authova_v1_management_proto_init() }
@@ -11404,15 +12888,31 @@ func file_api_authova_v1_management_proto_init() {
 	file_api_authova_v1_management_proto_msgTypes[154].OneofWrappers = []any{}
 	file_api_authova_v1_management_proto_msgTypes[155].OneofWrappers = []any{}
 	file_api_authova_v1_management_proto_msgTypes[156].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[157].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[158].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[159].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[161].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[162].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[163].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[164].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[169].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[170].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[171].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[172].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[173].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[174].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[175].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[176].OneofWrappers = []any{}
+	file_api_authova_v1_management_proto_msgTypes[177].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_authova_v1_management_proto_rawDesc), len(file_api_authova_v1_management_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   157,
+			NumMessages:   178,
 			NumExtensions: 0,
-			NumServices:   2,
+			NumServices:   3,
 		},
 		GoTypes:           file_api_authova_v1_management_proto_goTypes,
 		DependencyIndexes: file_api_authova_v1_management_proto_depIdxs,

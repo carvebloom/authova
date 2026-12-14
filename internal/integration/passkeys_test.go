@@ -109,7 +109,7 @@ func passkeyFixture(t *testing.T, dialect, dsn string) *fixture {
 	f.service.BaseURL = strings.Replace(f.server.URL, "127.0.0.1", "localhost", 1)
 	ctx := context.Background()
 	for i := 0; i < 2; i++ {
-		app, e := f.service.CreateApp(ctx, f.operatorToken, "Passkey App", "pk-"+strings.ReplaceAll(application.ID(), "-", "")[:12])
+		app, e := f.service.CreateApp(ctx, f.operatorToken, "Passkey App", "pk-"+strings.ReplaceAll(application.ID(), "-", ""))
 		if e != nil {
 			t.Fatal(e)
 		}
