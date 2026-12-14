@@ -1156,6 +1156,7 @@ export interface components {
         OrganizationMember: {
             app_id: string;
             config_version: number;
+            display_name?: string;
             id: string;
             organization_id: string;
             role: string;

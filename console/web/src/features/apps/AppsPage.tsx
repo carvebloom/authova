@@ -19,6 +19,9 @@ import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { EmptyState, ForbiddenState, Loading } from '../../shared/components/States'
 import { StatusBadge } from '../../shared/components/StatusBadge'
 import { LoadMore } from '../../shared/components/LoadMore'
+import { matchesSearch } from '../../shared/utils/search'
+import { DirectorySearch } from '../../shared/components/DirectorySearch'
+import { Icon } from '../../shared/components/Icon'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { SLUG_RE, formatTime } from '../../shared/utils/format'
 
@@ -34,10 +37,12 @@ export function AppsPage() {
   const openCreate = () => setCreateOpen(true)
   const activeCount = list.items.filter((app) => app.status === 'active').length
   const mfaCount = list.items.filter((app) => app.require_mfa).length
+  const [query, setQuery] = useState('')
+  const apps = list.items.filter((app) => matchesSearch(query, app.name, app.slug, app.app_key))
   const hasMore = list.nextCursor !== null
 
   return (
-    <section aria-label="应用列表">
+    <section className="app-directory" aria-label="应用列表">
       <PageHeader
         title="应用"
         sub="查看和管理当前账号可访问的应用。"
@@ -128,46 +133,65 @@ export function AppsPage() {
       ) : (
         <>
           {list.error ? <ErrorNotice error={list.error} onRetry={list.reload} /> : null}
-          <div className="table-scroll">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">名称</th>
-                  <th scope="col">Slug</th>
-                  <th scope="col">状态</th>
-                  <th scope="col">创建时间</th>
-                  <th scope="col">
-                    <span className="visually-hidden">操作</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.items.map((app) => (
-                  <tr key={app.id}>
-                    <td data-label="名称">
-                      <Link className="table-link" to={`/apps/${app.id}`}>
-                        {app.name}
-                      </Link>
-                    </td>
-                    <td data-label="Slug" className="mono">
-                      {app.slug}
-                    </td>
-                    <td data-label="状态">
-                      <StatusBadge status={app.status} />
-                    </td>
-                    <td data-label="创建时间" className="nowrap">
-                      {formatTime(app.created_at)}
-                    </td>
-                    <td data-label="操作" className="table-actions">
-                      <Link className="btn btn-ghost btn-sm" to={`/apps/${app.id}`}>
-                        管理
-                      </Link>
-                    </td>
+          <DirectorySearch
+            label="搜索应用"
+            hint="应用名称、Slug 或 App Key"
+            value={query}
+            change={setQuery}
+            shown={apps.length}
+            total={list.items.length}
+            more={hasMore}
+          />
+          {!apps.length ? (
+            <EmptyState
+              title="没有匹配的应用"
+              hint={hasMore ? '可加载更多应用后再试。' : '换个关键词或清除筛选。'}
+            />
+          ) : (
+            <div className="table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">名称</th>
+                    <th scope="col">Slug</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">创建时间</th>
+                    <th scope="col">
+                      <span className="visually-hidden">操作</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {apps.map((app) => (
+                    <tr key={app.id}>
+                      <td data-label="名称">
+                        <Link className="table-link" to={`/apps/${app.id}`}>
+                          <span className="tile">
+                            <Icon name="apps" size={17} />
+                          </span>
+                          <bdi>{app.name}</bdi>
+                        </Link>
+                      </td>
+                      <td data-label="Slug" className="mono">
+                        {app.slug}
+                      </td>
+                      <td data-label="状态">
+                        <StatusBadge status={app.status} />
+                      </td>
+                      <td data-label="创建时间" className="nowrap">
+                        {formatTime(app.created_at)}
+                      </td>
+                      <td data-label="操作" className="table-actions">
+                        <Link className="btn btn-ghost btn-sm" to={`/apps/${app.id}`}>
+                          管理 <Icon name="chevron-right" size={14} />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {list.loadMoreError ? <ErrorNotice error={list.loadMoreError} /> : null}
           <LoadMore
             nextCursor={list.nextCursor}

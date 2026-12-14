@@ -11,27 +11,27 @@
     ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
   /* 表面层级 */
-  --bg: #f4f5f7;
+  --bg: #f5f7fa;
   --surface: #ffffff;
   --surface-2: #fafafb;
   --surface-3: #eef0f3;
   --overlay: rgb(24 27 33 / 0.4);
 
   /* 文本 */
-  --text: #1b1e26;
+  --text: #182537;
   --text-2: #4d5562;
-  --text-3: #657083;
+  --text-3: #5d6c80;
 
   /* 线条 */
-  --border: #e3e5ea;
+  --border: #dfe6eb;
   --border-strong: #cfd3da;
 
   /* 唯一强调色 */
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-active: #3730a3;
-  --accent-soft: #eeeffc;
-  --accent-soft-2: #e0e2fa;
+  --accent: #08675f;
+  --accent-hover: #07564f;
+  --accent-active: #064740;
+  --accent-soft: #e4f4f1;
+  --accent-soft-2: #ccece6;
   --on-accent: #ffffff;
 
   /* 语义色 */
@@ -55,7 +55,7 @@
   --space-10: 40px;
 
   /* 控件尺度与焦点 */
-  --control-h: 32px;
+  --control-h: 36px;
   --control-h-touch: 40px;
   --focus-ring: 0 0 0 3px var(--accent-soft);
 
@@ -72,9 +72,9 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* 布局 */
-  --sidebar-w: 252px;
+  --sidebar-w: 226px;
   --topbar-h: 52px;
-  --content-max: 1080px;
+  --content-max: 1232px;
 }
 
 /* 暗色：显式选择 */
@@ -94,11 +94,11 @@
   --border: #262a33;
   --border-strong: #363b47;
 
-  --accent: #818cf8;
-  --accent-hover: #9aa4fa;
+  --accent: #72ddcb;
+  --accent-hover: #95ecdf;
   --accent-active: #b3bafc;
-  --accent-soft: #232645;
-  --accent-soft-2: #2d3157;
+  --accent-soft: #163735;
+  --accent-soft-2: #204a47;
   --on-accent: #101223;
 
   --ok: #4cc38a;
@@ -132,11 +132,11 @@
     --border: #262a33;
     --border-strong: #363b47;
 
-    --accent: #818cf8;
-    --accent-hover: #9aa4fa;
+    --accent: #72ddcb;
+    --accent-hover: #95ecdf;
     --accent-active: #b3bafc;
-    --accent-soft: #232645;
-    --accent-soft-2: #2d3157;
+    --accent-soft: #163735;
+    --accent-soft-2: #204a47;
     --on-accent: #101223;
 
     --ok: #4cc38a;

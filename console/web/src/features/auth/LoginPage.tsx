@@ -8,7 +8,7 @@ import { assignLocation } from '../../shared/utils/navigate'
 import { Button } from '../../shared/components/Button'
 import { PasswordField, TextField } from '../../shared/components/Field'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
-import { BrandMark } from '../../shared/components/Icon'
+import { BrandMark, Icon } from '../../shared/components/Icon'
 import { EMAIL_RE, TOTP_RE } from '../../shared/utils/format'
 
 type LoginMode = 'platform' | 'app'
@@ -49,93 +49,125 @@ export function LoginPage() {
 
   return (
     <div className="login-page">
-      <div className="login-panel">
-        <div className="brand brand-login">
-          <BrandMark size={26} />
-          <span className="brand-name">Authova</span>
-          <span className="brand-sub">控制台</span>
-        </div>
-
-        <div
-          className="login-tabs"
-          role="tablist"
-          onKeyDown={(e) => {
-            if (submitting || !['Home', 'End', 'ArrowRight', 'ArrowLeft'].includes(e.key)) return
-            e.preventDefault()
-            const next =
-              e.key === 'Home'
-                ? 'platform'
-                : e.key === 'End'
-                  ? 'app'
-                  : mode === 'app'
-                    ? 'platform'
-                    : 'app'
-            switchMode(next)
-            document.getElementById('tab-' + next)?.focus()
-          }}
-          aria-label="登录方式"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'platform'}
-            id="tab-platform"
-            aria-controls="login-panel"
-            tabIndex={mode === 'platform' ? 0 : -1}
-            disabled={submitting}
-            className={`login-tab${mode === 'platform' ? ' login-tab-active' : ''}`}
-            onClick={() => switchMode('platform')}
-          >
-            平台管理
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'app'}
-            id="tab-app"
-            aria-controls="login-panel"
-            tabIndex={mode === 'app' ? 0 : -1}
-            disabled={submitting}
-            className={`login-tab${mode === 'app' ? ' login-tab-active' : ''}`}
-            onClick={() => switchMode('app')}
-          >
-            应用管理
-          </button>
-        </div>
-
-        {sessionExpired ? (
-          <div className="notice notice-warn" role="status">
-            <div className="notice-body">
-              <p className="notice-title">会话已过期，请重新登录。</p>
-            </div>
+      <div className="login-frame">
+        <div className="login-art" aria-hidden="true">
+          <div className="brand">
+            <BrandMark size={28} />
+            <span>Authova</span>
           </div>
-        ) : null}
+          <div className="orbit">
+            <div className="orbit-core">
+              <BrandMark size={78} />
+            </div>
+            <span>
+              <Icon name="users" size={22} />
+            </span>
+            <span>
+              <Icon name="key" size={22} />
+            </span>
+            <span>
+              <Icon name="apps" size={22} />
+            </span>
+            <span>
+              <Icon name="lock" size={22} />
+            </span>
+          </div>
+          <div className="art-caption">身份与访问管理</div>
+        </div>
+        <div className="login-panel">
+          <div className="brand brand-login">
+            <BrandMark size={26} />
+            <span className="brand-name">Authova</span>
+            <span className="brand-sub">控制台</span>
+          </div>
 
-        {error ? <ErrorNotice error={error} /> : null}
+          <h1>登录控制台</h1>
+          <div
+            className="login-tabs"
+            role="tablist"
+            onKeyDown={(e) => {
+              if (submitting || !['Home', 'End', 'ArrowRight', 'ArrowLeft'].includes(e.key)) return
+              e.preventDefault()
+              const next =
+                e.key === 'Home'
+                  ? 'platform'
+                  : e.key === 'End'
+                    ? 'app'
+                    : mode === 'app'
+                      ? 'platform'
+                      : 'app'
+              switchMode(next)
+              document.getElementById('tab-' + next)?.focus()
+            }}
+            aria-label="登录方式"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'platform'}
+              id="tab-platform"
+              aria-controls="login-panel"
+              tabIndex={mode === 'platform' ? 0 : -1}
+              disabled={submitting}
+              className={`login-tab${mode === 'platform' ? ' login-tab-active' : ''}`}
+              onClick={() => switchMode('platform')}
+            >
+              平台管理
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'app'}
+              id="tab-app"
+              aria-controls="login-panel"
+              tabIndex={mode === 'app' ? 0 : -1}
+              disabled={submitting}
+              className={`login-tab${mode === 'app' ? ' login-tab-active' : ''}`}
+              onClick={() => switchMode('app')}
+            >
+              应用管理
+            </button>
+          </div>
 
-        <section
-          role="tabpanel"
-          id="login-panel"
-          aria-labelledby={'tab-' + mode}
-          aria-busy={submitting}
-        >
-          <p className="login-desc">{MODE_DESC[mode]}</p>
+          {sessionExpired ? (
+            <div className="notice notice-warn" role="status">
+              <div className="notice-body">
+                <p className="notice-title">会话已过期，请重新登录。</p>
+              </div>
+            </div>
+          ) : null}
 
+          {error ? <ErrorNotice error={error} /> : null}
+
+          <section
+            role="tabpanel"
+            id="login-panel"
+            aria-labelledby={'tab-' + mode}
+            aria-busy={submitting}
+          >
+            <p className="login-desc">{MODE_DESC[mode]}</p>
+
+            {mode === 'platform' ? (
+              <PlatformLoginForm {...busy} from={from} signIn={signIn} setError={setError} />
+            ) : (
+              <AppLoginForm initialKey={initialKey} {...busy} setError={setError} />
+            )}
+          </section>
           {mode === 'platform' ? (
-            <PlatformLoginForm {...busy} from={from} signIn={signIn} setError={setError} />
-          ) : (
-            <AppLoginForm initialKey={initialKey} {...busy} setError={setError} />
-          )}
-        </section>
-        {mode === 'platform' ? (
-          <details className="login-help">
-            <summary>忘记密码或无法使用动态口令？</summary>
-            <p>
-              忘记密码请联系其他平台所有者核验身份并重置密码。若没有其他所有者或无法使用动态口令，请联系部署负责人走受审恢复流程，重新绑定验证器并撤销旧会话。不要发送密码或动态口令。
-            </p>
-          </details>
-        ) : null}
-        <p className="login-footnote">平台运营登录受 TOTP 二次验证保护，操作记入审计日志。</p>
+            <details className="login-help">
+              <summary>忘记密码或无法使用动态口令？</summary>
+              <p>
+                忘记密码请联系其他平台所有者核验身份并重置密码。若没有其他所有者或无法使用动态口令，请联系部署负责人走受审恢复流程，重新绑定验证器并撤销旧会话。不要发送密码或动态口令。
+              </p>
+            </details>
+          ) : null}
+          <p className="login-footnote">
+            <Icon name="lock" size={14} />{' '}
+            {mode === 'platform'
+              ? '管理操作将记录在审计日志中。'
+              : '应用管理员只可管理获授权的应用。'}
+          </p>
+        </div>
       </div>
     </div>
   )

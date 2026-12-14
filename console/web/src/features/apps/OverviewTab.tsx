@@ -118,7 +118,7 @@ export function OverviewTab() {
       to: `/apps/${app.id}/clients`,
       status: clientStatus,
       ready: clients.data ? businessClients.length > 0 : undefined,
-      hint: 'OAuth / OIDC 客户端：回调地址、作用域与授权类型。',
+      hint: '管理回调地址、作用域和授权类型。',
     },
     {
       icon: 'connections',
@@ -126,24 +126,24 @@ export function OverviewTab() {
       to: `/apps/${app.id}/connections`,
       status: connectionStatus,
       ready: connections.data ? connections.data.items.length > 0 : undefined,
-      hint: '上游身份源：标准 OIDC、GitHub、微信网站扫码、QQ 网站登录。',
+      hint: '按需接入 OIDC、GitHub、微信或 QQ。',
     },
     {
       icon: 'users',
       title: '用户排查',
       to: `/apps/${app.id}/users`,
-      hint: '按完整邮箱或 E.164 手机号精确查询用户，管理会话与角色。',
+      hint: '用邮箱或手机号查找用户，管理角色与会话。',
     },
     {
       icon: 'audit',
       title: '审计日志',
       to: `/apps/${app.id}/audit`,
-      hint: '该应用上的管理操作记录，含操作者与原因。',
+      hint: '核对操作记录、执行者与变更原因。',
     },
   ]
 
   return (
-    <div className="tab-panel">
+    <div className="tab-panel overview">
       <PageHeader level={2} title="概览" sub="应用的接入任务与运行状态。" />
 
       {notice ? (
@@ -329,15 +329,15 @@ function AuthConfigSummary({
         </div>
       </dl>
       {!config.phone_otp_configured ? (
-        <div className="notice notice-warn authconfig-warning" role="alert">
+        <details className="channel-note">
+          <summary>短信验证码未配置</summary>
           <div className="notice-body">
-            <p className="notice-title">短信验证码未配置</p>
             <p className="notice-detail">
               需部署方在服务端设置 AUTHOVA_SMS_URL 与 AUTHOVA_SMS_TOKEN
-              环境变量后方可发送短信验证码； 部署级密钥不经由控制台收集，请联系部署方处理。
+              环境变量。请联系部署负责人，勿在控制台提交密钥。
             </p>
           </div>
-        </div>
+        </details>
       ) : null}
     </>
   )

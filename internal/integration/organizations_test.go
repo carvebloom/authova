@@ -193,7 +193,7 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 		}
 		created := createTestOrganization(t, f)
 		other := createTestOrganization(t, f)
-		user := domain.User{ID: application.ID(), AppID: created.App.ID, Status: "active", Epoch: 1, CreatedAt: time.Now(), Email: "same@example.com", PasswordHash: f.user1.PasswordHash}
+		user := domain.User{ID: application.ID(), AppID: created.App.ID, Status: "active", Epoch: 1, CreatedAt: time.Now(), DisplayName: "Directory member", Email: "same@example.com", PasswordHash: f.user1.PasswordHash}
 		scope, _ := domain.AppScope(created.App.ID)
 		if e := f.store.App(ctx, scope, true, func(tx ports.AppTx) error {
 			return tx.CreateUser(user, "email", f.service.Digest(user.AppID, "identifier:email", user.Email))
@@ -225,6 +225,12 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 		memberInput := map[string]any{"role": "owner", "status": "active", "config_version": 0, "reason": "explicit synthetic owner"}
 		patch("/"+other.Organization.ID+"/members/"+user.ID, memberInput, 404)
 		patch(base+"/members/"+user.ID, memberInput, 200)
+		statusList, rawList := organizationHTTP(t, f, "GET", base+"/members", "", nil)
+		var roster domain.Page[domain.OrganizationMember]
+		if statusList != 200 || json.Unmarshal(rawList, &roster) != nil || len(roster.Items) != 1 || roster.Items[0].UserID != user.ID || roster.Items[0].DisplayName != user.DisplayName || bytes.Contains(rawList, []byte(user.Email)) {
+			t.Fatal("expected only the scoped display name for the member")
+		}
+
 		patch(base, map[string]any{"status": "active", "config_version": 1, "reason": "explicit directory activation"}, 200)
 		s, _, _ = organizationCode(t, &copyFixture, "openid profile")
 		if s != http.StatusBadRequest {

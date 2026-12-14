@@ -6,6 +6,7 @@ import (
 	"github.com/carvebloom/authova/internal/ent/organization"
 	"github.com/carvebloom/authova/internal/ent/organizationclientadmission"
 	"github.com/carvebloom/authova/internal/ent/organizationmember"
+	"github.com/carvebloom/authova/internal/ent/user"
 )
 
 func organizationDomain(r *ent.Organization) domain.Organization {
@@ -86,8 +87,33 @@ func (t *tx) OrganizationMembers(after string, n int) ([]domain.OrganizationMemb
 		return nil, classify(e)
 	}
 	out := make([]domain.OrganizationMember, 0, len(rows))
+	if len(rows) == 0 {
+		return out, nil
+	}
+	// Resolve only this page and realm in a single query. Never expose the user payload.
+	ids := make([]string, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, memberDomain(r))
+		ids = append(ids, r.UserID)
+	}
+	profiles, e := t.entities().User.Query().Where(user.AppIDEQ(t.app), user.IDIn(ids...)).Select(user.FieldID, user.FieldPayload).All(t.ctx)
+	if e != nil {
+		return nil, classify(e)
+	}
+	names := make(map[string]string, len(profiles))
+	for _, row := range profiles {
+		var u domain.User
+		if e = t.open("user", row.Payload, &u); e != nil {
+			return nil, e
+		}
+		if u.ID != row.ID || u.AppID != t.app {
+			return nil, domain.ErrForbidden
+		}
+		names[row.ID] = u.DisplayName
+	}
+	for _, r := range rows {
+		m := memberDomain(r)
+		m.DisplayName = names[r.UserID]
+		out = append(out, m)
 	}
 	return out, nil
 }

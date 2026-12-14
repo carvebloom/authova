@@ -159,4 +159,69 @@ describe('组织管理', () => {
     expect(calls.every((c) => c.method === 'GET')).toBe(true)
     expect(screen.queryByText('开放准入')).toBeNull()
   })
+  it('同名用户按 ID 精确区分，筛选与清除均不额外请求用户或写权限', async () => {
+    const user = userEvent.setup()
+    const members = ['a-1', 'a-2'].map((id) => ({
+      id: 'member-' + id,
+      user_id: id,
+      organization_id: org.id,
+      app_id: app.id,
+      display_name: '同名账号',
+      status: 'active',
+      role: 'member',
+      config_version: 1,
+    }))
+    const { calls } = stubFetch((c) =>
+      c.url.includes('/members')
+        ? jsonResponse({ items: members, next_cursor: null })
+        : jsonResponse({ organization: org, app }),
+    )
+    show('/organizations/org')
+    expect(await screen.findAllByText('同名账号')).toHaveLength(2)
+    await user.type(screen.getByRole('searchbox', { name: '搜索成员' }), 'A-2')
+    expect(screen.getByRole('link', { name: '同名账号' })).toHaveAttribute(
+      'href',
+      '/apps/realm/users/a-2',
+    )
+    await user.click(screen.getByText('清除筛选'))
+    expect(screen.getAllByText('同名账号')).toHaveLength(2)
+    expect(calls).toHaveLength(2)
+  })
+  it('撤销确认列出成员和客户端的完整标识，取消后不提交', async () => {
+    const user = userEvent.setup()
+    const member = {
+      id: 'm',
+      organization_id: 'org',
+      app_id: 'realm',
+      user_id: 'same-name-1',
+      display_name: '示例',
+      status: 'active',
+      role: 'member',
+      config_version: 1,
+    }
+    const client = {
+      name: '内部系统',
+      client_id: 'avc_unique_123456789',
+      app_id: 'realm',
+      status: 'active',
+      grant_types: ['authorization_code'],
+    }
+    const { calls } = stubFetch((c) => {
+      if (c.url.includes('/members/same-name-1/clients/'))
+        return jsonResponse({ ...member, member_id: 'm', id: 'grant', client_id: client.client_id })
+      if (c.url.includes('/clients')) return jsonResponse({ items: [client], next_cursor: null })
+      if (c.url.includes('/members')) return jsonResponse({ items: [member], next_cursor: null })
+      return jsonResponse({ organization: { ...org, status: 'active' }, app })
+    })
+    show('/organizations/org')
+    await user.click(await screen.findByText('项目准入'))
+    await user.selectOptions(await screen.findByRole('combobox'), client.client_id)
+    await user.click(await screen.findByText('撤销准入'))
+    const form = screen.getByRole('form', { name: '撤销项目准入' })
+    expect(form).toHaveTextContent(member.user_id)
+    expect(form).toHaveTextContent(client.client_id)
+    expect(form).toHaveTextContent('已有业务会话')
+    await user.click(screen.getByText('取消'))
+    expect(calls.every((c) => c.method === 'GET')).toBe(true)
+  })
 })

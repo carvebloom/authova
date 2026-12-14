@@ -1,5 +1,5 @@
 import { useProtection } from '../../app/protectionState'
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError } from '../../api/client'
 import { Button } from './Button'
 import { Dialog } from './Dialog'
@@ -11,6 +11,7 @@ export interface ReasonDialogProps {
   open: boolean
   title: string
   description?: string
+  summary?: ReactNode
   confirmLabel: string
   danger?: boolean
   /**
@@ -40,6 +41,7 @@ function ReasonForm({
   open,
   title,
   description,
+  summary,
   confirmLabel,
   danger = false,
   frozen = false,
@@ -126,6 +128,7 @@ function ReasonForm({
   return (
     <Dialog open={open} title={title} onClose={onClose} dismissible={!busy && !locked}>
       <form className="form" onSubmit={handleSubmit} noValidate aria-label={title}>
+        {summary}
         {description ? <p className="dialog-desc">{description}</p> : null}
         {unknown ? (
           <OutcomeUnknownNotice

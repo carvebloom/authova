@@ -141,3 +141,17 @@ func TestHostedPasskeyPolicyAndReadiness(t *testing.T) {
 		})
 	}
 }
+
+func TestLoginActionMessageSeparatesConsentFromSignIn(t *testing.T) {
+	if !strings.Contains(loginActionMessage("complete", domain.StepConsent, domain.ErrForbidden), "项目准入") {
+		t.Fatal("missing consent guidance")
+	}
+	for _, err := range []error{domain.ErrNotFound, domain.ErrForbidden, domain.ErrUnauthenticated} {
+		if loginActionMessage("password", domain.StepPassword, err) != loginActionMessage("password", domain.StepPassword, domain.ErrForbidden) {
+			t.Fatal("credential responses differ")
+		}
+	}
+	if strings.Contains(loginActionMessage("complete", domain.StepChoose, domain.ErrForbidden), "项目准入") {
+		t.Fatal("unexpected consent guidance")
+	}
+}

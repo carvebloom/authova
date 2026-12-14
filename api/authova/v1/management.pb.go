@@ -9847,6 +9847,7 @@ type OrganizationMember struct {
 	Role           *string                `protobuf:"bytes,5,opt,name=role,proto3,oneof" json:"role,omitempty"`
 	Status         *string                `protobuf:"bytes,6,opt,name=status,proto3,oneof" json:"status,omitempty"`
 	ConfigVersion  *int64                 `protobuf:"varint,7,opt,name=config_version,proto3,oneof" json:"config_version,omitempty"`
+	DisplayName    *string                `protobuf:"bytes,8,opt,name=display_name,proto3,oneof" json:"display_name,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -9928,6 +9929,13 @@ func (x *OrganizationMember) GetConfigVersion() int64 {
 		return *x.ConfigVersion
 	}
 	return 0
+}
+
+func (x *OrganizationMember) GetDisplayName() string {
+	if x != nil && x.DisplayName != nil {
+		return *x.DisplayName
+	}
+	return ""
 }
 
 type OrganizationClientAdmission struct {
@@ -12144,7 +12152,7 @@ const file_api_authova_v1_management_proto_rawDesc = "" +
 	"\x05_nameB\x12\n" +
 	"\x10_identity_app_idB\t\n" +
 	"\a_statusB\x11\n" +
-	"\x0f_config_version\"\x84\x04\n" +
+	"\x0f_config_version\"\xc6\x04\n" +
 	"\x12OrganizationMember\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\tB\x06\xda\xf3\x18\x02{}H\x00R\x02id\x88\x01\x01\x125\n" +
 	"\x0forganization_id\x18\x02 \x01(\tB\x06\xda\xf3\x18\x02{}H\x01R\x0forganization_id\x88\x01\x01\x12#\n" +
@@ -12152,7 +12160,8 @@ const file_api_authova_v1_management_proto_rawDesc = "" +
 	"\auser_id\x18\x04 \x01(\tB\x06\xda\xf3\x18\x02{}H\x03R\auser_id\x88\x01\x01\x12\x1f\n" +
 	"\x04role\x18\x05 \x01(\tB\x06\xda\xf3\x18\x02{}H\x04R\x04role\x88\x01\x01\x12#\n" +
 	"\x06status\x18\x06 \x01(\tB\x06\xda\xf3\x18\x02{}H\x05R\x06status\x88\x01\x01\x123\n" +
-	"\x0econfig_version\x18\a \x01(\x03B\x06\xda\xf3\x18\x02{}H\x06R\x0econfig_version\x88\x01\x01:z\xca\xf3\x18v{\"additionalProperties\":false,\"required\":[\"id\",\"organization_id\",\"app_id\",\"user_id\",\"role\",\"status\",\"config_version\"]}B\x05\n" +
+	"\x0econfig_version\x18\a \x01(\x03B\x06\xda\xf3\x18\x02{}H\x06R\x0econfig_version\x88\x01\x01\x12/\n" +
+	"\fdisplay_name\x18\b \x01(\tB\x06\xda\xf3\x18\x02{}H\aR\fdisplay_name\x88\x01\x01:z\xca\xf3\x18v{\"additionalProperties\":false,\"required\":[\"id\",\"organization_id\",\"app_id\",\"user_id\",\"role\",\"status\",\"config_version\"]}B\x05\n" +
 	"\x03_idB\x12\n" +
 	"\x10_organization_idB\t\n" +
 	"\a_app_idB\n" +
@@ -12160,7 +12169,8 @@ const file_api_authova_v1_management_proto_rawDesc = "" +
 	"\b_user_idB\a\n" +
 	"\x05_roleB\t\n" +
 	"\a_statusB\x11\n" +
-	"\x0f_config_version\"\xaa\x04\n" +
+	"\x0f_config_versionB\x0f\n" +
+	"\r_display_name\"\xaa\x04\n" +
 	"\x1bOrganizationClientAdmission\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\tB\x06\xda\xf3\x18\x02{}H\x00R\x02id\x88\x01\x01\x125\n" +
 	"\x0forganization_id\x18\x02 \x01(\tB\x06\xda\xf3\x18\x02{}H\x01R\x0forganization_id\x88\x01\x01\x12#\n" +

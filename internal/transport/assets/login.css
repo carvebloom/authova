@@ -15,9 +15,9 @@
   --text-3: #657083;
   --border: #e3e5ea;
   --border-strong: #cfd3da;
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-soft: #eeeffc;
+  --accent: #09665d;
+  --accent-hover: #07544c;
+  --accent-soft: #e1f4f0;
   --on-accent: #ffffff;
   --bad: #c02a2a;
   --bad-soft: #fbeaea;
@@ -37,9 +37,9 @@
     --text-3: #9aa4b6;
     --border: #262a33;
     --border-strong: #363b47;
-    --accent: #818cf8;
-    --accent-hover: #9aa4fa;
-    --accent-soft: #232645;
+    --accent: #76dcce;
+    --accent-hover: #9ef0e3;
+    --accent-soft: #163837;
     --on-accent: #101223;
     --bad: #f17c7c;
     --bad-soft: #301a1a;
@@ -415,3 +415,36 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 }
 
 .passkey-panel{margin:24px 0;padding:20px 0;border-top:1px solid var(--line,#e1e5eb)}.passkey-panel h2{font-size:18px;margin:0 0 8px}.passkey-list{list-style:none;padding:0}.passkey-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid #e5e7eb}.passkey-row button{width:auto;margin:0}.passkey-row small{font-size:12px}.text-button{background:transparent;color:#475569;border:0;width:auto;padding:8px 0;text-decoration:underline;font-size:13px}button:disabled{opacity:.55;cursor:not-allowed}
+
+/* Shared identity surface. */
+body {
+  background: radial-gradient(ellipse at 50% 0%, var(--accent-soft), transparent 58%), var(--bg);
+}
+main {
+  min-width: 0;
+  width: min(440px, 100%);
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+}
+.brand { color: var(--accent); font-size: 19px; letter-spacing: -.035em; }
+.client-summary { background: var(--surface-2); padding: 16px; }
+.client-summary dd:first-of-type { font-size: 17px; }
+.client-summary code { font-size: 12px; font-weight: 400; }
+.scopes { display: grid; gap: 8px; }
+.scopes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  font: 13px/1.6 var(--font);
+  padding: 0;
+}
+.scopes code {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 6px;
+  padding: 3px 8px;
+  min-width: 76px;
+  font-size: 12px;
+}

@@ -1304,13 +1304,14 @@ type OrganizationCreate struct {
 
 // OrganizationMember defines model for OrganizationMember.
 type OrganizationMember struct {
-	AppId          string `json:"app_id"`
-	ConfigVersion  int    `json:"config_version"`
-	Id             string `json:"id"`
-	OrganizationId string `json:"organization_id"`
-	Role           string `json:"role"`
-	Status         string `json:"status"`
-	UserId         string `json:"user_id"`
+	AppId          string  `json:"app_id"`
+	ConfigVersion  int     `json:"config_version"`
+	DisplayName    *string `json:"display_name,omitempty"`
+	Id             string  `json:"id"`
+	OrganizationId string  `json:"organization_id"`
+	Role           string  `json:"role"`
+	Status         string  `json:"status"`
+	UserId         string  `json:"user_id"`
 }
 
 // OrganizationMemberPage defines model for OrganizationMemberPage.

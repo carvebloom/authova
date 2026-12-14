@@ -15,6 +15,7 @@ type Organization struct {
 
 // OrganizationMember never links identities by email or platform Operator ID.
 type OrganizationMember struct {
+	DisplayName    string `json:"display_name,omitempty"` // List presentation only. Never used for membership or admission.
 	ID             string `json:"id"`
 	OrganizationID string `json:"organization_id"`
 	AppID          string `json:"app_id"`

@@ -991,6 +991,7 @@ message OrganizationMember {
  optional string role = 5 [json_name="role", (authova.wire.property)="{}"];
  optional string status = 6 [json_name="status", (authova.wire.property)="{}"];
  optional int64 config_version = 7 [json_name="config_version", (authova.wire.property)="{}"];
+ optional string display_name = 8 [json_name="display_name", (authova.wire.property)="{}"];
 }
 message OrganizationClientAdmission {
  option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"id\",\"organization_id\",\"app_id\",\"member_id\",\"client_id\",\"status\",\"config_version\"]}";

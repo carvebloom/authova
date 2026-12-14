@@ -385,13 +385,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		return
 	}
 	if e != nil {
-		page.Error = "无法完成操作，请检查输入或稍后重试。"
-		if errors.Is(e, domain.ErrConflict) {
-			page.Error = "当前操作无法继续，请重新开始登录。"
-		}
-		if errors.Is(e, domain.ErrUnavailable) {
-			page.Error = "认证服务暂时不可用，请稍后重试。"
-		}
+		page.Error = loginActionMessage(action, f.Step, e)
 	}
 	loadErr := s.Service.Store.App(r.Context(), scope, false, func(t ports.AppTx) error {
 		var err error
@@ -478,4 +472,22 @@ func (p *loginPage) registrationOptions(f domain.Flow, system bool) {
 	}
 	p.OTPRegistration = p.Policy.RegistrationEnabled && !p.Policy.PasswordLoginEnabled && !system && ((f.VerifiedKind == "email" && p.Policy.EmailOTPEnabled) || (f.VerifiedKind == "phone" && p.Policy.PhoneOTPEnabled))
 	p.OTPOnlyRegistration = !p.Policy.PasswordLoginEnabled && !(p.Policy.PasskeyEnabled && p.PasskeyAvailable)
+}
+
+// Keep failures indistinguishable within a step. Never echo policy, user or grant details.
+func loginActionMessage(action string, step domain.FlowStep, err error) string {
+	if errors.Is(err, domain.ErrConflict) {
+		return "登录状态已变化，请返回应用重新登录。"
+	}
+	switch action {
+	case "complete":
+		if step == domain.StepConsent && errors.Is(err, domain.ErrForbidden) {
+			return "未能授权登录。请确认选择了正确的账号，或联系管理员核对项目准入和登录策略，再从应用重新登录。"
+		}
+	case "password":
+		return "登录未成功。请检查账号类型、账号和密码，或使用其他登录方式。"
+	case "verify", "mfa":
+		return "验证未通过。请检查验证码是否正确、是否仍在有效期内。"
+	}
+	return "无法完成操作，请检查输入或稍后重试。"
 }

@@ -17,6 +17,10 @@ import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { LoadMore } from '../../shared/components/LoadMore'
 import { TextField, TextAreaField } from '../../shared/components/Field'
 import { ReasonDialog } from '../../shared/components/ReasonDialog'
+import { CopyButton } from '../../shared/components/CopyButton'
+import { matchesSearch } from '../../shared/utils/search'
+import { DirectorySearch } from '../../shared/components/DirectorySearch'
+import { Icon } from '../../shared/components/Icon'
 import { Dialog } from '../../shared/components/Dialog'
 
 const roles = { member: '成员', admin: '组织管理员', owner: '组织所有者' }
@@ -44,6 +48,8 @@ function Pagination<T>({ list }: { list: PagedListState<T> }) {
 
 function Directory() {
   const list = usePagedList('organizations', directory.listOrganizations)
+  const [query, setQuery] = useState('')
+  const orgs = list.items.filter((item) => matchesSearch(query, item.name, item.slug))
   const [open, setOpen] = useState(false)
   const [created, setCreated] = useState<Organization | null>(null)
   return (
@@ -68,13 +74,31 @@ function Directory() {
           hint="创建后将获得独立身份域。现有应用的用户不会自动加入。"
         />
       )}
-      {list.items.map((org) => (
+      {list.items.length > 0 && (
+        <DirectorySearch
+          label="搜索组织"
+          hint="组织名称或标识"
+          value={query}
+          change={setQuery}
+          shown={orgs.length}
+          total={list.items.length}
+          more={!!list.nextCursor}
+        />
+      )}
+      {!orgs.length && list.items.length > 0 && (
+        <p>没有匹配的组织。请更改筛选条件{list.nextCursor ? '或加载更多' : ''}。</p>
+      )}
+      {orgs.map((org) => (
         <Link className="panel org-row" key={org.id} to={'/organizations/' + org.id}>
-          <span>
+          <span className="tile">
+            <Icon name="users" />
+          </span>
+          <span className="org-label">
             <strong>{org.name}</strong>
             <small>{org.slug}</small>
           </span>
           <StatusBadge status={org.status} />
+          <Icon name="chevron-right" size={16} />
         </Link>
       ))}
       <Pagination list={list} />
@@ -204,7 +228,11 @@ function Detail({ id }: { id: string }) {
       <Link to="/organizations">← 团队组织</Link>
       <PageHeader
         title={org.name}
-        sub={<StatusBadge status={org.status} />}
+        sub={
+          <>
+            <StatusBadge status={org.status} /> <span className="org-slug">{org.slug}</span>
+          </>
+        }
         actions={
           <Button
             disabled={info.refreshing}
@@ -215,22 +243,46 @@ function Detail({ id }: { id: string }) {
           </Button>
         }
       />
-      <section className="panel">
-        <h2 className="panel-title">身份域 · {app.name}</h2>
-        <p className="mono">{app.issuer}</p>
-        <p>
-          先在身份域中确认普通用户，添加首位所有者并启用组织，再按客户端开放登录。组织角色不授予业务系统权限。
-        </p>
-        <div className="page-actions">
-          <Link to={'/apps/' + app.id + '/users'}>身份域用户</Link>
-          <Link to={'/apps/' + app.id + '/clients'}>客户端</Link>
-          <Link to={'/apps/' + app.id + '/audit'}>审计日志</Link>
+      {org.status === 'pending_bootstrap' && (
+        <div className="notice notice-info">
+          先在身份域中注册普通用户，添加首位组织所有者，再启用组织并开放项目准入。
         </div>
-      </section>
-      <Members org={org} />
+      )}
+      <div className="org-workspace">
+        <Members org={org} />
+        <aside className="panel realm">
+          <h2 className="panel-title">
+            <Icon name="lock" size={17} />
+            身份域
+          </h2>
+          <div className="realm-id">
+            <span>签发地址 · Issuer</span>
+            {app.issuer && <CopyButton value={app.issuer} label="复制签发地址" />}
+          </div>
+          <p className="mono">{app.issuer || '暂未返回签发地址'}</p>
+          <nav aria-label="身份域管理">
+            <Link to={'/apps/' + app.id + '/users'}>
+              <Icon name="users" />
+              身份域用户
+              <Icon name="chevron-right" />
+            </Link>
+            <Link to={'/apps/' + app.id + '/clients'}>
+              <Icon name="clients" />
+              客户端
+              <Icon name="chevron-right" />
+            </Link>
+            <Link to={'/apps/' + app.id + '/audit'}>
+              <Icon name="audit" />
+              审计日志
+              <Icon name="chevron-right" />
+            </Link>
+          </nav>
+          <p>组织角色只管理团队身份。业务系统的操作权限由各项目单独分配。</p>
+        </aside>
+      </div>
       <ReasonDialog
         open={confirm}
-        title={(active ? '停用' : '启用') + org.name}
+        title={(active ? '停用' : '启用') + '「' + org.name + '」'}
         description={
           active
             ? '后续组织登录将被拒绝；已签发的离线令牌和下游本地会话可能持续至到期。'
@@ -254,6 +306,10 @@ function Detail({ id }: { id: string }) {
 
 function Members({ org }: { org: Organization }) {
   const list = usePagedList(org.id, (cursor) => directory.listMembers(org, cursor))
+  const [query, setQuery] = useState('')
+  const people = list.items.filter((person) =>
+    matchesSearch(query, person.display_name, person.user_id, roles[person.role as Role]),
+  )
   const [selected, setSelected] = useState<Member | null>(null)
   const [adding, setAdding] = useState(false)
   const [access, setAccess] = useState<Member | null>(null)
@@ -262,27 +318,60 @@ function Members({ org }: { org: Organization }) {
     setAdding(false)
   }
   return (
-    <>
+    <section className="panel roster">
       <PageHeader
         level={2}
         title="成员与准入"
-        actions={<Button onClick={() => setAdding(true)}>添加成员</Button>}
+        actions={
+          <Button icon="plus" variant="primary" onClick={() => setAdding(true)}>
+            添加成员
+          </Button>
+        }
       />
-      {list.items.length === 0 && !list.loading && !list.error && (
-        <EmptyState title="暂无成员" hint="只有明确指定的成员才能获得项目准入。" />
+      {!!list.items.length && (
+        <DirectorySearch
+          label="搜索成员"
+          hint="昵称、用户 ID 或角色"
+          value={query}
+          change={setQuery}
+          shown={people.length}
+          total={list.items.length}
+          more={!!list.nextCursor}
+        />
       )}
-      {list.items.map((person) => (
-        <div key={person.id} className="panel org-row">
-          <span>
-            <Link to={'/apps/' + org.identity_app_id + '/users/' + person.user_id}>
-              {person.user_id}
-            </Link>
-            <small>
-              {roles[person.role as Role] ?? person.role} · <StatusBadge status={person.status} />
-            </small>
+      {!people.length && !list.loading && !list.error && (
+        <EmptyState
+          title={list.items.length ? '没有匹配的成员' : '暂无成员'}
+          hint={
+            list.items.length
+              ? list.nextCursor
+                ? '可加载更多成员后再试。'
+                : '换个关键词或清除筛选。'
+              : '先添加成员，再为成员开放指定项目。'
+          }
+        />
+      )}
+      {people.map((person) => (
+        <div key={person.id} className="member-row">
+          <span className="tile" aria-hidden="true">
+            {Array.from(person.display_name?.trim() || '')[0] || <Icon name="users" />}
           </span>
+          <div className="member-info">
+            <Link to={'/apps/' + org.identity_app_id + '/users/' + person.user_id}>
+              <bdi>{person.display_name?.trim() || '未设置昵称'}</bdi>
+            </Link>
+            <span>
+              {roles[person.role as Role]} <StatusBadge status={person.status} />
+            </span>
+            <div className="member-id">
+              <span className="mono">{person.user_id}</span>
+              <CopyButton value={person.user_id} label="复制用户 ID" />
+            </div>
+          </div>
           <div className="page-actions">
-            <Button onClick={() => setSelected(person)}>管理成员</Button>
+            <Button variant="ghost" onClick={() => setSelected(person)}>
+              管理成员
+            </Button>
             <Button onClick={() => setAccess(person)}>项目准入</Button>
           </div>
         </div>
@@ -292,7 +381,7 @@ function Members({ org }: { org: Organization }) {
         <MemberEditor org={org} person={selected} close={close} refresh={list.reload} />
       )}
       {access && <Access org={org} person={access} close={() => setAccess(null)} />}
-    </>
+    </section>
   )
 }
 
@@ -316,19 +405,38 @@ function MemberEditor({
   const [role, setRole] = useState<Role>((person?.role as Role) ?? 'member')
   const [enabled, setEnabled] = useState(person?.status !== 'disabled')
   const [confirm, setConfirm] = useState(false)
+  const display = (
+    person?.display_name ??
+    users.items.find((item) => item.id === user && item.app_id === org.identity_app_id)
+      ?.display_name
+  )?.trim()
   if (confirm)
     return (
       <ReasonDialog
         open
         title={enabled ? '确认成员权限' : '停用成员'}
         danger={!enabled || role === 'owner'}
+        summary={
+          <dl className="review-facts">
+            <dt>组织</dt>
+            <dd>
+              <bdi>{org.name}</bdi>
+            </dd>
+            <dt>成员</dt>
+            <dd>
+              <bdi>{display || '未设置昵称'}</bdi>
+              <code>{user}</code>
+            </dd>
+            <dt>目录角色</dt>
+            <dd>{roles[role]}</dd>
+          </dl>
+        }
         description={
-          org.name +
-          ' · ' +
-          user +
-          ' · ' +
-          roles[role] +
-          (enabled ? '。启用成员会恢复其尚有效的项目准入。' : '。下游现有会话可能持续至到期。')
+          !enabled
+            ? '停用后不能再通过组织登录，已有业务会话可能持续至到期。'
+            : person?.status === 'disabled'
+              ? '重新启用会恢复尚未撤销的项目准入。'
+              : '目录角色不会自动授予项目权限。'
         }
         confirmLabel="确认保存"
         onClose={() => setConfirm(false)}
@@ -352,7 +460,12 @@ function MemberEditor({
     <Dialog open title={person ? '管理成员' : '添加成员'} onClose={close}>
       <div className="form">
         {person ? (
-          <p className="mono">{user}</p>
+          <div className="selected-user">
+            <strong>
+              <bdi>{display}</bdi>
+            </strong>
+            <p className="mono">{user}</p>
+          </div>
         ) : (
           <>
             <label>
@@ -422,7 +535,13 @@ function Access({ org, person, close }: { org: Organization; person: Member; clo
   )
   const current = admission.data
   const allowed = current?.status === 'active'
-  const target = clients.items.find((item) => item.client_id === client)
+  const eligible = clients.items.filter(
+    (item) =>
+      item.app_id === org.identity_app_id &&
+      !item.system &&
+      item.grant_types.includes('authorization_code'),
+  )
+  const target = eligible.find((item) => item.client_id === client)
   const canGrant =
     person.status === 'active' && org.status === 'active' && target?.status === 'active'
   if (confirm && target)
@@ -431,13 +550,26 @@ function Access({ org, person, close }: { org: Organization; person: Member; clo
         open
         title={allowed ? '撤销项目准入' : '开放项目准入'}
         danger={allowed}
+        summary={
+          <dl className="review-facts">
+            <dt>成员</dt>
+            <dd>
+              <bdi>{person.display_name || '未设置昵称'}</bdi>
+              <code>{person.user_id}</code>
+            </dd>
+            <dt>客户端</dt>
+            <dd>
+              <bdi>{target.name}</bdi>
+              <code>{client}</code>
+            </dd>
+            <dt>登录准入</dt>
+            <dd>{allowed ? '已开放 → 撤销' : '未开放 → 开放'}</dd>
+          </dl>
+        }
         description={
-          person.user_id +
-          ' → ' +
-          target.name +
-          ' · ' +
-          client +
-          '。只控制登录，不改变业务权限。撤销不保证下游会话即时退出。'
+          allowed
+            ? '撤销后将拒绝新的登录。已有业务会话可能持续至到期。'
+            : '仅允许该成员登录此客户端，不授予业务操作权限。'
         }
         confirmLabel="确认变更"
         onClose={() => setConfirm(false)}
@@ -458,7 +590,13 @@ function Access({ org, person, close }: { org: Organization; person: Member; clo
   return (
     <Dialog open title="项目准入" onClose={close}>
       <div className="form">
-        <p className="mono">{person.user_id}</p>
+        <div className="selected-user">
+          <strong>
+            <bdi>{person.display_name || '未设置昵称'}</bdi>
+          </strong>{' '}
+          · {roles[person.role as Role]}
+          <p className="mono">{person.user_id}</p>
+        </div>
         <label>
           客户端
           <select
@@ -467,21 +605,29 @@ function Access({ org, person, close }: { org: Organization; person: Member; clo
             onChange={(event) => setClient(event.target.value)}
           >
             <option value="">选择项目客户端</option>
-            {clients.items
-              .filter(
-                (item) =>
-                  item.app_id === org.identity_app_id &&
-                  !item.system &&
-                  item.grant_types.includes('authorization_code'),
-              )
-              .map((item) => (
-                <option key={item.client_id} value={item.client_id}>
-                  {item.name} · {item.client_id}
-                </option>
-              ))}
+            {eligible.map((item) => (
+              <option key={item.client_id} value={item.client_id}>
+                {item.name} · {item.client_id}
+              </option>
+            ))}
           </select>
         </label>
+        {target && (
+          <div className="client-fingerprint">
+            <bdi>{target.name}</bdi>
+            <code>{target.client_id}</code>
+          </div>
+        )}
         <Pagination list={clients} />
+        {!clients.loading && !clients.error && !eligible.length && !clients.nextCursor && (
+          <p>
+            没有可选的授权码客户端。
+            <Link to={'/apps/' + org.identity_app_id + '/clients'}>管理客户端</Link>
+          </p>
+        )}
+        {!client && eligible.length > 0 && (
+          <p className="form-help">选择客户端后可查看或变更该成员的登录权限。</p>
+        )}
         {client &&
           (admission.loading || admission.refreshing ? (
             <Loading />
@@ -489,9 +635,18 @@ function Access({ org, person, close }: { org: Organization; person: Member; clo
             <ErrorNotice error={admission.error} onRetry={admission.reload} />
           ) : (
             <>
-              <p role="status">
+              <p
+                className={allowed && canGrant ? 'notice notice-ok' : 'notice notice-warn'}
+                role="status"
+              >
                 {allowed ? '准入已配置' : '未开放准入'}
-                {!canGrant ? ' · 当前组织、成员或客户端未启用' : ''}
+                {org.status !== 'active'
+                  ? ' · 组织未启用'
+                  : person.status !== 'active'
+                    ? ' · 成员已停用'
+                    : target?.status !== 'active'
+                      ? ' · 客户端不可用'
+                      : ''}
               </p>
               <Button
                 disabled={!target || (!allowed && !canGrant)}
