@@ -514,3 +514,49 @@
   margin-top: -6px;
   font-size: 13px;
 }
+
+.oidc-guide {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 14px;
+}
+.oidc-guide header,
+.guide-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.oidc-guide header span {
+  color: var(--accent);
+}
+.oidc-guide label,
+.guide-line {
+  margin-top: 8px;
+  font-weight: 600;
+}
+.oidc-guide select {
+  margin-top: 8px;
+  width: 100%;
+}
+.oidc-guide pre,
+.oidc-guide code {
+  font: 13px/1.6 var(--font-mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.oidc-guide pre {
+  padding: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin: 0;
+}
+.oidc-guide p {
+  margin: 0;
+  line-height: 1.65;
+  color: var(--text-2);
+}

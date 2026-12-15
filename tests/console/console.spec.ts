@@ -6,6 +6,8 @@ const origin = "https://console.example.test";
 const dist = resolve(process.env.AUTHOVA_CONSOLE_DIST || "console/web/dist");
 const app = {
   id: "one",
+  issuer: "https://auth.example.test/a/one",
+  app_key: "one",
   name: "测试应用",
   slug: "team-" + "a".repeat(50),
   status: "active",
@@ -38,6 +40,64 @@ async function mount(page: Page, authenticated: boolean) {
               },
             })
           : route.fulfill({ status: 401, json: { code: "unauthorized" } });
+      if (authenticated && pathname === "/bff/apps/one")
+        return route.fulfill({ json: app });
+      if (authenticated && pathname === "/bff/apps/one/clients")
+        return route.fulfill({
+          json: {
+            items: [
+              {
+                id: "client-one",
+                app_id: app.id,
+                name: "团队工作台",
+                client_id: "avc_example_team_workspace",
+                status: "active",
+                config_version: 1,
+                kind: "confidential",
+                grant_types: ["authorization_code"],
+                allowed_scopes: ["openid", "profile"],
+                redirect_uris: [
+                  "https://team.example.test/auth/callback",
+                  "https://workspace.example.test/auth/callback",
+                ],
+              },
+            ],
+            next_cursor: null,
+          },
+        });
+      if (authenticated && pathname === "/bff/organizations/team")
+        return route.fulfill({
+          json: {
+            app,
+            organization: {
+              id: "team",
+              name: "研发团队",
+              slug: "team",
+              identity_app_id: app.id,
+              status: "active",
+              config_version: 1,
+            },
+          },
+        });
+      if (authenticated && pathname === "/bff/organizations/team/members")
+        return route.fulfill({ json: { items: [], next_cursor: null } });
+      if (authenticated && pathname === "/bff/apps/one/users")
+        return route.fulfill({
+          json: {
+            items:
+              new URL(req.url()).searchParams.get("q") === "demo@example.test"
+                ? [
+                    {
+                      id: "example-member-01",
+                      app_id: app.id,
+                      display_name: "演示成员",
+                      status: "active",
+                    },
+                  ]
+                : [],
+            next_cursor: null,
+          },
+        });
       if (
         authenticated &&
         ["/bff/apps", "/bff/organizations"].includes(pathname)
@@ -106,6 +166,53 @@ for (const width of [375, 1280]) {
       await expect(
         page.getByRole("button", { name: "创建组织" }),
       ).toBeFocused();
+      expect(unexpected).toEqual([]);
+    },
+  );
+}
+
+for (const width of [375, 1280]) {
+  test(
+    "OIDC callback selection and member lookup at " + width + "px",
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 820 });
+      const unexpected = await mount(page, true);
+      await page.goto(origin + "/#/apps/one/clients");
+      const guide = page.getByRole("button", { name: "接入指南" });
+      await guide.click();
+      const dialog = page.getByRole("dialog");
+      const fits = () =>
+        dialog.evaluate((el) => el.scrollWidth <= el.clientWidth);
+      const copy = dialog.getByText("复制登录配置");
+      await expect(copy).toHaveCount(0);
+      const callback = "https://workspace.example.test/auth/callback";
+      await dialog.getByRole("combobox").selectOption(callback);
+      await expect(dialog.locator("pre")).toContainText(callback);
+      await expect(copy).toBeVisible();
+      expect(await fits()).toBe(true);
+      const pictures = process.env.AUTHOVA_CONSOLE_SCREENSHOTS;
+      if (pictures)
+        await page.screenshot({
+          animations: "disabled",
+          path: resolve(pictures, `guide-${width}.png`),
+        });
+      await page.keyboard.press("Escape");
+      await expect(guide).toBeFocused();
+      await page.goto(origin + "/#/organizations/team");
+      await page.getByRole("button", { name: "添加成员" }).click();
+      const search = dialog.getByRole("searchbox");
+      await search.fill("demo@example.test");
+      await search.press("Enter");
+      await dialog.getByLabel(/选择身份域/).selectOption("example-member-01");
+      expect(await fits()).toBe(true);
+      if (pictures)
+        await page.screenshot({
+          animations: "disabled",
+          path: resolve(pictures, `member-${width}.png`),
+        });
+      await dialog.getByText("核对变更").click();
+      await expect(dialog).toContainText("example-member-01");
+      await dialog.getByText("取消").click();
       expect(unexpected).toEqual([]);
     },
   );

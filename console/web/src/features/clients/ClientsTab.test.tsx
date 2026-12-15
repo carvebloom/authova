@@ -262,3 +262,60 @@ describe('ClientsTab', () => {
     expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument()
   })
 })
+
+describe('登录接入指南', () => {
+  it('多个回调需明确选择，复制配置仅含最小公开字段', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn(async (_value: string) => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const selected = 'https://server.example.com/cb?mode=web'
+    const client = {
+      ...publicClient,
+      kind: 'confidential',
+      redirect_uris: [...publicClient.redirect_uris, selected],
+      allowed_scopes: ['openid', 'email', 'profile', 'offline_access'],
+      client_secret: 'must-not-appear',
+    }
+    const { calls } = stubFetch(() => jsonResponse({ items: [client], next_cursor: null }))
+    renderClients()
+    await user.click(await screen.findByText('接入指南'))
+    expect(screen.queryByText('复制登录配置')).toBeNull()
+    await user.selectOptions(screen.getByRole('combobox'), selected)
+    await user.click(screen.getByText('复制登录配置'))
+    expect(JSON.parse(writeText.mock.calls[0]![0])).toEqual({
+      issuer: app.issuer,
+      client_id: client.client_id,
+      redirect_uri: selected,
+      response_type: 'code',
+      scope: 'openid profile',
+      token_endpoint_auth_method: 'client_secret_basic',
+      code_challenge_method: 'S256',
+    })
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(client.client_secret)
+    await user.click(screen.getByText('复制发现地址'))
+    expect(writeText).toHaveBeenLastCalledWith(app.issuer + '/.well-known/openid-configuration')
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByText('接入指南'))
+    expect(screen.queryByText('复制登录配置')).toBeNull()
+    expect(calls).toHaveLength(1)
+  })
+  it('仅对当前身份域的可用 OIDC 客户端提供接入配置', async () => {
+    const user = userEvent.setup()
+    const items = [
+      {},
+      { system: true },
+      { app_id: 'other' },
+      { status: 'disabled' },
+      { grant_types: ['client_credentials'] },
+      { allowed_scopes: ['email'] },
+      { redirect_uris: [] },
+    ].map((change, i) => ({ ...publicClient, id: String(i), client_id: 'id-' + i, ...change }))
+    stubFetch(() => jsonResponse({ items, next_cursor: null }))
+    renderClients()
+    await user.click(await screen.findByText('接入指南'))
+    const panel = screen.getByRole('dialog')
+    expect(panel).toHaveTextContent('"token_endpoint_auth_method": "none"')
+    expect(panel).toHaveTextContent('"scope": "openid"')
+    expect(panel).toHaveTextContent('"client_id": "id-0"')
+  })
+})

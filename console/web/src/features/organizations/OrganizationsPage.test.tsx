@@ -225,3 +225,47 @@ describe('组织管理', () => {
     expect(calls.every((c) => c.method === 'GET')).toBe(true)
   })
 })
+
+it('添加成员仅提交精确查找，过滤越域和停用账号，改查询立即清除上次选择', async () => {
+  const user = userEvent.setup()
+  const valid = { id: 'user-a', app_id: app.id, display_name: '待加入账号', status: 'active' }
+  const { calls } = stubFetch((c) => {
+    if (c.url.startsWith('/bff/apps/realm/users'))
+      return jsonResponse({
+        items: c.url.includes('q=')
+          ? [
+              valid,
+              { ...valid, id: 'b', app_id: 'other' },
+              { ...valid, id: 'c', status: 'disabled' },
+              { ...valid, id: 'd', admin_role: 'owner' },
+            ]
+          : [],
+        next_cursor: null,
+      })
+    if (c.url.includes('/members')) return jsonResponse({ items: [], next_cursor: null })
+    return jsonResponse({ organization: org, app })
+  })
+  show('/organizations/org')
+  await user.click(await screen.findByText('添加成员'))
+  const input = screen.getByRole('searchbox', { name: '查找身份域用户' })
+  await user.type(input, 'person{Enter}')
+  expect(screen.getByRole('alert')).toHaveTextContent('请输入完整邮箱')
+  expect(calls.some((c) => c.url.includes('q='))).toBe(false)
+  await user.type(input, '@example.test{Enter}')
+  const choice = await screen.findByRole('option', { name: /待加入账号/ })
+  await user.selectOptions(screen.getByLabelText(/选择身份域/), choice)
+  expect(screen.getByText('核对变更')).toBeEnabled()
+  const roles = screen.getByLabelText(/目录角色/)
+  await user.selectOptions(roles, 'owner')
+  expect(roles).toHaveValue('owner')
+  await user.type(input, 'x')
+  expect(roles).toHaveValue('member')
+  expect(roles).toBeDisabled()
+  expect(screen.getByText('核对变更')).toBeDisabled()
+  await user.click(screen.getByText('清除'))
+  expect(screen.getByText('核对变更')).toBeDisabled()
+  expect(calls.filter((c) => c.url.includes('q=')).map((c) => c.url)).toEqual([
+    expect.stringContaining('q=person%40example.test'),
+  ])
+  expect(calls.every((c) => c.method === 'GET')).toBe(true)
+})

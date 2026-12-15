@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { useSession } from '../session/useSession'
 import { useProtection } from '../../app/protectionState'
 import { ApiError } from '../../api/client'
-import { listUsers, listClients } from '../../api/endpoints'
+import { lookupUsers, validUserQuery } from '../users/userLookup'
+import { listClients } from '../../api/endpoints'
 import * as directory from '../../api/organizations'
 import type { Organization, Member, Role } from '../../api/organizations'
 import { useAsync } from '../../shared/hooks/useAsync'
@@ -378,7 +379,13 @@ function Members({ org }: { org: Organization }) {
       ))}
       <Pagination list={list} />
       {(adding || selected) && (
-        <MemberEditor org={org} person={selected} close={close} refresh={list.reload} />
+        <MemberEditor
+          members={list.items}
+          org={org}
+          person={selected}
+          close={close}
+          refresh={list.reload}
+        />
       )}
       {access && <Access org={org} person={access} close={() => setAccess(null)} />}
     </section>
@@ -386,30 +393,56 @@ function Members({ org }: { org: Organization }) {
 }
 
 function MemberEditor({
+  members,
   org,
   person,
   close,
   refresh,
 }: {
+  members: Member[]
   org: Organization
   person: Member | null
   close: () => void
   refresh: () => Promise<boolean>
 }) {
+  const [input, setInput] = useState('')
+  const [query, setQuery] = useState('')
+  const [invalid, setInvalid] = useState(false)
   const users = usePagedList(
-    org.identity_app_id,
-    (cursor) => listUsers(org.identity_app_id, { cursor, limit: 20 }),
+    JSON.stringify([org.identity_app_id, query]),
+    (cursor) => lookupUsers(org.identity_app_id, query, cursor),
     !person,
   )
-  const [user, setUser] = useState(person?.user_id ?? '')
   const [role, setRole] = useState<Role>((person?.role as Role) ?? 'member')
+  const [user, setUser] = useState(person?.user_id ?? '')
+  const searching = input.trim() !== query
+  const eligible = users.items.filter(
+    (item) =>
+      item.id &&
+      item.app_id === org.identity_app_id &&
+      item.status === 'active' &&
+      !item.admin_role,
+  )
+  const chosen = eligible.find((item) => item.id === user)
+  const existing = !person && members.some((member) => member.user_id === user)
+  // A previous choice of owner/admin must never carry over to a new account.
+  function selectUser(id: string) {
+    setUser(id)
+    setRole('member')
+  }
+  function search(event: FormEvent) {
+    event.preventDefault()
+    selectUser('')
+    const q = input.trim()
+    const valid = validUserQuery(q)
+    setInvalid(!valid)
+    if (!valid) return
+    if (q === query) void users.reload()
+    else setQuery(q)
+  }
   const [enabled, setEnabled] = useState(person?.status !== 'disabled')
   const [confirm, setConfirm] = useState(false)
-  const display = (
-    person?.display_name ??
-    users.items.find((item) => item.id === user && item.app_id === org.identity_app_id)
-      ?.display_name
-  )?.trim()
+  const display = (person?.display_name ?? chosen?.display_name)?.trim()
   if (confirm)
     return (
       <ReasonDialog
@@ -468,24 +501,71 @@ function MemberEditor({
           </div>
         ) : (
           <>
-            <label>
-              选择身份域内的普通用户
-              <select
+            <form className="search-bar" role="search" onSubmit={search}>
+              <input
+                type="search"
+                aria-label="查找身份域用户"
                 className="input"
-                value={user}
-                onChange={(event) => setUser(event.target.value)}
-              >
-                <option value="">请选择</option>
-                {users.items
-                  .filter((item) => item.app_id === org.identity_app_id && item.status === 'active')
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.display_name} · {item.id}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <Pagination list={users} />
+                placeholder="用户 ID、完整邮箱或手机号"
+                value={input}
+                aria-invalid={invalid}
+                onChange={(e) => {
+                  setInput(e.target.value)
+                  selectUser('')
+                  setInvalid(false)
+                }}
+              />
+              <Button type="submit">查找</Button>
+              {(query || input) && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setInput('')
+                    setQuery('')
+                    selectUser('')
+                    setInvalid(false)
+                  }}
+                >
+                  清除
+                </Button>
+              )}
+            </form>
+            {invalid && <p role="alert">请输入完整邮箱、用户 ID 或带国家码的手机号。</p>}
+            {!searching && (
+              <>
+                <label>
+                  选择身份域内的普通用户
+                  <select
+                    className="input"
+                    value={user}
+                    disabled={users.loading || !!users.error || !eligible.length}
+                    onChange={(event) => selectUser(event.target.value)}
+                  >
+                    <option value="">请选择</option>
+                    {eligible.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.display_name || '未设置昵称'} · {item.id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {existing && <p role="status">该账号已在成员列表中，请返回列表管理权限。</p>}
+                {chosen && (
+                  <div className="selected-user">
+                    <bdi>{chosen.display_name || '未设置昵称'}</bdi>
+                    <p className="mono">{chosen.id}</p>
+                  </div>
+                )}
+                {!users.loading && !users.error && !eligible.length && (
+                  <p role="status">
+                    {users.nextCursor
+                      ? '本页没有可选的普通用户，请加载更多。'
+                      : '没有匹配的在用普通账号。请先让对方在此身份域完成注册。'}
+                  </p>
+                )}
+                <Pagination list={users} />
+              </>
+            )}
           </>
         )}
         <label>
@@ -493,6 +573,7 @@ function MemberEditor({
           <select
             className="input"
             value={role}
+            disabled={!person && (!chosen || existing)}
             onChange={(event) => setRole(event.target.value as Role)}
           >
             {Object.entries(roles).map(([id, label]) => (
@@ -514,7 +595,11 @@ function MemberEditor({
         )}
         <Button
           variant="primary"
-          disabled={!user || (person?.role === role && enabled === (person.status === 'active'))}
+          disabled={
+            !user ||
+            (!person && (searching || !chosen || existing || !!users.error)) ||
+            (person?.role === role && enabled === (person.status === 'active'))
+          }
           onClick={() => setConfirm(true)}
         >
           核对变更

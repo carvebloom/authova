@@ -15,6 +15,7 @@ import { usePagedList } from '../../shared/hooks/usePagedList'
 import { formatTime, formatUnixSeconds, shortenId } from '../../shared/utils/format'
 import { type PendingCreate } from '../../shared/utils/idempotency'
 
+import { ClientSetup } from './ClientSetup'
 import { ClientFormDialog } from './ClientFormDialog'
 import { ClientSecretDialog } from './ClientSecretDialog'
 import { previousSecretLive } from './formModel'
@@ -124,11 +125,7 @@ export function ClientsTab() {
                   <th scope="col">类型</th>
                   <th scope="col">状态</th>
                   <th scope="col">创建时间</th>
-                  {canMutate ? (
-                    <th scope="col">
-                      <span className="visually-hidden">操作</span>
-                    </th>
-                  ) : null}
+                  <th scope="col">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -170,33 +167,32 @@ export function ClientsTab() {
                     <td data-label="创建时间" className="nowrap">
                       {formatTime(client.created_at)}
                     </td>
-                    {canMutate ? (
-                      <td data-label="操作" className="table-actions">
-                        {client.system ? null : (
-                          <>
-                            <Button size="sm" onClick={() => setEditing(client)}>
-                              编辑
-                            </Button>
-                            {client.kind === 'confidential' ? (
-                              <>
-                                <Button size="sm" onClick={() => setRotating(client)}>
-                                  轮换密钥
+                    <td data-label="操作" className="table-actions">
+                      <ClientSetup client={client} app={app} />
+                      {!canMutate || client.system ? null : (
+                        <>
+                          <Button size="sm" onClick={() => setEditing(client)}>
+                            编辑
+                          </Button>
+                          {client.kind === 'confidential' ? (
+                            <>
+                              <Button size="sm" onClick={() => setRotating(client)}>
+                                轮换密钥
+                              </Button>
+                              {previousSecretLive(client.previous_secret_expires_at) ? (
+                                <Button
+                                  size="sm"
+                                  variant="danger"
+                                  onClick={() => setRevokingId(client.client_id)}
+                                >
+                                  撤销旧密钥
                                 </Button>
-                                {previousSecretLive(client.previous_secret_expires_at) ? (
-                                  <Button
-                                    size="sm"
-                                    variant="danger"
-                                    onClick={() => setRevokingId(client.client_id)}
-                                  >
-                                    撤销旧密钥
-                                  </Button>
-                                ) : null}
-                              </>
-                            ) : null}
-                          </>
-                        )}
-                      </td>
-                    ) : null}
+                              ) : null}
+                            </>
+                          ) : null}
+                        </>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

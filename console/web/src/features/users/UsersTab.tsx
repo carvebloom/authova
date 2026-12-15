@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import * as api from '../../api/endpoints'
 import { usePagedList } from '../../shared/hooks/usePagedList'
 import { useAppContext } from '../../app/appContext'
 import { Button, IconButton } from '../../shared/components/Button'
@@ -9,9 +8,9 @@ import { EmptyState, Loading } from '../../shared/components/States'
 import { StatusBadge } from '../../shared/components/StatusBadge'
 import { LoadMore } from '../../shared/components/LoadMore'
 import { PageHeader } from '../../shared/components/PageHeader'
-import { E164_RE, EMAIL_RE, formatTime } from '../../shared/utils/format'
+import { formatTime } from '../../shared/utils/format'
 
-const identifier = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+import { validUserQuery, lookupUsers } from './userLookup'
 /**
  * 用户查询为服务端精确匹配（用户 ID / 完整邮箱 / E.164 手机号），不做模糊搜索；
  * 禁止全量加载后客户端过滤。格式不符的输入在本地拦截并说明原因。
@@ -21,16 +20,12 @@ export function UsersTab() {
   const [input, setInput] = useState(userSearch?.value ?? '')
   const [q, setQ] = useState(userSearch?.value ?? '')
   const [inputError, setInputError] = useState<string | null>(null)
-  const list = usePagedList(`users:${app.id}:${q}`, async (cursor) => {
-    if (!identifier.test(q)) return api.listUsers(app.id, { cursor, limit: 20, q: q || undefined })
-    const user = await api.getUser(app.id, q.toLowerCase())
-    return { items: [user], next_cursor: null }
-  })
+  const list = usePagedList(`users:${app.id}:${q}`, (cursor) => lookupUsers(app.id, q, cursor))
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault()
     const trimmed = input.trim()
-    if (trimmed && !identifier.test(trimmed) && !EMAIL_RE.test(trimmed) && !E164_RE.test(trimmed)) {
+    if (!validUserQuery(trimmed)) {
       setInputError('请输入用户 ID、完整邮箱地址，或 E.164 格式手机号（如 +8613800138000）')
       return
     }
