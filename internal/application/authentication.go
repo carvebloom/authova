@@ -417,7 +417,11 @@ func (s *Service) VerifyMFA(ctx context.Context, scope domain.Scope, flow, code 
 		return t.Audit(audit(scope.ID(), u.ID, "user.mfa", u.ID))
 	})
 }
-func (s *Service) Complete(ctx context.Context, scope domain.Scope, flow string) (handle string, err error) {
+func (s *Service) Complete(ctx context.Context, scope domain.Scope, flow string) (string, error) {
+	return s.complete(ctx, scope, flow, nil)
+}
+
+func (s *Service) complete(ctx context.Context, scope domain.Scope, flow string, prepare func(ports.AppTx, *domain.Flow) error) (handle string, err error) {
 	handle = secure.Random(32)
 	err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, e := t.Flow(flow, true)
@@ -426,6 +430,11 @@ func (s *Service) Complete(ctx context.Context, scope domain.Scope, flow string)
 		}
 		if e = s.LiveFlow(f); e != nil {
 			return e
+		}
+		if prepare != nil {
+			if e = prepare(t, &f); e != nil {
+				return e
+			}
 		}
 		if f.Step != "consent" || f.UserID == "" {
 			return domain.ErrForbidden

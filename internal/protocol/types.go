@@ -47,6 +47,7 @@ func dependency(ctx context.Context, e error) error {
 }
 
 type Request struct {
+	AllowOrganizationLogin                                               bool `json:",omitempty"`
 	OrganizationAdmission                                                *domain.OrganizationAdmission
 	AgentGrantExpires                                                    int64
 	AgentInstallationID, AgentGrantID                                    string

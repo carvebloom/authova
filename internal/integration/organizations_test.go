@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -276,6 +277,7 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 		if !copyFixture.active(tok.Access) {
 			t.Fatal("organization token initially inactive")
 		}
+		checkTeamLogin(t, ctx, &copyFixture, &denied, provider, base+"/members/"+user.ID, patch)
 		heldCode, heldVerifier := copyFixture.code()
 		// Revocation fences both an already-issued code and its access/refresh authority.
 		patch(admitPath, map[string]any{"status": "revoked", "config_version": 1, "reason": "revoke synthetic RP"}, 200)
@@ -395,4 +397,117 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 		}
 
 	})
+}
+
+func checkTeamLogin(t *testing.T, ctx context.Context, source, target *fixture, provider *coreoidc.Provider, memberPath string, patch func(string, any, int)) {
+	t.Helper()
+	if offer := openTeamLogin(t, target, ""); offer.binding != "" {
+		t.Fatal("unadmitted RP offered account reuse")
+	}
+	otherPath := memberPath + "/clients/" + target.client.ClientID
+	patch(otherPath, map[string]any{"status": "active", "config_version": 0, "reason": "second RP for organization login"}, 200)
+	for _, extra := range []string{"prompt=login", "max_age=0", "login_hint=other", "scope=openid+offline_access"} {
+		if offer := openTeamLogin(t, target, extra); offer.binding != "" {
+			t.Fatal("explicit authentication request offered reuse", extra)
+		}
+	}
+	offer := openTeamLogin(t, target, "")
+	if offer.binding == "" {
+		t.Fatal("missing organization login offer")
+	}
+	otherTab := openTeamLogin(t, target, "")
+	altered := offer
+	altered.binding += "x"
+	altered.submit(t, target, 400)
+	link := offer.submit(t, target, 302)
+	offer.submit(t, target, 403)    // consumed flow
+	otherTab.submit(t, target, 400) // the browser now carries a different session
+	if link.Query().Get("state") != "team-state" {
+		t.Fatal("missing organization login state")
+	}
+	status, secondToken := target.exchange(link.Query().Get("code"), offer.verifier)
+	if status != 200 || !target.active(secondToken.Access) {
+		t.Fatalf("second RP exchange status %d", status)
+	}
+	if _, e := provider.Verifier(&coreoidc.Config{ClientID: target.client.ClientID}).Verify(ctx, secondToken.ID); e != nil {
+		t.Fatal("second RP signature or audience mismatch")
+	}
+	if offer := openTeamLogin(t, target, ""); offer.binding != "" {
+		t.Fatal("same RP offered cross-client login")
+	}
+	stale := openTeamLogin(t, source, "")
+	if stale.binding == "" {
+		t.Fatal("missing reverse consent")
+	}
+	patch(otherPath, map[string]any{"status": "revoked", "config_version": 1, "reason": "withdraw source before consent"}, 200)
+	stale.submit(t, source, 400)
+	if target.active(secondToken.Access) {
+		t.Fatal("revoked source token active")
+	}
+}
+
+type teamLoginOffer struct{ flow, csrf, binding, verifier string }
+
+func openTeamLogin(t *testing.T, f *fixture, extra string) teamLoginOffer {
+	t.Helper()
+	verifier := secure.Random(32)
+	hash := sha256.Sum256([]byte(verifier))
+	q, err := url.ParseQuery(extra)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q.Set("client_id", f.client.ClientID)
+	q.Set("redirect_uri", f.server.URL+"/test-callback")
+	q.Set("response_type", "code")
+	if !q.Has("scope") {
+		q.Set("scope", "openid profile")
+	}
+	q.Set("state", "team-state")
+	q.Set("nonce", "team-nonce")
+	q.Set("code_challenge", base64.RawURLEncoding.EncodeToString(hash[:]))
+	q.Set("code_challenge_method", "S256")
+	resp, err := f.http.Get(f.app1.Issuer + "/authorize?" + q.Encode())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	page, err := io.ReadAll(resp.Body)
+	csrf := csrfPattern.FindSubmatch(page)
+	if err != nil || resp.StatusCode != 200 || len(csrf) != 2 || !bytes.Contains(page, []byte("/password")) {
+		t.Fatalf("login page status %d", resp.StatusCode)
+	}
+	offer := teamLoginOffer{flow: resp.Request.URL.String(), csrf: string(csrf[1]), verifier: verifier}
+	if match := regexp.MustCompile(`name="binding" value="([^"]+)"`).FindSubmatch(page); len(match) == 2 {
+		if !bytes.Contains(page, []byte(f.client.ClientID)) || !bytes.Contains(page, []byte("读取基本资料")) {
+			t.Fatal("missing target consent details")
+		}
+		offer.binding = string(match[1])
+	}
+	return offer
+}
+func (o teamLoginOffer) submit(t *testing.T, f *fixture, want int) *url.URL {
+	t.Helper()
+	body := url.Values{"_csrf": {o.csrf}, "binding": {o.binding}}
+	req, err := http.NewRequest("POST", o.flow+"/organization-login", strings.NewReader(body.Encode()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Origin", f.server.URL)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := f.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != want {
+		t.Fatalf("organization login status %d want %d", resp.StatusCode, want)
+	}
+	if want != 302 {
+		return nil
+	}
+	u, err := resp.Location()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
 }

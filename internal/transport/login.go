@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/carvebloom/authova/internal/application"
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
 	"github.com/carvebloom/authova/internal/secure"
@@ -37,6 +38,7 @@ var loginAssetVersion = func() string {
 }()
 
 type loginPage struct {
+	OrganizationLogin                     application.OrganizationLogin
 	ClientName, ClientID, ReturnOrigin    string
 	Audiences                             []string
 	EmailAvailable, PhoneAvailable        bool
@@ -138,6 +140,8 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 	if c, e := r.Cookie("av_flow_" + id); e == nil {
 		cookieValue = c.Value
 	}
+	var offer application.OrganizationLogin
+	var browserHandle string
 	newCookie := ""
 	e := s.Service.Store.App(r.Context(), scope, r.Method == "GET", func(t ports.AppTx) error {
 		var e error
@@ -170,6 +174,15 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		client, clientErr := t.Client(f.ClientID)
 		if clientErr != nil {
 			return clientErr
+		}
+		if cookie, err := r.Cookie("av_session_" + app.Key); err == nil {
+			browserHandle = cookie.Value
+			if r.Method == "GET" && f.Step == domain.StepChoose {
+				offer, e = s.Service.OrganizationLogin(t, scope, f, browserHandle)
+				if e != nil && !errors.Is(e, domain.ErrNotFound) && !errors.Is(e, domain.ErrForbidden) && !errors.Is(e, domain.ErrUnauthenticated) {
+					return e
+				}
+			}
 		}
 		systemClient = client.System
 		clientName = client.Name
@@ -216,6 +229,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		s.cookie(w, "av_flow_"+id, newCookie, "/a/"+app.Key, 600)
 	}
 	page := loginPage{NeedsMFASetup: needsMFASetup, App: app, Flow: flowPresentation{Step: f.Step}, Connections: presentConnections(connections), ChallengeID: f.ChallengeID, CSRF: f.CSRF, Base: "/a/" + app.Key + "/ui/flows/" + id}
+	page.OrganizationLogin = offer
 	page.ClientName, page.ClientID = clientName, f.ClientID
 	page.EmailAvailable, page.PhoneAvailable = s.EmailConfigured, s.PhoneConfigured
 	if agent.ID != "" {
@@ -284,7 +298,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		meta.Action = "authentication.request"
 		meta.Success = true
 		switch action {
-		case "password", "challenges", "verify", "mfa", "recovery", "mfa-replace-confirm", "register", "reset", "complete", "enroll", "confirm":
+		case "password", "challenges", "verify", "mfa", "recovery", "mfa-replace-confirm", "register", "reset", "organization-login", "complete", "enroll", "confirm":
 			meta.Action = "authentication." + action
 		}
 	}
@@ -353,9 +367,13 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 			return
 		}
 		page.RecoveryCodes, e = s.Service.ConfirmMFAReplacement(r.Context(), scope, id, r.Form.Get("code"))
-	case "complete":
+	case "complete", "organization-login":
 		var handle string
-		handle, e = s.Service.Complete(r.Context(), scope, id)
+		if action == "organization-login" {
+			handle, e = s.Service.CompleteOrganizationLogin(r.Context(), scope, id, browserHandle, r.PostForm.Get("binding"))
+		} else {
+			handle, e = s.Service.Complete(r.Context(), scope, id)
+		}
 		if e == nil {
 			s.cookie(w, "av_session_"+app.Key, handle, "/a/"+app.Key, 30*24*3600)
 			http.Redirect(w, r, "/a/"+app.Key+"/authorize/callback?id="+url.QueryEscape(id), http.StatusSeeOther)
@@ -480,6 +498,8 @@ func loginActionMessage(action string, step domain.FlowStep, err error) string {
 		return "登录状态已变化，请返回应用重新登录。"
 	}
 	switch action {
+	case "organization-login":
+		return "近期登录或项目权限已变化，请重新登录。"
 	case "complete":
 		if step == domain.StepConsent && errors.Is(err, domain.ErrForbidden) {
 			return "未能授权登录。请确认选择了正确的账号，或联系管理员核对项目准入和登录策略，再从应用重新登录。"

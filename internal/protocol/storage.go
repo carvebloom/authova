@@ -83,6 +83,12 @@ func (s *Storage) CreateAuthRequest(ctx context.Context, a *oidc.AuthRequest, us
 	}
 	id := secure.Random(32)
 	r := &Request{ID: id, ClientID: a.ClientID, RedirectURI: a.RedirectURI, State: a.State, Nonce: a.Nonce, Scopes: a.Scopes, Audiences: c.Audiences, CodeChallenge: a.CodeChallenge, CodeMethod: a.CodeChallengeMethod, ResponseMode: a.ResponseMode}
+	// Only unconstrained, interactive OIDC requests can offer a recent
+	// team login. Persist the decision inside the sealed authorization flow.
+	r.AllowOrganizationLogin = !isAgent && !c.System && user == "" &&
+		len(a.Prompt) == 0 && a.MaxAge == nil && a.IDTokenHint == "" && a.LoginHint == "" &&
+		len(a.ACRValues) == 0 && a.RequestParam == "" &&
+		slices.Contains(a.Scopes, "openid") && !slices.Contains(a.Scopes, "offline_access")
 	if isAgent {
 		r.AgentInstallationID = install.ID
 		r.AgentGrantExpires = min(install.Expires, s.Service.Now().Unix()+aInfo.GrantTTL)

@@ -16,6 +16,29 @@ merge identities: persist an exact `(issuer, subject)` identity and explicitly
 assign local application permissions. No groups or system-admin claims are
 implicitly exposed to consumers.
 
+## Team sign-in across projects
+
+For example, register the issue tracker and the documentation site as two
+different clients under the same organization App. Admit the member to both
+clients. Each site keeps its own callback, client ID and local permissions.
+Send the browser to the normal authorization endpoint with S256 PKCE,
+`scope=openid profile`, a fresh state and nonce. No extra API or shared RP
+cookie is required. Never forward an Authova cookie to another site.
+
+For up to ten minutes after a password login, the second site can offer the
+recent account on Authova's hosted page. The user must confirm the destination
+and scopes. The server checks both admissions again on confirmation, then issues
+an independent session with the original authentication time. Signing in at
+the second site changes the current browser session. An older tab must start
+again if its session or admission versions changed.
+
+This shortcut is limited to ordinary members with a display name. It is not
+offered across Apps, for MFA-protected accounts, administrators, Agents,
+offline access, explicit prompts, max_age, account hints or requested ACRs.
+Use `prompt=login` to require an interactive login. Silent authorization
+(`prompt=none`) still returns `login_required`. Logging out of one RP does
+not terminate the other site's local session.
+
 ## SPA CORS
 
 On discovery, JWKS, token, revocation and UserInfo endpoints, a cross-origin
