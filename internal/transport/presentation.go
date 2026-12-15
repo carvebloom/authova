@@ -44,6 +44,7 @@ func presentUser(u domain.User) userPresentation {
 type flowPresentation struct{ Step domain.FlowStep }
 
 type accountPresentation struct {
+	Team                             bool
 	PasskeyEnabled, PasskeyAvailable bool
 	App                              domain.App
 	User                             userPresentation

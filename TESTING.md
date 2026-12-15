@@ -45,6 +45,7 @@ Go 错误 v1.0.1 和 MySQL 优先的更严格规则继续适用，分别见
 
 | 所属范围 | 实际发现与可见性 |
 | --- | --- |
+| `sdk/login/` | Go 登录 SDK，浏览器绑定与回调输入归 unit，真实签名交换随 `TestTeamInvitationAndSDK` 归 database |
 | `cmd/`、`internal/` | Go 同目录 `*_test.go`；领域/用例、存储、协议、传输与 Worker。跨包真实集成位于 `internal/integration` |
 | `console/cmd/`、`console/internal/` | BFF、会话/CSRF/代理与 TLS 配置；不接触 Core DB/主密钥 |
 | `contracts/{sdk,mcpquery,cmd,examples}/` | SDK wire、Agent/Query、编译 CLI 与 MCP；不通过导入服务端 internal 绕过公共合同 |
@@ -72,7 +73,7 @@ Python 的 `scripts/tests/go-errors.py` 是启动真实 DB 的 **runner**，不�
 
 基线 `55484837ca46998fab9c99ee56f2f0d548ba25ef`：130 个 Go 测试文件，32 个含测试包；
 词法发现 240 个非 contractcombo 顶层 Test，另 3 个 tagged Test。
-本次未增删 Go 用例。Console Web 的 33 个文件、Playwright 的 4 个文件在改造前后相同。
+以下为该历史基线，当前用例以 `make test-discover` 为准。Console Web 的 33 个文件、Playwright 的 4 个文件在改造前后相同。
 
 新增 `scripts/test_profiles.py --list` 的词法选集：
 
@@ -101,7 +102,7 @@ Go 按 `go.mod` 固定 1.27.5；CI setup-go 读取该文件。Node CI 固定 26�
 | 逻辑层级 | 实际命令 | 依赖/范围/预期 | CI 对应 |
 | --- | --- | --- | --- |
 | source discovery | `make test-discover` | 只读 4 个 Go profile；不是行为测试 | checks |
-| unit | `make test-unit` | 上述 11 包 + Python 纯测试（`PYTHON_UNIT_FILES`）；进程内 fake、自有临时文件，无 listener/DB/容器 | checks 的旧完整 Go race + Python discover 覆盖同一范围 |
+| unit | `make test-unit` | 当前 unit 包 + Python 纯测试（`PYTHON_UNIT_FILES`）；进程内 fake、自有临时文件，无 listener/DB/容器 | checks 的旧完整 Go race + Python discover 覆盖同一范围 |
 | component | `make test-component` | 19 个 Go 包 + Python discover + Console Vitest；自有 httptest/SMTP listener、短 CLI/MCP 子进程，不启动 DB/Docker | checks + console-and-generation |
 | Python 单独 | `make test-python` | 全部 `scripts/tests/test_*.py`；纯逻辑与受控短子进程混合，保守归 component | checks，替代固定单文件命令 |
 | Web 单独 | `make test-web` | 按 Vitest 选集；maxWorkers=2，未配 passWithNoTests | console-and-generation |

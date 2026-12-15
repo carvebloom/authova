@@ -248,10 +248,10 @@ func (s *Storage) requestToken(ctx context.Context, r op.TokenRequest, family st
 			return tok, e
 		}
 		if a.RequireMFA && session.MFATime == 0 {
-			return tok, domain.ErrUnauthenticated
+			return tok, oidc.ErrInvalidGrant().WithDescription("session no longer valid")
 		}
 		if tok.Subject != u.ID || session.UserID != u.ID || u.Status != "active" || session.Status != "active" || session.Epoch != u.Epoch || session.ExpiresAt.Unix() <= time.Now().Unix() {
-			return tok, domain.ErrUnauthenticated
+			return tok, oidc.ErrInvalidGrant().WithDescription("session no longer valid")
 		}
 		tok.Epoch = u.Epoch
 	}

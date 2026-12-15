@@ -4,6 +4,9 @@ import { useSession } from '../session/useSession'
 import { useProtection } from '../../app/protectionState'
 import { ApiError } from '../../api/client'
 import { lookupUsers, validUserQuery } from '../users/userLookup'
+import { ProjectOverview } from './ProjectOverview'
+import { projectClients } from './projectClients'
+import type { Client } from '../../api/types'
 import { listClients } from '../../api/endpoints'
 import * as directory from '../../api/organizations'
 import type { Organization, Member, Role } from '../../api/organizations'
@@ -278,7 +281,12 @@ function Detail({ id }: { id: string }) {
               <Icon name="chevron-right" />
             </Link>
           </nav>
-          <p>组织角色只管理团队身份。业务系统的操作权限由各项目单独分配。</p>
+          <p>
+            组织角色不授予业务系统权限。已获准的组织所有者或管理员可从项目登录后，在账号安全页邀请普通成员。
+          </p>
+          {active && app.issuer && (
+            <CopyButton value={app.issuer + '/ui/account/team'} label="复制团队管理入口" />
+          )}
         </aside>
       </div>
       <ReasonDialog
@@ -314,6 +322,9 @@ function Members({ org }: { org: Organization }) {
   const [selected, setSelected] = useState<Member | null>(null)
   const [adding, setAdding] = useState(false)
   const [access, setAccess] = useState<Member | null>(null)
+  const [overview, setOverview] = useState(false)
+  const [project, setProject] = useState<Client | null>(null)
+  const [revision, setRevision] = useState(0)
   const close = () => {
     setSelected(null)
     setAdding(false)
@@ -324,60 +335,86 @@ function Members({ org }: { org: Organization }) {
         level={2}
         title="成员与准入"
         actions={
-          <Button icon="plus" variant="primary" onClick={() => setAdding(true)}>
-            添加成员
-          </Button>
+          <>
+            <Button aria-pressed={overview} onClick={() => setOverview(!overview)}>
+              {overview ? '返回成员' : '项目总览'}
+            </Button>
+            <Button icon="plus" variant="primary" onClick={() => setAdding(true)}>
+              添加成员
+            </Button>
+          </>
         }
       />
-      {!!list.items.length && (
-        <DirectorySearch
-          label="搜索成员"
-          hint="昵称、用户 ID 或角色"
-          value={query}
-          change={setQuery}
-          shown={people.length}
-          total={list.items.length}
-          more={!!list.nextCursor}
-        />
-      )}
-      {!people.length && !list.loading && !list.error && (
-        <EmptyState
-          title={list.items.length ? '没有匹配的成员' : '暂无成员'}
-          hint={
-            list.items.length
-              ? list.nextCursor
-                ? '可加载更多成员后再试。'
-                : '换个关键词或清除筛选。'
-              : '先添加成员，再为成员开放指定项目。'
-          }
-        />
-      )}
-      {people.map((person) => (
-        <div key={person.id} className="member-row">
-          <span className="tile" aria-hidden="true">
-            {Array.from(person.display_name?.trim() || '')[0] || <Icon name="users" />}
-          </span>
-          <div className="member-info">
-            <Link to={'/apps/' + org.identity_app_id + '/users/' + person.user_id}>
-              <bdi>{person.display_name?.trim() || '未设置昵称'}</bdi>
-            </Link>
-            <span>
-              {roles[person.role as Role]} <StatusBadge status={person.status} />
-            </span>
-            <div className="member-id">
-              <span className="mono">{person.user_id}</span>
-              <CopyButton value={person.user_id} label="复制用户 ID" />
+      {overview ? (
+        <>
+          <ProjectOverview
+            org={org}
+            members={list.items}
+            more={!!list.nextCursor}
+            loading={list.loadingMore}
+            load={list.loadMore}
+            revision={revision}
+            review={(person, client) => {
+              setProject(client)
+              setAccess(person)
+            }}
+          />
+          {list.error && <ErrorNotice error={list.error} onRetry={list.reload} />}
+          {list.loadMoreError && <ErrorNotice error={list.loadMoreError} />}
+        </>
+      ) : (
+        <>
+          {!!list.items.length && (
+            <DirectorySearch
+              label="搜索成员"
+              hint="昵称、用户 ID 或角色"
+              value={query}
+              change={setQuery}
+              shown={people.length}
+              total={list.items.length}
+              more={!!list.nextCursor}
+            />
+          )}
+          {!people.length && !list.loading && !list.error && (
+            <EmptyState
+              title={list.items.length ? '没有匹配的成员' : '暂无成员'}
+              hint={
+                list.items.length
+                  ? list.nextCursor
+                    ? '可加载更多成员后再试。'
+                    : '换个关键词或清除筛选。'
+                  : '先添加成员，再为成员开放指定项目。'
+              }
+            />
+          )}
+          {people.map((person) => (
+            <div key={person.id} className="member-row">
+              <span className="tile" aria-hidden="true">
+                {Array.from(person.display_name?.trim() || '')[0] || <Icon name="users" />}
+              </span>
+              <div className="member-info">
+                <Link to={'/apps/' + org.identity_app_id + '/users/' + person.user_id}>
+                  <bdi>{person.display_name?.trim() || '未设置昵称'}</bdi>
+                </Link>
+                <span>
+                  {roles[person.role as Role]} <StatusBadge status={person.status} />
+                </span>
+                <div className="member-id">
+                  <span className="mono">{person.user_id}</span>
+                  <CopyButton value={person.user_id} label="复制用户 ID" />
+                </div>
+              </div>
+              <div className="page-actions">
+                <Button variant="ghost" onClick={() => setSelected(person)}>
+                  管理成员
+                </Button>
+                <Button onClick={() => setAccess(person)}>项目准入</Button>
+              </div>
             </div>
-          </div>
-          <div className="page-actions">
-            <Button variant="ghost" onClick={() => setSelected(person)}>
-              管理成员
-            </Button>
-            <Button onClick={() => setAccess(person)}>项目准入</Button>
-          </div>
-        </div>
-      ))}
-      <Pagination list={list} />
+          ))}
+          <Pagination list={list} />
+        </>
+      )}
       {(adding || selected) && (
         <MemberEditor
           members={list.items}
@@ -387,7 +424,18 @@ function Members({ org }: { org: Organization }) {
           refresh={list.reload}
         />
       )}
-      {access && <Access org={org} person={access} close={() => setAccess(null)} />}
+      {access && (
+        <Access
+          org={org}
+          person={access}
+          project={project}
+          close={() => {
+            setAccess(null)
+            setProject(null)
+            setRevision((n) => n + 1)
+          }}
+        />
+      )}
     </section>
   )
 }
@@ -609,23 +657,30 @@ function MemberEditor({
   )
 }
 
-function Access({ org, person, close }: { org: Organization; person: Member; close: () => void }) {
-  const clients = usePagedList(org.identity_app_id, (cursor) =>
-    listClients(org.identity_app_id, { cursor, limit: 20 }),
+function Access({
+  org,
+  person,
+  close,
+  project,
+}: {
+  org: Organization
+  person: Member
+  close: () => void
+  project: Client | null
+}) {
+  const clients = usePagedList(
+    org.identity_app_id,
+    (cursor) => listClients(org.identity_app_id, { cursor, limit: 20 }),
+    !project,
   )
-  const [client, setClient] = useState('')
+  const [client, setClient] = useState(project?.client_id ?? '')
   const [confirm, setConfirm] = useState(false)
   const admission = useAsync(client, () =>
     client ? directory.getAdmission(person, client) : Promise.resolve(null),
   )
   const current = admission.data
   const allowed = current?.status === 'active'
-  const eligible = clients.items.filter(
-    (item) =>
-      item.app_id === org.identity_app_id &&
-      !item.system &&
-      item.grant_types.includes('authorization_code'),
-  )
+  const eligible = projectClients(project ? [project] : clients.items, org)
   const target = eligible.find((item) => item.client_id === client)
   const canGrant =
     person.status === 'active' && org.status === 'active' && target?.status === 'active'
@@ -687,6 +742,7 @@ function Access({ org, person, close }: { org: Organization; person: Member; clo
           <select
             className="input"
             value={client}
+            disabled={!!project}
             onChange={(event) => setClient(event.target.value)}
           >
             <option value="">选择项目客户端</option>
@@ -703,7 +759,7 @@ function Access({ org, person, close }: { org: Organization; person: Member; clo
             <code>{target.client_id}</code>
           </div>
         )}
-        <Pagination list={clients} />
+        {!project && <Pagination list={clients} />}
         {!clients.loading && !clients.error && !eligible.length && !clients.nextCursor && (
           <p>
             没有可选的授权码客户端。

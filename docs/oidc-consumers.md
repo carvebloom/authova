@@ -79,3 +79,49 @@ refresh rotation/revocation, and cross-App CORS rejection. Consumer-side signatu
 state/nonce/issuer/audience and permission tests belong to each RP. A browser that
 does not trust the deployment CA must fail; neither verification bypasses nor
 automatic system trust changes are part of this integration.
+
+## Go BFF
+
+Use `github.com/carvebloom/authova/sdk/login` in a confidential server app.
+Create one long-lived client at startup. Pass the exact issuer from Console, the
+client ID, the secret from private storage and the registered HTTPS callback.
+For a team project set the expected organization ID explicitly.
+
+```go
+rp, err := login.New(ctx, login.Config{
+    Issuer: issuer, ClientID: clientID, ClientSecret: secret,
+    RedirectURI: callbackURL, OrganizationID: teamID,
+})
+if err != nil { return err }
+
+mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
+    location, binding, err := rp.Begin()
+    if err != nil { http.Error(w, "Try later", 503); return }
+    http.SetCookie(w, binding)
+    http.Redirect(w, r, location, http.StatusFound)
+})
+mux.HandleFunc("GET /auth/callback", func(w http.ResponseWriter, r *http.Request) {
+    w.Header().Set("Cache-Control", "no-store")
+    w.Header().Set("Referrer-Policy", "no-referrer")
+    id, err := rp.Finish(r.Context(), r)
+    if err != nil { http.Error(w, "Sign in again", 401); return }
+    http.SetCookie(w, &http.Cookie{Name: login.CookieName, Path: "/",
+        Secure: true, HttpOnly: true, MaxAge: -1})
+    // Application hook: require a permitted local identity, rotate the
+    // session ID, and expire the session no later than id.ExpiresAt.
+    startLocalSession(w, r, id)
+})
+```
+
+The helper requests only `openid`, uses S256 and client_secret_basic, and
+checks the signed ID token and access-token hash. It returns identity fields
+without exposing tokens to the browser. Bind local permissions to
+`(id.Issuer, id.Subject)`. Disable callback query logging. Set a bounded local
+session lifetime and handle logout independently.
+
+Use one RP per browser host with this helper. Its host-only cookie tracks the
+latest login on that host. The 1,024 pending bindings live in process memory
+for up to ten minutes. A restart or a callback routed to another replica
+requires a new login. Use sticky routing or your own shared OIDC transaction
+store for multiple instances. For a public SPA use a public OIDC client
+instead. Never bundle a confidential client secret into frontend code.

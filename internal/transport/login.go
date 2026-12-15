@@ -38,6 +38,8 @@ var loginAssetVersion = func() string {
 }()
 
 type loginPage struct {
+	AllSessions                           bool
+	Team                                  bool
 	OrganizationLogin                     application.OrganizationLogin
 	ClientName, ClientID, ReturnOrigin    string
 	Audiences                             []string
@@ -141,6 +143,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		cookieValue = c.Value
 	}
 	var offer application.OrganizationLogin
+	var team bool
 	var browserHandle string
 	newCookie := ""
 	e := s.Service.Store.App(r.Context(), scope, r.Method == "GET", func(t ports.AppTx) error {
@@ -182,6 +185,13 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 				if e != nil && !errors.Is(e, domain.ErrNotFound) && !errors.Is(e, domain.ErrForbidden) && !errors.Is(e, domain.ErrUnauthenticated) {
 					return e
 				}
+			}
+		}
+		if !client.System {
+			if o, err := t.Organization(); err == nil {
+				team = o.Status == "active"
+			} else if !errors.Is(err, domain.ErrNotFound) {
+				return err
 			}
 		}
 		systemClient = client.System
@@ -229,6 +239,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		s.cookie(w, "av_flow_"+id, newCookie, "/a/"+app.Key, 600)
 	}
 	page := loginPage{NeedsMFASetup: needsMFASetup, App: app, Flow: flowPresentation{Step: f.Step}, Connections: presentConnections(connections), ChallengeID: f.ChallengeID, CSRF: f.CSRF, Base: "/a/" + app.Key + "/ui/flows/" + id}
+	page.Team = team && agent.ID == ""
 	page.OrganizationLogin = offer
 	page.ClientName, page.ClientID = clientName, f.ClientID
 	page.EmailAvailable, page.PhoneAvailable = s.EmailConfigured, s.PhoneConfigured
@@ -369,7 +380,9 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		page.RecoveryCodes, e = s.Service.ConfirmMFAReplacement(r.Context(), scope, id, r.Form.Get("code"))
 	case "complete", "organization-login":
 		var handle string
-		if action == "organization-login" {
+		if code := strings.TrimSpace(r.PostForm.Get("invitation")); action == "complete" && code != "" {
+			handle, e = s.Service.AcceptInvitation(r.Context(), scope, id, code)
+		} else if action == "organization-login" {
 			handle, e = s.Service.CompleteOrganizationLogin(r.Context(), scope, id, browserHandle, r.PostForm.Get("binding"))
 		} else {
 			handle, e = s.Service.Complete(r.Context(), scope, id)
@@ -466,6 +479,20 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, app domain.App, 
 		if e != nil {
 			return e
 		}
+		switch r.PostForm.Get("scope") {
+		case "all":
+			u.Epoch++
+			if e = t.PutUser(u); e != nil {
+				return e
+			}
+			if e = t.RevokeSessions(u.ID); e != nil {
+				return e
+			}
+			return t.Audit(event(app.ID, u.ID, "session.logout_all", u.ID))
+		case "", "current":
+		default:
+			return domain.ErrInvalid
+		}
 		session.Status = "revoked"
 		if e = t.PutSession(session); e != nil {
 			return e
@@ -478,7 +505,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, app domain.App, 
 	}
 	s.cookie(w, "av_session_"+app.Key, "", "/a/"+app.Key, -1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	loginTemplate.Execute(w, loginPage{App: app, Flow: flowPresentation{Step: "signed_out"}})
+	loginTemplate.Execute(w, loginPage{App: app, Flow: flowPresentation{Step: "signed_out"}, AllSessions: r.PostForm.Get("scope") == "all"})
 }
 
 // The rendered form follows the newly persisted flow after each POST, rather

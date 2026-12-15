@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 
 	"github.com/carvebloom/authova/internal/domain"
@@ -46,6 +47,12 @@ func (s *Service) organizationLogin(t ports.AppTx, scope domain.Scope, f domain.
 	}
 	if app.RequireMFA || !app.AuthenticationPolicy().PasswordLoginEnabled {
 		return empty, session, domain.ErrForbidden
+	}
+	// App administrator grants live outside the stored user payload.
+	if _, e := t.AdminRole(u.ID); e == nil {
+		return empty, session, domain.ErrForbidden
+	} else if !errors.Is(e, domain.ErrNotFound) {
+		return empty, session, e
 	}
 	var proofs [2]domain.OrganizationAdmission
 	for i, id := range []string{session.ClientID, f.ClientID} {

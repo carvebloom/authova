@@ -19,7 +19,7 @@ UNIT = frozenset({
     "internal/application", "internal/config", "internal/diagnostic", "internal/domain",
     "internal/federation", "internal/migrations", "internal/protojsoncompat",
     "internal/resource", "internal/schemaplan", "internal/securityevents",
-    "console/internal/diagnostic",
+    "console/internal/diagnostic", "sdk/login",
 })
 DATABASE = frozenset({"internal/integration", "internal/storage/sqlstore"})
 # These cases need an explicitly owned Valkey fixture, not the component profile.
@@ -53,6 +53,7 @@ INTEGRATION_CASES = frozenset({
     "TestDatabases", "TestProductionTLS", "TestReadOnlyAgentQueries", "TestEntBoundTransactions",
     "TestAgentConcurrentRefreshReplay", "TestAgentRecoveryQuarantine", "TestCredentialWriteConcurrency",
     "TestIdentityRecoveryLifecycle", "TestOrganizationDirectoryAndOIDCLifecycle",
+    "TestTeamInvitationAndSDK", "TestOperatorMFARecovery",
 })
 PASSWORD_STORAGE_CASES = frozenset({"TestPlatformPasswordStorage", "TestPlatformPasswordReproofStorage"})
 PYTHON_UNIT_FILES = ("test_local_test.py", "test_test_profiles.py")
@@ -157,7 +158,7 @@ def valid_safe_summary(value, selected, profile, dialect):
 def source_tests(root=ROOT, contract=False):
     """Lexical inventory, NOT Go compiler/build-tag or runtime verification."""
     result = {}
-    for base in ("cmd", "internal", "console", "contracts"):
+    for base in ("cmd", "internal", "console", "contracts", "sdk"):
         for directory, dirs, files in os.walk(root / base):
             dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in {"node_modules", "vendor", "dist"})
             for name in sorted(files):

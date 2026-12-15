@@ -23,14 +23,25 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 		problem(w, r, domain.ErrUnauthenticated)
 		return
 	}
+	base := "/a/" + a.Key + "/ui/account"
+	if r.URL.Path == base+"/team" {
+		s.team(w, r, a, scope, cookie.Value)
+		return
+	}
 	var session domain.Session
 	var user domain.User
 	var connections []accountConnection
+	var team bool
 	e = s.Service.Store.App(r.Context(), scope, false, func(t ports.AppTx) error {
 		var err error
 		session, user, err = s.Service.AuthenticatedSession(t, scope, cookie.Value, false)
 		if err != nil {
 			return err
+		}
+		if r.Method == http.MethodGet && r.URL.Path == base {
+			if member, lookup := t.OrganizationMember(user.ID); lookup == nil {
+				team = member.Status == "active" && (member.Role == "owner" || member.Role == "admin")
+			}
 		}
 		configured, err := t.Connections()
 		if err != nil {
@@ -53,7 +64,6 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 		problem(w, r, e)
 		return
 	}
-	base := "/a/" + a.Key + "/ui/account"
 	csrf := s.Service.Digest(a.ID, "account-csrf", cookie.Value)
 	if s.accountAgents(w, r, a, scope, cookie.Value, csrf) {
 		return
@@ -63,7 +73,7 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 	}
 	if r.Method == "GET" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		accountTemplate.Execute(w, accountPresentation{PasskeyEnabled: a.AuthenticationPolicy().PasskeyEnabled, PasskeyAvailable: s.Service.PasskeyAvailable(a), App: a, User: presentUser(user), Connections: connections, Base: base, CSRF: csrf, AssetVersion: loginAssetVersion})
+		accountTemplate.Execute(w, accountPresentation{Team: team, PasskeyEnabled: a.AuthenticationPolicy().PasskeyEnabled, PasskeyAvailable: s.Service.PasskeyAvailable(a), App: a, User: presentUser(user), Connections: connections, Base: base, CSRF: csrf, AssetVersion: loginAssetVersion})
 		return
 	}
 	if r.Method != "POST" || !s.sameOrigin(r) || r.ParseForm() != nil || !secure.Equal(csrf, r.Form.Get("_csrf")) {

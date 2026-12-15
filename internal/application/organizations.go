@@ -139,6 +139,9 @@ func (s *Service) ChangeOrganization(t ports.AppTx, actor domain.Operator, o dom
 	return o, t.Audit(audit(o.IdentityAppID, actor.ID, "organization.update", o.ID, reason))
 }
 func (s *Service) SetOrganizationMember(t ports.AppTx, actor domain.Operator, o domain.Organization, user, role, status string, version int64, reason string) (domain.OrganizationMember, error) {
+	return s.setMember(t, actor.ID, o, user, role, status, version, reason)
+}
+func (s *Service) setMember(t ports.AppTx, actor string, o domain.Organization, user, role, status string, version int64, reason string) (domain.OrganizationMember, error) {
 	var out domain.OrganizationMember
 	if !ValidReason(reason) || version < 0 || !slices.Contains([]string{"owner", "admin", "member"}, role) || !slices.Contains([]string{"active", "disabled"}, status) {
 		return out, domain.ErrInvalid
@@ -178,9 +181,12 @@ func (s *Service) SetOrganizationMember(t ports.AppTx, actor domain.Operator, o 
 	if e = t.PutOrganizationMember(out, version); e != nil {
 		return out, e
 	}
-	return out, t.Audit(audit(o.IdentityAppID, actor.ID, "organization.member_update", out.ID, reason))
+	return out, t.Audit(audit(o.IdentityAppID, actor, "organization.member_update", out.ID, reason))
 }
 func (s *Service) SetOrganizationAdmission(t ports.AppTx, actor domain.Operator, o domain.Organization, user, client, status string, version int64, reason string) (domain.OrganizationClientAdmission, error) {
+	return s.setAdmission(t, actor.ID, o, user, client, status, version, reason)
+}
+func (s *Service) setAdmission(t ports.AppTx, actor string, o domain.Organization, user, client, status string, version int64, reason string) (domain.OrganizationClientAdmission, error) {
 	var out domain.OrganizationClientAdmission
 	if !ValidReason(reason) || version < 0 || !slices.Contains([]string{"active", "revoked"}, status) {
 		return out, domain.ErrInvalid
@@ -214,7 +220,7 @@ func (s *Service) SetOrganizationAdmission(t ports.AppTx, actor domain.Operator,
 	if e = t.PutOrganizationAdmission(out, version); e != nil {
 		return out, e
 	}
-	return out, t.Audit(audit(o.IdentityAppID, actor.ID, "organization.admission_update", out.ID, reason))
+	return out, t.Audit(audit(o.IdentityAppID, actor, "organization.admission_update", out.ID, reason))
 }
 
 // OrganizationProof is internal, never accepted from an RP or request body.

@@ -269,3 +269,51 @@ it('添加成员仅提交精确查找，过滤越域和停用账号，改查询�
   ])
   expect(calls.every((c) => c.method === 'GET')).toBe(true)
 })
+
+it('项目总览逐人区分已开放、撤销、缺省和读取失败，核对时锁定项目', async () => {
+  const user = userEvent.setup()
+  const members = ['a', 'b', 'c', 'd'].map((id) => ({
+    id,
+    organization_id: 'org',
+    app_id: 'realm',
+    user_id: id,
+    display_name: id,
+    status: 'active',
+    role: 'member',
+    config_version: 1,
+  }))
+  const client = {
+    name: '看板',
+    app_id: 'realm',
+    client_id: 'work',
+    status: 'active',
+    kind: 'confidential',
+    grant_types: ['authorization_code'],
+  }
+  const { calls } = stubFetch((c) => {
+    const id = c.url.match(/members\/(\w)\/clients\/work/)?.[1]
+    if (id === 'd') return errorResponse(503)
+    if (id === 'c') return jsonResponse({ code: 'not_found' }, 404)
+    if (id)
+      return jsonResponse({
+        ...members[0],
+        member_id: id,
+        status: id === 'a' ? 'active' : 'revoked',
+        client_id: 'work',
+      })
+    if (c.url.includes('/clients')) return jsonResponse({ items: [client], next_cursor: null })
+    if (c.url.includes('/members')) return jsonResponse({ items: members, next_cursor: null })
+    return jsonResponse({ organization: { ...org, status: 'active' }, app })
+  })
+  show('/organizations/org')
+  await user.click(await screen.findByText('项目总览'))
+  await user.selectOptions(await screen.findByLabelText('按项目核对登录权限'), 'work')
+  await screen.findByText('本页已开放 1 · 未核实 1')
+  for (const label of ['已开放', '已撤销', '未配置', '未核实'])
+    expect(screen.getByText(label)).toBeVisible()
+  await user.click(screen.getAllByText('查看准入')[0]!)
+  await screen.findByText('撤销准入')
+  expect(screen.getByLabelText('客户端')).toBeDisabled()
+  await user.keyboard('{Escape}')
+  expect(calls.every((c) => c.method === 'GET')).toBe(true)
+})

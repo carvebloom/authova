@@ -560,3 +560,42 @@
   line-height: 1.65;
   color: var(--text-2);
 }
+
+.project-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+}
+.project-overview select {
+  width: 100%;
+  margin-top: 8px;
+}
+.project-overview code {
+  display: block;
+  color: var(--text-2);
+  font: 12px/1.6 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.project-overview p {
+  margin: 0;
+  line-height: 1.55;
+}
+.project-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 13px 0;
+  border-top: 1px solid var(--border);
+}
+.project-row > div {
+  flex: 1 1 165px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .project-row > div {
+    flex-basis: 100%;
+  }
+}

@@ -80,7 +80,39 @@ async function mount(page: Page, authenticated: boolean) {
           },
         });
       if (authenticated && pathname === "/bff/organizations/team/members")
-        return route.fulfill({ json: { items: [], next_cursor: null } });
+        return route.fulfill({
+          json: {
+            items: [
+              {
+                id: "member-one",
+                user_id: "demo-workspace-001",
+                organization_id: "team",
+                app_id: "one",
+                display_name: "研发成员",
+                role: "member",
+                status: "active",
+                config_version: 1,
+              },
+            ],
+            next_cursor: null,
+          },
+        });
+      if (
+        authenticated &&
+        pathname ===
+          "/bff/organizations/team/members/demo-workspace-001/clients/avc_example_team_workspace"
+      )
+        return route.fulfill({
+          json: {
+            id: "grant",
+            member_id: "member-one",
+            organization_id: "team",
+            app_id: "one",
+            client_id: "avc_example_team_workspace",
+            status: "active",
+            config_version: 1,
+          },
+        });
       if (authenticated && pathname === "/bff/apps/one/users")
         return route.fulfill({
           json: {
@@ -199,6 +231,23 @@ for (const width of [375, 1280]) {
       await page.keyboard.press("Escape");
       await expect(guide).toBeFocused();
       await page.goto(origin + "/#/organizations/team");
+      await page.getByText("项目总览").click();
+      await page
+        .getByLabel("按项目核对登录权限")
+        .selectOption("avc_example_team_workspace");
+      await expect(page.getByText("本页已开放 1 · 未核实 0")).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      if (pictures)
+        await page.screenshot({
+          animations: "disabled",
+          fullPage: true,
+          path: resolve(pictures, `overview-${width}.png`),
+        });
+      await page.getByText("返回成员").click();
       await page.getByRole("button", { name: "添加成员" }).click();
       const search = dialog.getByRole("searchbox");
       await search.fill("demo@example.test");

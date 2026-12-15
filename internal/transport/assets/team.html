@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>团队管理 · Authova</title>
+<link rel="stylesheet" href="../login.css?v={{.AssetVersion}}">
+</head><body><main>
+<a href="../account">← 账号安全</a>
+<h1>团队管理</h1>
+{{if .Message}}
+<p role="status">{{.Message}}</p><a href="{{.Base}}">返回项目成员</a>
+{{else}}
+<p class="step-lead">当前项目 · <bdi>{{.Name}}</bdi></p><code>{{.ClientID}}</code>
+<details open><summary>邀请新成员</summary>
+<p class="help">仅加入本组织并开放当前项目登录，不授予业务角色。邀请码限该邮箱使用，24 小时内有效，重发后旧码失效。</p>
+<form action="{{.Base}}" method="post">
+<input type="hidden" name="_csrf" value="{{.CSRF}}">
+<label>收件邮箱<input type="email" name="email" required autocomplete="off"></label>
+{{if .Email}}<button name="action" value="invite">发送邀请</button>{{else}}<p>尚未配置邮件服务。</p>{{end}}
+<button class="secondary" name="action" value="cancel">撤回该邮箱的邀请</button>
+</form></details>
+<h2>组织成员 · 当前项目准入</h2>
+<p class="help">只能调整在用普通成员的项目准入。撤销将阻止新登录，已有业务会话可能持续至到期。</p>
+{{range .Members}}
+<details>
+<summary><bdi>{{.Name}}</bdi> · {{if eq .Status "disabled"}}已停用{{else if eq .Access "active"}}已开放{{else}}未开放{{end}}</summary>
+<code>{{.UserID}}</code>
+{{if and (eq .Role "member") (eq .Status "active")}}
+<form action="{{$.Base}}" method="post">
+<input type="hidden" name="_csrf" value="{{$.CSRF}}">
+<input type="hidden" name="action" value="access">
+<input type="hidden" name="user" value="{{.UserID}}">
+<input type="hidden" name="member_version" value="{{.MemberVersion}}">
+<input type="hidden" name="grant_version" value="{{.GrantVersion}}">
+<label>操作原因<input name="reason" required maxlength="200"></label>
+{{if eq .Access "active"}}<button class="secondary" name="status" value="revoked">确认撤销准入</button>
+{{else}}<button name="status" value="active">确认开放准入</button>{{end}}
+</form>{{else}}<p class="help">此成员仅支持平台所有者管理。</p>{{end}}
+</details>{{end}}
+{{if .Next}}<a href="?after={{.Next}}">下一页</a>{{else}}<a href="{{.Base}}">回到第一页</a>{{end}}
+{{end}}
+</main></body></html>

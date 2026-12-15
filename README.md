@@ -6,6 +6,9 @@ The organization directory is a schema-v2 implementation candidate, not yet depl
 see [scope and qualification](docs/technical-design/15-team-organizations.md).
 No general-purpose business permission engine is included.
 
+- [团队管理、项目准入、邀请和退出](docs/team-access.md)
+- [Go BFF sign-in example](docs/oidc-consumers.md#go-bff)
+
 This is a **fresh Authova monorepo**. It preserves the three
 source workspaces including their uncommitted query API, SDK, CLI, MCP and Skill.
 Core and Console run on Kratos; management/query operations use generated
@@ -18,6 +21,7 @@ and remaining acceptance limits.
 | `cmd/authova`, `internal` | Core and separately invoked Worker |
 | `console` | independently built Console BFF and frontend |
 | `api/authova` | authoritative Proto contracts, compatibility options and generated HTTP bindings |
+| `sdk/login` | Confidential Go OIDC login and organization admission |
 | `contracts` | derived OpenAPI, Go/TS clients, query CLI/MCP and Skill |
 | `internal/ent` | pinned generated typed repository entities |
 | `internal/migrations/sql` | reviewed PostgreSQL/MySQL migrations, RLS and Atlas sums |

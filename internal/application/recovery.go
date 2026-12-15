@@ -68,3 +68,38 @@ func (s *Service) recoverOperator(ctx context.Context, email, password, secret s
 		return t.Audit(audit("", "local-recovery", "platform.operator_recovered", operator.ID, reason))
 	})
 }
+
+// RecoverOperatorPassword is local-only. It cannot select a new authenticator,
+// reactivate a disabled identity, change a role, or reset the replay counter.
+func (s *Service) RecoverOperatorPassword(ctx context.Context, id, email, password, code, reason string) error {
+	email, err := secure.Normalize("email", email)
+	if err != nil || id == "" || !ValidReason(reason) || len(code) != 6 {
+		return domain.ErrInvalid
+	}
+	hash, err := s.HashPassword(ctx, password)
+	if err != nil {
+		return err
+	}
+	return s.Store.Platform(ctx, true, func(t ports.PlatformTx) error {
+		operator, e := t.Operator(id, true)
+		if e != nil {
+			return e
+		}
+		if operator.Email != email || operator.AppID != "" || operator.Status != "active" || !secure.ValidTOTPSecret(operator.TOTP) {
+			return domain.ErrForbidden
+		}
+		step, ok := secure.VerifyTOTP(operator.TOTP, code, operator.TOTPLast, s.Now())
+		if !ok {
+			return domain.ErrUnauthenticated
+		}
+		operator.Password = hash
+		operator.TOTPLast = step
+		if e = t.PutOperator(operator); e != nil {
+			return e
+		}
+		if e = t.RevokeOperatorSessions(operator.ID); e != nil {
+			return e
+		}
+		return t.Audit(audit("", "local-recovery", "platform.operator_password_recovered", operator.ID, reason))
+	})
+}

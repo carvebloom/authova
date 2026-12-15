@@ -127,6 +127,20 @@ func run() error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(report)
 	}
+	if command == "recover-operator-password" {
+		var input struct {
+			ID       string `json:"operator_id"`
+			Email    string `json:"email"`
+			Password string `json:"new_password"`
+			Code     string `json:"current_totp"`
+			Reason   string `json:"reason"`
+			Confirm  string `json:"confirm"`
+		}
+		if len(os.Args) != 2 || privateInput(&input) != nil || input.Confirm != "reset_password_keep_mfa" {
+			return errors.New("password recovery requires confirmed private input on stdin")
+		}
+		return service.RecoverOperatorPassword(ctx, input.ID, input.Email, input.Password, input.Code, input.Reason)
+	}
 	if command == "bootstrap" || command == "recover-operator" {
 		var input struct {
 			Email, Password string
@@ -197,7 +211,7 @@ func run() error {
 		return worker.Run(ctx)
 	}
 	if command != "serve" && command != "all" {
-		return errors.New("command must be serve, all, worker, migrate, bootstrap, recover-operator, quarantine-agents, quarantine-identities, recover-user, release-recovered-app, cleanup, rewrap, or version")
+		return errors.New("command must be serve, all, worker, migrate, bootstrap, recover-operator-password, recover-operator, quarantine-agents, quarantine-identities, recover-user, release-recovered-app, cleanup, rewrap, or version")
 	}
 	var limiter transport.Limiter
 	if c.Valkey.Address != "" {
