@@ -177,9 +177,12 @@ func TestTeamInvitationAndSDK(t *testing.T) {
 			t.Fatal("missing binding accepted")
 		}
 		back.AddCookie(binding)
-		principal, err := rp.Finish(ctx, back)
+		principal, check, err := rp.FinishWithStatus(ctx, back)
 		if err != nil || principal.OrganizationID != org.Organization.ID || principal.MemberID == "" || principal.Subject == "" {
 			t.Fatal("signed SDK callback", err)
+		}
+		if ok, e := check(ctx); e != nil || !ok {
+			t.Fatal("online check denied")
 		}
 		if _, err = rp.Finish(ctx, back); err == nil {
 			t.Fatal("callback replay")
@@ -207,6 +210,9 @@ func TestTeamInvitationAndSDK(t *testing.T) {
 		revoke := url.Values{"_csrf": {csrf}, "action": {"access"}, "member_version": {"1"}, "grant_version": {"1"}, "user": {user}, "status": {"revoked"}, "reason": {"project permission withdrawn"}}
 		if status, _ = admin.post(teamURL, revoke, false); status != 200 {
 			t.Fatalf("revoke %d", status)
+		}
+		if ok, e := check(ctx); e != nil || ok {
+			t.Fatal("online revocation not observed")
 		}
 		if status, _ = admin.post(teamURL, revoke, false); status != 409 {
 			t.Fatalf("stale grant status %d", status)

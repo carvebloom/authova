@@ -92,6 +92,12 @@ type Client struct {
 	CreatedAt              time.Time `json:"created_at"`
 }
 type User struct {
+	BanUntil        int64     `json:"-"`
+	Risk            bool      `json:"-"`
+	ResetRequired   bool      `json:"-"`
+	Appeal          string    `json:"-"`
+	Channel         string    `json:"-"`
+	ReviewVersion   int64     `json:"-"`
 	RecoveryDigests []string  `json:"-"`
 	AdminRole       string    `json:"admin_role,omitempty"`
 	ID              string    `json:"id"`
@@ -107,6 +113,7 @@ type User struct {
 	TOTPLast        int64     `json:"-"`
 }
 type Session struct {
+	Device       string    `json:"-"`
 	ClientID     string    `json:"-"`
 	ID           string    `json:"id"`
 	UserID       string    `json:"user_id"`

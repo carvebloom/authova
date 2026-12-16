@@ -6,6 +6,7 @@ The organization directory is a schema-v2 implementation candidate, not yet depl
 see [scope and qualification](docs/technical-design/15-team-organizations.md).
 No general-purpose business permission engine is included.
 
+- [数据概览、封禁、申诉和在线会话检查](docs/operations.md)
 - [团队管理、项目准入、邀请和退出](docs/team-access.md)
 - [Go BFF sign-in example](docs/oidc-consumers.md#go-bff)
 

@@ -1,3 +1,4 @@
+import { UserHistory } from '../operations/UserTools'
 import { useRef, useState, type FormEvent } from 'react'
 import { useProtection } from '../../app/protectionState'
 import { Link, useParams } from 'react-router-dom'
@@ -31,6 +32,7 @@ function UserDetail({ appId, userId }: { appId: string; userId: string }) {
   const [enableOpen, setEnableOpen] = useState(false)
   const [revoking, setRevoking] = useState<UserSession | null>(null)
   const [roleOpen, setRoleOpen] = useState(false)
+  const [history, showHistory] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const refreshIdentity = async () => {
     const [profile, activity] = await Promise.all([user.reload(), sessions.reload()])
@@ -60,6 +62,9 @@ function UserDetail({ appId, userId }: { appId: string; userId: string }) {
           <p className="page-sub mono">{u.id}</p>
         </div>
         <div className="page-actions">
+          <Button aria-expanded={history} onClick={() => showHistory(!history)}>
+            {history ? '收起安全记录' : '安全与历史'}
+          </Button>
           {canManageAdministrators && u.status === 'active' && !user.refreshing ? (
             <Button
               onClick={() => {
@@ -109,6 +114,7 @@ function UserDetail({ appId, userId }: { appId: string; userId: string }) {
         </div>
       ) : null}
 
+      {history && <UserHistory key={u.session_epoch} id={u.id} changed={refreshIdentity} />}
       <div className="panel">
         <dl className="detail-grid">
           <div className="detail-item">

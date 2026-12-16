@@ -8,6 +8,7 @@ import (
 	"errors"
 
 	"html/template"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -309,7 +310,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		meta.Action = "authentication.request"
 		meta.Success = true
 		switch action {
-		case "password", "challenges", "verify", "mfa", "recovery", "mfa-replace-confirm", "register", "reset", "organization-login", "complete", "enroll", "confirm":
+		case "appeal", "password", "challenges", "verify", "mfa", "recovery", "mfa-replace-confirm", "register", "reset", "organization-login", "complete", "enroll", "confirm":
 			meta.Action = "authentication." + action
 		}
 	}
@@ -321,6 +322,29 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		return
 	}
 	switch action {
+	case "appeal":
+		if !page.Policy.PasswordLoginEnabled || f.Step != domain.StepChoose {
+			problem(w, r, domain.ErrForbidden)
+			return
+		}
+		if !s.limit(w, r, "review:"+app.ID+":"+remoteIP(r), 3, time.Minute) {
+			return
+		}
+		normalized, err := secure.Normalize("email", r.PostForm.Get("email"))
+		if err != nil {
+			problem(w, r, domain.ErrInvalid)
+			return
+		}
+		if !s.limit(w, r, "password-identifier:"+s.Service.Digest(app.ID, "attempt", normalized), 10, time.Minute) {
+			return
+		}
+		if err := s.Service.RequestReview(r.Context(), scope, r.PostForm.Get("email"), r.PostForm.Get("password"), r.PostForm.Get("reason")); err != nil {
+			problem(w, r, err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		io.WriteString(w, `<!doctype html><html lang="zh"><meta charset="utf-8"><title>账号复核</title><p>如账号和凭据符合条件，复核申请已登记。请联系项目管理员跟进。</p><a href="`+template.HTMLEscapeString(page.Base)+`">返回登录</a></html>`)
+		return
 	case "password":
 		kind := r.Form.Get("kind")
 		if kind == "" {
@@ -379,6 +403,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		}
 		page.RecoveryCodes, e = s.Service.ConfirmMFAReplacement(r.Context(), scope, id, r.Form.Get("code"))
 	case "complete", "organization-login":
+		r = r.WithContext(application.WithDevice(r.Context(), r.UserAgent()))
 		var handle string
 		if code := strings.TrimSpace(r.PostForm.Get("invitation")); action == "complete" && code != "" {
 			handle, e = s.Service.AcceptInvitation(r.Context(), scope, id, code)

@@ -40,6 +40,7 @@ func (s *Service) SelfPassword(ctx context.Context, scope domain.Scope, handle, 
 			return domain.ErrConflict
 		}
 		locked.PasswordHash = hash
+		locked.ResetRequired = false
 		locked.Epoch++
 		if e = t.PutUser(locked); e != nil {
 			return e
@@ -133,6 +134,11 @@ func (s *Service) EraseSelf(ctx context.Context, scope domain.Scope, handle stri
 			return e
 		}
 		u.Status = "deleted"
+		u.Appeal = ""
+		u.BanUntil = 0
+		u.Risk = false
+		u.ResetRequired = false
+		u.Channel = ""
 		u.Email = ""
 		u.Phone = ""
 		u.DisplayName = ""

@@ -57,3 +57,15 @@ func TestBrowserBinding(t *testing.T) {
 		t.Fatal("expired binding")
 	}
 }
+
+func TestStatusWatch(t *testing.T) {
+	notified := 0
+	var check StatusCheck = func(context.Context) (bool, error) { return false, nil }
+	if e := check.Watch(context.Background(), time.Minute, func() { notified++ }); e != nil || notified != 1 {
+		t.Fatal("expected one inactive notification")
+	}
+	check = func(context.Context) (bool, error) { return false, ErrStatus }
+	if e := check.Watch(context.Background(), time.Minute, func() { notified++ }); e != ErrStatus || notified != 1 {
+		t.Fatal("unknown reported as inactive")
+	}
+}

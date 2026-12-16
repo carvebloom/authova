@@ -119,6 +119,9 @@ const CookieName = "__Host-authova-login"
 // Finish consumes the browser binding once, including on a failed exchange.
 // The caller owns the application session and must expire it by ExpiresAt.
 func (c *Client) Finish(ctx context.Context, r *http.Request) (Identity, error) {
+	return c.finish(ctx, r, nil)
+}
+func (c *Client) finish(ctx context.Context, r *http.Request, online *StatusCheck) (Identity, error) {
 	cookies := r.CookiesNamed(CookieName)
 	q, e := url.ParseQuery(r.URL.RawQuery)
 	if e != nil || r.Method != http.MethodGet || len(cookies) != 1 || len(q["state"]) != 1 || len(q["code"]) != 1 || q.Get("code") == "" || q.Has("error") || (q.Has("iss") && (len(q["iss"]) != 1 || q.Get("iss") != c.issuer)) {
@@ -164,6 +167,9 @@ func (c *Client) Finish(ctx context.Context, r *http.Request) (Identity, error) 
 	o := claims.Org
 	if c.organization != "" && (o.Version != 1 || o.ID != c.organization || o.Member == "" || o.Grant == "" || o.OrgVersion < 1 || o.MemberVersion < 1 || o.GrantVersion < 1) {
 		return Identity{}, ErrLogin
+	}
+	if online != nil {
+		*online = c.statusCheck(token.AccessToken, id.Expiry)
 	}
 	return Identity{c.issuer, id.Subject, o.ID, o.Member, id.Expiry}, nil
 }

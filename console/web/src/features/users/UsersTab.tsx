@@ -1,3 +1,4 @@
+import { UserDirectory } from '../operations/UserTools'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { usePagedList } from '../../shared/hooks/usePagedList'
@@ -17,6 +18,7 @@ import { validUserQuery, lookupUsers } from './userLookup'
  */
 export function UsersTab() {
   const { app, userSearch } = useAppContext()
+  const [advanced, toggle] = useState(false)
   const [input, setInput] = useState(userSearch?.value ?? '')
   const [q, setQ] = useState(userSearch?.value ?? '')
   const [inputError, setInputError] = useState<string | null>(null)
@@ -40,111 +42,123 @@ export function UsersTab() {
         level={2}
         title="用户"
         sub="按用户 ID、完整邮箱或 E.164 手机号精确查询（服务端匹配）；邮箱与手机号已脱敏展示。"
-        actions={<IconButton icon="refresh" label="刷新列表" onClick={list.reload} />}
+        actions={
+          <>
+            <Button aria-pressed={advanced} onClick={() => toggle(!advanced)}>
+              {advanced ? '返回精确查询' : '筛选与批量管理'}
+            </Button>
+            {!advanced && <IconButton icon="refresh" label="刷新列表" onClick={list.reload} />}
+          </>
+        }
       />
-
-      <form className="search-bar" onSubmit={handleSearch} role="search">
-        <label className="visually-hidden" htmlFor="user-search">
-          搜索用户
-        </label>
-        <input
-          id="user-search"
-          className="input"
-          type="search"
-          placeholder="用户 ID、完整邮箱或手机号"
-          value={input}
-          onChange={(e) => {
-            setInput(e.target.value)
-            if (inputError) setInputError(null)
-          }}
-          aria-invalid={inputError ? true : undefined}
-          aria-describedby={inputError ? 'user-search-error' : undefined}
-        />
-        <Button type="submit" variant="primary" icon="search">
-          搜索
-        </Button>
-        {q ? (
-          <Button
-            type="button"
-            onClick={() => {
-              setInput('')
-              setInputError(null)
-              setQ('')
-              userSearch?.save('')
-            }}
-          >
-            清除
-          </Button>
-        ) : null}
-      </form>
-      {inputError ? (
-        <p className="field-error-text" id="user-search-error" role="alert">
-          {inputError}
-        </p>
-      ) : null}
-
-      {list.loading ? (
-        <Loading />
-      ) : list.error ? (
-        <ErrorNotice error={list.error} onRetry={list.reload} />
-      ) : list.items.length === 0 ? (
-        <EmptyState
-          title={q ? '未找到匹配的用户' : '暂无用户'}
-          hint={
-            q
-              ? `没有与“${q}”精确匹配的用户；查询为完整邮箱或 E.164 手机号的精确匹配。`
-              : '该应用还没有注册用户。'
-          }
-        />
+      {advanced ? (
+        <UserDirectory changed={list.reload} />
       ) : (
         <>
-          <div className="table-scroll">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">显示名</th>
-                  <th scope="col">邮箱</th>
-                  <th scope="col">手机号</th>
-                  <th scope="col">状态</th>
-                  <th scope="col">创建时间</th>
-                  <th scope="col">
-                    <span className="visually-hidden">操作</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.items.map((user) => (
-                  <tr key={user.id}>
-                    <td data-label="显示名">{user.display_name || '—'}</td>
-                    <td data-label="邮箱">{user.email || '—'}</td>
-                    <td data-label="手机号">{user.phone || '—'}</td>
-                    <td data-label="状态">
-                      <StatusBadge status={user.status} />
-                    </td>
-                    <td data-label="创建时间" className="nowrap">
-                      {formatTime(user.created_at)}
-                    </td>
-                    <td data-label="操作" className="table-actions">
-                      <Link
-                        className="btn btn-ghost btn-sm"
-                        to={`/apps/${app.id}/users/${user.id}`}
-                      >
-                        详情
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {list.loadMoreError ? <ErrorNotice error={list.loadMoreError} /> : null}
-          <LoadMore
-            nextCursor={list.nextCursor}
-            loading={list.loadingMore}
-            onLoadMore={list.loadMore}
-          />
+          <form className="search-bar" onSubmit={handleSearch} role="search">
+            <label className="visually-hidden" htmlFor="user-search">
+              搜索用户
+            </label>
+            <input
+              id="user-search"
+              className="input"
+              type="search"
+              placeholder="用户 ID、完整邮箱或手机号"
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value)
+                if (inputError) setInputError(null)
+              }}
+              aria-invalid={inputError ? true : undefined}
+              aria-describedby={inputError ? 'user-search-error' : undefined}
+            />
+            <Button type="submit" variant="primary" icon="search">
+              搜索
+            </Button>
+            {q ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  setInput('')
+                  setInputError(null)
+                  setQ('')
+                  userSearch?.save('')
+                }}
+              >
+                清除
+              </Button>
+            ) : null}
+          </form>
+          {inputError ? (
+            <p className="field-error-text" id="user-search-error" role="alert">
+              {inputError}
+            </p>
+          ) : null}
+
+          {list.loading ? (
+            <Loading />
+          ) : list.error ? (
+            <ErrorNotice error={list.error} onRetry={list.reload} />
+          ) : list.items.length === 0 ? (
+            <EmptyState
+              title={q ? '未找到匹配的用户' : '暂无用户'}
+              hint={
+                q
+                  ? `没有与“${q}”精确匹配的用户；查询为完整邮箱或 E.164 手机号的精确匹配。`
+                  : '该应用还没有注册用户。'
+              }
+            />
+          ) : (
+            <>
+              <div className="table-scroll">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">显示名</th>
+                      <th scope="col">邮箱</th>
+                      <th scope="col">手机号</th>
+                      <th scope="col">状态</th>
+                      <th scope="col">创建时间</th>
+                      <th scope="col">
+                        <span className="visually-hidden">操作</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {list.items.map((user) => (
+                      <tr key={user.id}>
+                        <td data-label="显示名">{user.display_name || '—'}</td>
+                        <td data-label="邮箱">{user.email || '—'}</td>
+                        <td data-label="手机号">{user.phone || '—'}</td>
+                        <td data-label="状态">
+                          <StatusBadge status={user.status} />
+                        </td>
+                        <td data-label="创建时间" className="nowrap">
+                          {formatTime(user.created_at)}
+                        </td>
+                        <td data-label="操作" className="table-actions">
+                          <Link
+                            className="btn btn-ghost btn-sm"
+                            to={`/apps/${app.id}/users/${user.id}`}
+                          >
+                            详情
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {list.loadMoreError ? <ErrorNotice error={list.loadMoreError} /> : null}
+              <LoadMore
+                nextCursor={list.nextCursor}
+                loading={list.loadingMore}
+                onLoadMore={list.loadMore}
+              />
+            </>
+          )}
         </>
-      )}
+      )}{' '}
     </div>
   )
 }

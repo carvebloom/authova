@@ -25,7 +25,7 @@ export function LoginPage() {
   const from =
     typeof stateFrom === 'string' && stateFrom.startsWith('/') && stateFrom !== '/login'
       ? stateFrom
-      : '/apps'
+      : '/dashboard'
 
   const hint = new URLSearchParams(location.search).get('app_key') ?? ''
   const initialKey = /^[a-zA-Z0-9_-]{1,100}$/.test(hint) ? hint : ''

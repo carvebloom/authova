@@ -94,6 +94,9 @@ type UserTx interface {
 	User(string, bool) (domain.User, error)
 	FindUser(string, string) (domain.User, error)
 	Users(string, int) ([]domain.User, error)
+	FilterUsers(string, string, int64, int64, int) ([]domain.User, error)
+	RecentAudits(int64, int) ([]domain.Audit, error)
+	LiveSessionCount(int64) (int, error)
 	CreateUser(domain.User, string, string) error
 	ReplaceIdentifier(string, string, string, string) error
 	EraseIdentifiers(string) error

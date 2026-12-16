@@ -194,6 +194,12 @@ func run() error {
 		slog.Info("transient cleanup", "removed", removed)
 		return e
 	}
+	if command == "worker" || command == "all" {
+		runCtx, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() { defer close(done); service.RunBanExpiry(runCtx) }()
+		defer func() { cancel(); <-done }()
+	}
 	if command == "worker" {
 		stopPoll := metrics.PollOutbox(ctx, store.OutboxStats)
 		defer stopPoll()

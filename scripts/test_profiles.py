@@ -53,7 +53,7 @@ INTEGRATION_CASES = frozenset({
     "TestDatabases", "TestProductionTLS", "TestReadOnlyAgentQueries", "TestEntBoundTransactions",
     "TestAgentConcurrentRefreshReplay", "TestAgentRecoveryQuarantine", "TestCredentialWriteConcurrency",
     "TestIdentityRecoveryLifecycle", "TestOrganizationDirectoryAndOIDCLifecycle",
-    "TestTeamInvitationAndSDK", "TestOperatorMFARecovery",
+    "TestTeamInvitationAndSDK", "TestOperatorMFARecovery", "TestAccountOperations",
 })
 PASSWORD_STORAGE_CASES = frozenset({"TestPlatformPasswordStorage", "TestPlatformPasswordReproofStorage"})
 PYTHON_UNIT_FILES = ("test_local_test.py", "test_test_profiles.py")

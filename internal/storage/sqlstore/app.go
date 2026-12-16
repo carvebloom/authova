@@ -144,6 +144,12 @@ func (t *tx) Users(after string, n int) ([]domain.User, error) {
 	return out, nil
 }
 func (t *tx) CreateUser(u domain.User, kind, digest string) error {
+	switch kind {
+	case "email", "phone":
+		u.Channel = kind
+	default:
+		u.Channel = "other"
+	}
 	if u.AppID != t.app {
 		return domain.ErrForbidden
 	}
@@ -679,4 +685,48 @@ func (t *tx) PutIdempotency(key, fingerprint string, payload []byte, expires int
 	}
 	_, e = t.entities().IdempotencyReceipt.Create().SetAppID(t.app).SetID(key).SetFingerprint(fingerprint).SetExpiresAt(expires).SetPayload(data).Save(t.ctx)
 	return classify(e)
+}
+
+// Operations queries share the caller's app transaction. Push filters and
+// pagination down to SQL before opening any encrypted payloads.
+func (t *tx) FilterUsers(after, status string, from, to int64, n int) ([]domain.User, error) {
+	q := t.entities().User.Query().Where(user.AppIDEQ(t.app), user.IDGT(after))
+	if status != "" {
+		q = q.Where(user.StatusEQ(status))
+	}
+	if from != 0 {
+		q = q.Where(user.CreatedAtGTE(from))
+	}
+	if to != 0 {
+		q = q.Where(user.CreatedAtLT(to))
+	}
+	rows, e := q.Order(ent.Asc(user.FieldID)).Limit(n).All(t.ctx)
+	if e != nil {
+		return nil, classify(e)
+	}
+	out := make([]domain.User, len(rows))
+	for i, row := range rows {
+		if e = t.open("user", row.Payload, &out[i]); e != nil {
+			return nil, e
+		}
+		out[i].Epoch, out[i].Status = row.SessionEpoch, row.Status
+	}
+	return out, nil
+}
+func (t *tx) RecentAudits(since int64, n int) ([]domain.Audit, error) {
+	rows, e := t.entities().AuditEvent.Query().Where(auditevent.AppIDEQ(t.app), auditevent.CreatedAtGTE(since)).Order(ent.Desc(auditevent.FieldCreatedAt), ent.Desc(auditevent.FieldID)).Limit(n).All(t.ctx)
+	if e != nil {
+		return nil, classify(e)
+	}
+	out := make([]domain.Audit, len(rows))
+	for i, row := range rows {
+		if e = t.open("audit", row.Payload, &out[i]); e != nil {
+			return nil, e
+		}
+	}
+	return out, nil
+}
+func (t *tx) LiveSessionCount(at int64) (int, error) {
+	n, e := t.entities().Session.Query().Where(session.AppIDEQ(t.app), session.StatusEQ("active"), session.ExpiresAtGT(at)).Count(t.ctx)
+	return n, classify(e)
 }

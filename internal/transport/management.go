@@ -35,7 +35,8 @@ func paging(r *http.Request) (string, int) {
 }
 
 // Canonical management operations are registered exclusively by Proto bindings.
-// This fallback retains admission/error behavior for unsupported paths and verbs.
+// The private Console operations view shares admission with the public API.
+// All other unmatched paths retain the usual admission/error behavior.
 func (s *Server) management(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/"), "/"), "/")
 	if meta := securityMeta(r); meta != nil {
@@ -79,6 +80,10 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := parts[2]
+	if len(parts) == 3 && kind == "operations" {
+		s.operations(w, r, call)
+		return
+	}
 	private := kind == "users" || kind == "audit" || kind == "agent-installations" || kind == "agent-grants" || kind == "agent-operations"
 	err = s.Service.AppManage(call.ctx, bearer(r), call.scope, r.Method != "GET", private, func(_ ports.AppTx, actor domain.Operator) error {
 		if strings.HasPrefix(kind, "agent") && r.Method != "GET" && actor.Role != "owner" {

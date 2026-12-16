@@ -453,6 +453,9 @@ func validClient(c domain.Client, insecure bool) bool {
 	return len(c.Grants) > 0
 }
 func (s *Service) DisableUser(t ports.AppTx, actor, app, id string, reasons ...string) error {
+	return s.ban(t, actor, app, id, 0, reasons...)
+}
+func (s *Service) ban(t ports.AppTx, actor, app, id string, until int64, reasons ...string) error {
 	if e := ProtectOrganizationOwner(t, id); e != nil {
 		return e
 	}
@@ -463,7 +466,7 @@ func (s *Service) DisableUser(t ports.AppTx, actor, app, id string, reasons ...s
 	if e != nil {
 		return e
 	}
-	if u.Status == domain.Quarantined {
+	if u.Status != "active" {
 		return domain.ErrConflict
 	}
 	role, e := t.AdminRole(id)
@@ -480,6 +483,8 @@ func (s *Service) DisableUser(t ports.AppTx, actor, app, id string, reasons ...s
 		}
 	}
 	u.Status = "disabled"
+	u.BanUntil = until
+	u.Appeal = ""
 	u.Epoch++
 	if e = t.PutUser(u); e != nil {
 		return e

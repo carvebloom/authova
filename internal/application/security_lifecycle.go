@@ -26,6 +26,8 @@ func (s *Service) EnableUser(t ports.AppTx, actor, app, id string, epoch int64, 
 		return u, domain.ErrConflict
 	}
 	u.Status = "active"
+	u.BanUntil = 0
+	u.Appeal = ""
 	u.Epoch++
 	if e = t.PutUser(u); e != nil {
 		return u, e

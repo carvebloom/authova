@@ -404,6 +404,7 @@ func (s *Service) RecoverQuarantinedUser(ctx context.Context, scope domain.Scope
 			u.Phone = value
 		}
 		u.PasswordHash = hash
+		u.ResetRequired = false
 		u.TOTPSecret = ""
 		u.TOTPLast = 0
 		u.RecoveryDigests = nil

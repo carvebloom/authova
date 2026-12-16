@@ -20,7 +20,7 @@ function renderLogin(sessionOverrides = {}) {
   renderWithSession(
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/apps" element={<div>应用列表页</div>} />
+      <Route path="/dashboard" element={<div>数据概览页</div>} />
     </Routes>,
     session,
     ['/login'],
@@ -62,7 +62,7 @@ describe('LoginPage', () => {
     expect(session.signIn).not.toHaveBeenCalled()
   })
 
-  it('登录成功后跳转到应用列表', async () => {
+  it('登录成功后跳转到数据概览', async () => {
     const user = userEvent.setup()
     const session = renderLogin()
     await user.type(screen.getByLabelText('邮箱'), 'ops@example.com')
@@ -75,7 +75,7 @@ describe('LoginPage', () => {
       password: 'secret',
       totp: '123456',
     })
-    expect(await screen.findByText('应用列表页')).toBeInTheDocument()
+    expect(await screen.findByText('数据概览页')).toBeInTheDocument()
   })
 
   it('服务端错误原样展示 detail 与 request_id', async () => {

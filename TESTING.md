@@ -45,6 +45,7 @@ Go 错误 v1.0.1 和 MySQL 优先的更严格规则继续适用，分别见
 
 | 所属范围 | 实际发现与可见性 |
 | --- | --- |
+| `internal/integration/account_operations_test.go` | `TestAccountOperations` 覆盖汇总、批量回滚、会话失效、申诉并发、密码限制和调度解封，使用隔离数据库及单独的调度时钟 |
 | `sdk/login/` | Go 登录 SDK，浏览器绑定与回调输入归 unit，真实签名交换随 `TestTeamInvitationAndSDK` 归 database |
 | `cmd/`、`internal/` | Go 同目录 `*_test.go`；领域/用例、存储、协议、传输与 Worker。跨包真实集成位于 `internal/integration` |
 | `console/cmd/`、`console/internal/` | BFF、会话/CSRF/代理与 TLS 配置；不接触 Core DB/主密钥 |

@@ -40,6 +40,60 @@ async function mount(page: Page, authenticated: boolean) {
               },
             })
           : route.fulfill({ status: 401, json: { code: "unauthorized" } });
+      if (authenticated && pathname === "/bff/apps/one/operations") {
+        const query = new URL(req.url()).searchParams;
+        if (query.get("view") === "summary") {
+          const count = Number(query.get("days"));
+          return route.fulfill({
+            json: {
+              total: 1264,
+              disabled: 12,
+              mfa: 879,
+              active: 1252,
+              flagged: 4,
+              appeals: 2,
+              sessions: 341,
+              dau: 152,
+              wau: 623,
+              mau: 950,
+              channels: { email: 921, phone: 343 },
+              alerts: 3,
+              recent: [
+                "2026-12-16 08:30 user.disable",
+                "2026-12-16 08:03 user.register",
+                "2026-12-16 07:30 session.create",
+              ],
+              days: Array.from({ length: count }, (_, i) => ({
+                date: new Date(Date.UTC(2026, 11, 17 - count + i))
+                  .toISOString()
+                  .slice(0, 10),
+                new: [14, 21, 16, 32, 27, 48, 35][i % 7],
+                active: [110, 115, 170, 130, 128, 167, 152][i % 7],
+                logins: 185 + i,
+                failed: 5 + (i % 5),
+                verified: 145 + i,
+              })),
+            },
+          });
+        }
+        if (query.get("view") === "users")
+          return route.fulfill({
+            json: {
+              items: [
+                {
+                  id: "staff-1",
+                  name: "示例成员",
+                  status: "active",
+                  epoch: 2,
+                  revision: 1,
+                  created: "2026-12-02T08:00:00Z",
+                  password: true,
+                },
+              ],
+              next: "",
+            },
+          });
+      }
       if (authenticated && pathname === "/bff/apps/one")
         return route.fulfill({ json: app });
       if (authenticated && pathname === "/bff/apps/one/clients")
@@ -266,3 +320,55 @@ for (const width of [375, 1280]) {
     },
   );
 }
+
+for (const width of [375, 1280])
+  test(
+    "dashboard trend and bounded ban at " + width + "px",
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 850 });
+      const unexpected = await mount(page, true);
+      await page.goto(origin + "/#/dashboard");
+      await expect(page.getByText("1264")).toBeVisible();
+      const fits = () =>
+        page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+      expect(await fits()).toBe(true);
+      const pictures = process.env.AUTHOVA_CONSOLE_SCREENSHOTS;
+      if (pictures)
+        await page.screenshot({
+          animations: "disabled",
+          fullPage: true,
+          path: resolve(pictures, `dashboard-${width}.png`),
+        });
+      await page.getByLabel("统计周期").selectOption("90");
+      await expect(page.locator(".ops-chart button")).toHaveCount(90);
+      await page
+        .getByRole("button", { name: "密码验证失败", exact: true })
+        .click();
+      await expect(page.locator(".ops-chart button").first()).toHaveAttribute(
+        "aria-label",
+        /密码验证失败/,
+      );
+      expect(await fits()).toBe(true);
+      const file = page.waitForEvent("download");
+      await page.getByText("导出每日 CSV").click();
+      const csv = await file;
+      expect(csv.suggestedFilename()).toMatch(/^authova-.*\.csv$/);
+      await csv.delete();
+      await page.goto(origin + "/#/apps/one/users");
+      await page.getByText("筛选与批量管理").click();
+      await page.getByLabel("选择 staff-1").check();
+      await page.getByRole("button", { name: "封禁", exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("封禁期限").selectOption("168");
+      await expect(dialog).toContainText("staff-1");
+      await dialog.getByLabel("操作原因").fill("测试操作 · 复核异常登录");
+      expect(await fits()).toBe(true);
+      if (pictures)
+        await page.screenshot({
+          animations: "disabled",
+          path: resolve(pictures, `ban-${width}.png`),
+        });
+      await dialog.getByText("取消").click();
+      expect(unexpected).toEqual([]);
+    },
+  );

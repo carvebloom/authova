@@ -39,6 +39,10 @@ func (s *Service) PasswordLogin(ctx context.Context, scope domain.Scope, flow, k
 		return e
 	}
 	if e2 := s.CheckPassword(ctx, password, u.PasswordHash); e2 != nil {
+		if errors.Is(e2, domain.ErrUnauthenticated) {
+			// Never persist the submitted identifier or credentials. Audit failure cannot allow a login.
+			_ = s.Store.App(ctx, scope, true, func(tx ports.AppTx) error { return tx.Audit(audit(scope.ID(), u.ID, "login.password_failed", u.ID)) })
+		}
 		return e2
 	}
 	if e != nil {
@@ -64,7 +68,7 @@ func (s *Service) PasswordLogin(ctx context.Context, scope domain.Scope, flow, k
 		if e != nil {
 			return e
 		}
-		if current.Status != "active" || current.PasswordHash != hash {
+		if current.Status != "active" || current.ResetRequired || current.PasswordHash != hash {
 			return domain.ErrUnauthenticated
 		}
 		a, e := t.App()
@@ -89,7 +93,10 @@ func (s *Service) PasswordLogin(ctx context.Context, scope domain.Scope, flow, k
 		if e = t.PutFlow(f); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), u.ID, "user.authenticate", u.ID))
+		if e = t.Audit(audit(scope.ID(), u.ID, "user.authenticate", u.ID)); e != nil {
+			return e
+		}
+		return t.Audit(audit(scope.ID(), u.ID, "login.password_ok", u.ID))
 	})
 }
 func (s *Service) RequestChallenge(ctx context.Context, scope domain.Scope, flow, purpose, kind, value string, deliveryConfigured bool) (id string, err error) {
@@ -357,6 +364,7 @@ func (s *Service) ResetPassword(ctx context.Context, scope domain.Scope, flow, p
 			return e
 		}
 		u.PasswordHash = h
+		u.ResetRequired = false
 		u.Epoch++
 		if e = t.PutUser(u); e != nil {
 			return e
@@ -492,7 +500,8 @@ func (s *Service) complete(ctx context.Context, scope domain.Scope, flow string,
 		}
 
 		now := s.Now().UTC()
-		session := domain.Session{ClientID: f.ClientID, ID: ID(), UserID: u.ID, Status: "active", CreatedAt: now, ExpiresAt: now.Add(30 * 24 * time.Hour), Epoch: u.Epoch, HandleDigest: s.Digest(scope.ID(), "session-handle", handle), AuthTime: f.AuthTime, MFATime: f.MFATime, AMR: f.AMR}
+		device, _ := ctx.Value(deviceKey{}).(string)
+		session := domain.Session{Device: device, ClientID: f.ClientID, ID: ID(), UserID: u.ID, Status: "active", CreatedAt: now, ExpiresAt: now.Add(30 * 24 * time.Hour), Epoch: u.Epoch, HandleDigest: s.Digest(scope.ID(), "session-handle", handle), AuthTime: f.AuthTime, MFATime: f.MFATime, AMR: f.AMR}
 		if e = t.PutSession(session); e != nil {
 			return e
 		}

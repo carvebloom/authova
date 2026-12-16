@@ -108,3 +108,41 @@ describe('UsersTab 服务端精确查询', () => {
     })
   })
 })
+
+it('批量封禁仅包含所选目标和版本，切换筛选取消选择', async () => {
+  const user = userEvent.setup()
+  const rows = ['one', 'two'].map((id, i) => ({
+    id,
+    name: id,
+    epoch: i + 2,
+    revision: 3,
+    created: '2026-12-12T00:00:00Z',
+    status: 'active',
+  }))
+  const { calls } = stubFetch((c) =>
+    c.method === 'POST'
+      ? jsonResponse({ changed: 1 })
+      : jsonResponse({
+          items: c.url.includes('operations') ? rows : [],
+          next: '',
+          next_cursor: null,
+        }),
+  )
+  renderUsers()
+  await user.click(await screen.findByText('筛选与批量管理'))
+  await user.click(await screen.findByLabelText('选择 one'))
+  await user.selectOptions(screen.getByLabelText('账号状态'), 'active')
+  expect(await screen.findByLabelText('选择 one')).not.toBeChecked()
+  await user.click(await screen.findByLabelText('选择 two'))
+  await user.click(screen.getByText('封禁'))
+  await user.selectOptions(screen.getByLabelText('封禁期限'), '24')
+  await user.type(screen.getByLabelText('操作原因'), '已确认异常')
+  await user.click(screen.getByText('确认封禁'))
+  await waitFor(() => expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1))
+  expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+    action: 'disable',
+    until: expect.any(Number),
+    reason: '已确认异常',
+    targets: [{ id: 'two', epoch: 3, revision: 3 }],
+  })
+})

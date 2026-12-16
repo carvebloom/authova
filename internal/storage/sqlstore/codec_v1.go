@@ -39,6 +39,12 @@ type clientV1 struct {
 	CreatedAt              time.Time
 }
 type userV1 struct {
+	BanUntil        int64
+	Risk            bool
+	ResetRequired   bool
+	Appeal          string
+	Channel         string
+	ReviewVersion   int64
 	RecoveryDigests []string
 	AdminRole       string
 	ID              string
@@ -54,6 +60,7 @@ type userV1 struct {
 	TOTPLast        int64
 }
 type sessionV1 struct {
+	Device       string
 	ClientID     string
 	ID           string
 	UserID       string

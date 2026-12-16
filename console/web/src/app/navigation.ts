@@ -15,6 +15,7 @@ export interface PlatformNavItem {
 }
 
 export const PLATFORM_NAV: PlatformNavItem[] = [
+  { to: '/dashboard', label: '数据概览', icon: 'overview' },
   { to: '/apps', label: '应用', icon: 'apps' },
   { to: '/organizations', label: '团队组织', icon: 'users', requires: 'canManageOperators' },
   {

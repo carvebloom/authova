@@ -15,6 +15,9 @@ import { ConnectionsTab } from '../features/connections/ConnectionsTab'
 import { lazy, Suspense } from 'react'
 import { AuditTab } from '../features/audit/AuditTab'
 import { Loading } from '../shared/components/States'
+const Dashboard = lazy(() =>
+  import('../features/operations/Dashboard').then((m) => ({ default: m.Dashboard })),
+)
 const OrganizationsPage = lazy(() =>
   import('../features/organizations/OrganizationsPage').then((module) => ({
     default: module.OrganizationsPage,
@@ -56,7 +59,15 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<ConsoleShell />}>
-          <Route path="/" element={<Navigate to="/apps" replace />} />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route
+            path="/dashboard"
+            element={
+              <Suspense fallback={<Loading />}>
+                <Dashboard />
+              </Suspense>
+            }
+          />
           <Route path="/apps" element={<AppsPage />} />
           <Route
             path="/organizations/:orgId?"
