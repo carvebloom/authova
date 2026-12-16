@@ -37,7 +37,7 @@ func (f *fixture) selfcareChecks(t *testing.T) {
 		t.Fatal(e)
 	}
 	e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
-		_, _, e := f.service.AuthenticatedSession(tx, f.scope1, handle, false)
+		_, _, e := f.service.Sessions().AuthenticatedSession(tx, f.scope1, handle, false)
 		return e
 	})
 	if !errors.Is(e, domain.ErrUnauthenticated) {

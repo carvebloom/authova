@@ -158,13 +158,13 @@ func (f *fixture) alipayChecks(t *testing.T) {
 	for _, method := range []string{"password", "email", "phone"} {
 		flow := f.securityFlow(t, "authorize")
 		if method == "password" {
-			err = f.service.PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password)
+			err = f.service.Authentication().PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password)
 		} else {
 			value := f.user1.Email
 			if method == "phone" {
 				value = "+8613800138000"
 			}
-			_, err = f.service.RequestChallenge(ctx, f.scope1, flow.ID, "login", method, value, true)
+			_, err = f.service.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "login", method, value, true)
 		}
 		if !errors.Is(err, domain.ErrForbidden) {
 			t.Fatalf("disabled %s method bypassed policy: %v", method, err)

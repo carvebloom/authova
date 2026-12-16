@@ -127,7 +127,7 @@ func (s *Service) manage(ctx context.Context, token string, scope domain.Scope, 
 			return domain.ErrForbidden
 		}
 		if write && !operations {
-			if e := s.allowed(t, o, "management"); e != nil {
+			if e := s.Accounts().allowed(t, o, "management"); e != nil {
 				return e
 			}
 		}

@@ -127,7 +127,7 @@ func TestAgentCapacityHTTP(t *testing.T) {
 		if err != nil {
 			t.Fatal("spread-out indexed capacity user unavailable", err)
 		}
-		i, err := f.service.CreateAgentInstallation(ctx, f.operatorToken, f.scope1, application.AgentInstallationCreate{
+		i, err := f.service.Agents().CreateAgentInstallation(ctx, f.operatorToken, f.scope1, application.AgentInstallationCreate{
 			AgentID: a.Agent.ID, TenantID: fmt.Sprintf("capacity-tenant-%d", index), UserID: user.ID,
 			ResponsibleParty: "trusted capacity provisioner", Resource: "urn:authova:integration", Scopes: []string{"api.read"}, Modes: []string{domain.AgentDelegated},
 			Expires: time.Now().Add(48 * time.Hour).Unix(), Reason: "spread-out synthetic user approval",

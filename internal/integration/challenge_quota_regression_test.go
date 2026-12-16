@@ -70,7 +70,7 @@ func TestChallengeQuotaAcrossReplicas(t *testing.T) {
 					if i%2 == 1 {
 						s = &s2
 					}
-					_, err := s.RequestChallenge(ctx, f.scope1, flow.ID, "login", "email", fmt.Sprintf("quota-%d@example.test", i), true)
+					_, err := s.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "login", "email", fmt.Sprintf("quota-%d@example.test", i), true)
 					if err == nil {
 						succeeded.Add(1)
 					} else if errors.Is(err, domain.ErrRateLimit) {
@@ -91,7 +91,7 @@ func TestChallengeQuotaAcrossReplicas(t *testing.T) {
 			for i := 0; i < 6; i++ {
 				flow := f2.securityFlow(t, "authorize")
 				purpose := []string{"login", "register", "reset_password"}[i%3]
-				_, err := s.RequestChallenge(ctx, f2.scope1, flow.ID, purpose, "email", "shared-target@example.test", true)
+				_, err := s.Authentication().RequestChallenge(ctx, f2.scope1, flow.ID, purpose, "email", "shared-target@example.test", true)
 				if i < 5 && err != nil {
 					t.Fatal(err)
 				}
@@ -102,7 +102,7 @@ func TestChallengeQuotaAcrossReplicas(t *testing.T) {
 			// A limiter outage cannot enqueue a challenge or fall back to a local allow.
 			one.Close()
 			flow := f2.securityFlow(t, "authorize")
-			if _, err := s.RequestChallenge(ctx, f2.scope1, flow.ID, "login", "email", "outage@example.test", true); !errors.Is(err, domain.ErrUnavailable) {
+			if _, err := s.Authentication().RequestChallenge(ctx, f2.scope1, flow.ID, "login", "email", "outage@example.test", true); !errors.Is(err, domain.ErrUnavailable) {
 				t.Fatal("limiter outage failed open", err)
 			}
 		})

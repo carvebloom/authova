@@ -6,13 +6,12 @@ import (
 	"slices"
 
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
 )
 
 // AgentContext validates the preregistered installation at every boundary.
 // The bool distinguishes ordinary OAuth clients from Agent clients; failures
 // must never fall back to issuing an ordinary unrestricted token.
-func (s *Service) AgentContext(t ports.AppTx, client, installation, mode, user string, scopes []string, lock bool) (a domain.Agent, i domain.AgentInstallation, isAgent bool, err error) {
+func (s AgentsService) AgentContext(t agentContextReader, client, installation, mode, user string, scopes []string, lock bool) (a domain.Agent, i domain.AgentInstallation, isAgent bool, err error) {
 	a, err = t.AgentByClient(client)
 	if errors.Is(err, domain.ErrNotFound) {
 		if installation != "" {
@@ -44,7 +43,7 @@ func (s *Service) AgentContext(t ports.AppTx, client, installation, mode, user s
 	if err != nil {
 		return
 	}
-	if i.AgentID != a.ID || i.Status != "active" || i.Expires <= s.Now().Unix() || !slices.Contains(i.Modes, mode) {
+	if i.AgentID != a.ID || i.Status != "active" || i.Expires <= s.deps.Now().Unix() || !slices.Contains(i.Modes, mode) {
 		err = domain.ErrForbidden
 		return
 	}
@@ -72,7 +71,7 @@ func AgentBusinessScopes(scopes []string) []string {
 // CompleteAgentConsent runs inside the locked login transaction after MFA and
 // current authentication policy checks. A delegated grant cannot be created by
 // a management API or by the Agent itself.
-func (s *Service) CompleteAgentConsent(t ports.AppTx, scope domain.Scope, f *domain.Flow, session domain.Session) error {
+func (s AgentsService) CompleteAgentConsent(t agentConsentTx, scope domain.Scope, f *domain.Flow, session domain.Session) error {
 	var request struct {
 		AgentInstallationID string
 		AgentGrantID        string
@@ -91,7 +90,7 @@ func (s *Service) CompleteAgentConsent(t ports.AppTx, scope domain.Scope, f *dom
 	}
 	g := s.newAgentGrant(a, i, domain.AgentDelegated, f.UserID, session.ID, ID())
 	g.Scopes = AgentBusinessScopes(request.Scopes)
-	if request.AgentGrantExpires <= s.Now().Unix() {
+	if request.AgentGrantExpires <= s.deps.Now().Unix() {
 		return domain.ErrExpired
 	}
 	g.Expires = min(g.Expires, request.AgentGrantExpires)
@@ -111,7 +110,7 @@ func (s *Service) CompleteAgentConsent(t ports.AppTx, scope domain.Scope, f *dom
 }
 
 // AgentIssuance bounds every new access/refresh issuance by a current grant.
-func (s *Service) AgentIssuance(t ports.AppTx, tok *domain.Token, installation, grantID, mode string) (*domain.AgentTokenBinding, error) {
+func (s AgentsService) AgentIssuance(t agentIssuanceTx, tok *domain.Token, installation, grantID, mode string) (*domain.AgentTokenBinding, error) {
 	a, i, agent, e := s.AgentContext(t, tok.ClientID, installation, mode, tok.UserID, tok.Scopes, true)
 	if e != nil {
 		return nil, e
@@ -129,10 +128,10 @@ func (s *Service) AgentIssuance(t ports.AppTx, tok *domain.Token, installation, 
 	if e != nil {
 		return nil, e
 	}
-	if g.Status != "active" || g.Expires <= s.Now().Unix() || g.AgentID != a.ID || g.InstallationID != i.ID || g.ClientID != tok.ClientID || g.UserID != tok.UserID || g.Mode != mode || g.TenantID != i.TenantID || g.Resource != i.Resource || (mode == domain.AgentDelegated && (g.SessionID != tok.SessionID || g.UserID == "")) || !subset(AgentBusinessScopes(tok.Scopes), g.Scopes) {
+	if g.Status != "active" || g.Expires <= s.deps.Now().Unix() || g.AgentID != a.ID || g.InstallationID != i.ID || g.ClientID != tok.ClientID || g.UserID != tok.UserID || g.Mode != mode || g.TenantID != i.TenantID || g.Resource != i.Resource || (mode == domain.AgentDelegated && (g.SessionID != tok.SessionID || g.UserID == "")) || !subset(AgentBusinessScopes(tok.Scopes), g.Scopes) {
 		return nil, domain.ErrForbidden
 	}
-	tok.Expires = min(tok.Expires, s.Now().Unix()+a.TokenTTL, g.Expires, i.Expires)
+	tok.Expires = min(tok.Expires, s.deps.Now().Unix()+a.TokenTTL, g.Expires, i.Expires)
 	tok.Audiences = []string{i.Resource}
 	return &domain.AgentTokenBinding{TokenID: tok.ID, AgentID: a.ID, InstallationID: i.ID, GrantID: g.ID, TenantID: i.TenantID, Mode: mode, UserID: g.UserID, AgentVersion: a.Version, InstallationVersion: i.Version, GrantVersion: g.Version}, nil
 }

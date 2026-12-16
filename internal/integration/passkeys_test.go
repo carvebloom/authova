@@ -146,10 +146,10 @@ func (f *fixture) passkeySession(t *testing.T) string {
 	t.Helper()
 	flow := f.securityFlow(t, "authorize")
 	ctx := context.Background()
-	if e := f.service.PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password); e != nil {
+	if e := f.service.Authentication().PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password); e != nil {
 		t.Fatal(e)
 	}
-	handle, e := f.service.Complete(ctx, f.scope1, flow.ID)
+	handle, e := f.service.Sessions().Complete(ctx, f.scope1, flow.ID)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -243,7 +243,7 @@ func TestPasskeyLifecycle(t *testing.T) {
 				if e = f.service.FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, proof); e == nil {
 					t.Fatal("login replay accepted")
 				}
-				if _, e = f.service.Complete(ctx, f.scope1, flow.ID); e != nil {
+				if _, e = f.service.Sessions().Complete(ctx, f.scope1, flow.ID); e != nil {
 					t.Fatal(e)
 				}
 				if e = f.store.App(ctx, f.scope2, false, func(tx ports.AppTx) error { _, e := tx.Passkey(key.ID, false); return e }); !errors.Is(e, domain.ErrNotFound) {
@@ -342,7 +342,7 @@ func TestPasskeyLifecycle(t *testing.T) {
 				if e = f.service.FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, proof); e != nil {
 					t.Fatal(e)
 				}
-				if _, e = f.service.Complete(ctx, f.scope1, flow.ID); e == nil {
+				if _, e = f.service.Sessions().Complete(ctx, f.scope1, flow.ID); e == nil {
 					t.Fatal("required MFA bypassed")
 				}
 				f.setPasskeyPolicy(t, func(a *domain.App) {
@@ -375,13 +375,13 @@ func TestPasskeyLifecycle(t *testing.T) {
 					t.Fatal("outstanding registration survived epoch revocation")
 				}
 				if e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
-					_, _, e := f.service.AuthenticatedSession(tx, f.scope1, handle, false)
+					_, _, e := f.service.Sessions().AuthenticatedSession(tx, f.scope1, handle, false)
 					return e
 				}); e != nil {
 					t.Fatal("current session lost", e)
 				}
 				if e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
-					_, _, e := f.service.AuthenticatedSession(tx, f.scope1, other, false)
+					_, _, e := f.service.Sessions().AuthenticatedSession(tx, f.scope1, other, false)
 					return e
 				}); e == nil {
 					t.Fatal("other session still active")
@@ -406,13 +406,13 @@ func TestPasskeyLifecycle(t *testing.T) {
 				if e = f.service.FinishPasskeyRegistration(ctx, f.scope1, "", flow.ID, id, auth.register(t, options, auth.origin)); e != nil {
 					t.Fatal(e)
 				}
-				handle, e := f.service.Complete(ctx, f.scope1, flow.ID)
+				handle, e := f.service.Sessions().Complete(ctx, f.scope1, flow.ID)
 				if e != nil {
 					t.Fatal(e)
 				}
 				var user domain.User
 				if e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
-					_, u, e := f.service.AuthenticatedSession(tx, f.scope1, handle, false)
+					_, u, e := f.service.Sessions().AuthenticatedSession(tx, f.scope1, handle, false)
 					user = u
 					if e == nil && u.PasswordHash != "" {
 						t.Fatal("unexpected password")

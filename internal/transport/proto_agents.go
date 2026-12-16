@@ -36,7 +36,7 @@ func (m *managementService) CreateAgent(ctx context.Context, in *v1.CreateAgentR
 	if err = commandDTO(in.GetBody(), &command); err != nil {
 		return nil, err
 	}
-	out, err := m.server.Service.CreateAgent(c.ctx, bearer(c.request), c.scope, command, in.GetIdempotencyKey())
+	out, err := m.server.Service.Agents().CreateAgent(c.ctx, bearer(c.request), c.scope, command, in.GetIdempotencyKey())
 	return managementOutput(new(v1.CreatedAgent), out, err)
 }
 func (m *managementService) CreateAgentInstallation(ctx context.Context, in *v1.CreateAgentInstallationRequest) (*v1.AgentInstallation, error) {
@@ -48,7 +48,7 @@ func (m *managementService) CreateAgentInstallation(ctx context.Context, in *v1.
 	if err = commandDTO(in.GetBody(), &command); err != nil {
 		return nil, err
 	}
-	out, err := m.server.Service.CreateAgentInstallation(c.ctx, bearer(c.request), c.scope, command, in.GetIdempotencyKey())
+	out, err := m.server.Service.Agents().CreateAgentInstallation(c.ctx, bearer(c.request), c.scope, command, in.GetIdempotencyKey())
 	return managementOutput(new(v1.AgentInstallation), out, err)
 }
 func (m *managementService) ListAgents(ctx context.Context, in *v1.ListAgentsRequest) (*v1.AgentPage, error) {
@@ -91,7 +91,7 @@ func (m *managementService) UpdateAgent(ctx context.Context, in *v1.UpdateAgentR
 		if err := agentOwner(actor); err != nil {
 			return nil, err
 		}
-		return m.server.Service.UpdateAgent(tx, actor, in.GetAgentId(), command)
+		return m.server.Service.Agents().UpdateAgent(tx, actor, in.GetAgentId(), command)
 	})
 }
 func (m *managementService) ListAgentInstallations(ctx context.Context, in *v1.ListAgentInstallationsRequest) (*v1.AgentInstallationPage, error) {
@@ -136,7 +136,7 @@ func (m *managementService) UpdateAgentInstallation(ctx context.Context, in *v1.
 		if err := agentOwner(actor); err != nil {
 			return nil, err
 		}
-		return m.server.Service.UpdateAgentInstallation(tx, actor, in.GetInstallationId(), command)
+		return m.server.Service.Agents().UpdateAgentInstallation(tx, actor, in.GetInstallationId(), command)
 	})
 }
 func (m *managementService) RenewAutonomousAgentGrant(ctx context.Context, in *v1.RenewAutonomousAgentGrantRequest) (*v1.AgentInstallation, error) {
@@ -155,7 +155,7 @@ func (m *managementService) RenewAutonomousAgentGrant(ctx context.Context, in *v
 		if err := agentOwner(actor); err != nil {
 			return nil, err
 		}
-		return m.server.Service.RenewAutonomousAgent(tx, actor, in.GetInstallationId(), command)
+		return m.server.Service.Agents().RenewAutonomousAgent(tx, actor, in.GetInstallationId(), command)
 	})
 }
 func (m *managementService) ListAgentGrants(ctx context.Context, in *v1.ListAgentGrantsRequest) (*v1.AgentGrantPage, error) {
@@ -198,7 +198,7 @@ func (m *managementService) RevokeAgentGrant(ctx context.Context, in *v1.RevokeA
 		if err := agentOwner(actor); err != nil {
 			return nil, err
 		}
-		return m.server.Service.RevokeAgentGrant(tx, actor.ID, in.GetGrantId(), command, "")
+		return m.server.Service.Agents().RevokeAgentGrant(tx, actor.ID, in.GetGrantId(), command, "")
 	})
 }
 func (m *managementService) GetAgentOperation(ctx context.Context, in *v1.GetAgentOperationRequest) (*v1.AgentOperation, error) {

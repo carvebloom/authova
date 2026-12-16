@@ -53,7 +53,7 @@ func (p *Provider) verify(ctx context.Context, token string) (accessClaims, erro
 		return c, dependency(ctx, e)
 	}
 	for _, k := range keys {
-		if k.RevokedAt != 0 || k.ID != h.KeyID || (!k.Current && k.Retire < time.Now().Unix()) {
+		if k.RevokedAt != 0 || k.ID != h.KeyID || (!k.Current && k.Retire < p.service.Now().Unix()) {
 			continue
 		}
 		priv, e := x509.ParsePKCS1PrivateKey(k.Private)
@@ -67,7 +67,7 @@ func (p *Provider) verify(ctx context.Context, token string) (accessClaims, erro
 		if e = json.Unmarshal(b, &c); e != nil {
 			return c, domain.ErrUnauthenticated
 		}
-		if c.Issuer != req(ctx).App.Issuer || c.Expires <= time.Now().Unix() || c.Issued > time.Now().Add(30*time.Second).Unix() || c.Subject == "" || c.ID == "" || len(c.Audience) == 0 || c.ClientID == "" || !slices.Contains([]string{"user", "client"}, c.Principal) {
+		if c.Issuer != req(ctx).App.Issuer || c.Expires <= p.service.Now().Unix() || c.Issued > p.service.Now().Add(30*time.Second).Unix() || c.Subject == "" || c.ID == "" || len(c.Audience) == 0 || c.ClientID == "" || !slices.Contains([]string{"user", "client"}, c.Principal) {
 			return c, domain.ErrUnauthenticated
 		}
 		return c, nil

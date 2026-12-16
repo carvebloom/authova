@@ -1,5 +1,6 @@
+import type { Reload } from './accountLabels'
 import { useState } from 'react'
-import { apiFetch, ApiError } from '../../api/client'
+import { accountDetail } from '../../api/accountQueries'
 import { useAppCapabilities } from '../../app/appContext'
 import { useAsync } from '../../shared/hooks/useAsync'
 import { Button } from '../../shared/components/Button'
@@ -7,7 +8,7 @@ import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { Loading } from '../../shared/components/States'
 import { formatTime } from '../../shared/utils/format'
 import { SecurityTimeline } from './SecurityTimeline'
-import { type Detail, endpoint, type Reload } from './accountTypes'
+import { endpoint } from '../../api/accountTypes'
 import { Actions } from './AccountActions'
 import { statusLabel } from './accountStatus'
 
@@ -26,14 +27,9 @@ export function UserHistory({
   revoke?: (id: string) => void
 }) {
   const { app } = useAppCapabilities()
-  const data = useAsync(app.id + ':' + id + ':' + generation, async (signal) => {
-    const d = await apiFetch<Detail>(endpoint(app.id), {
-      signal,
-      query: { view: 'detail', user: id },
-    })
-    if (d.id !== id) throw new ApiError({ status: 502, detail: '账号不匹配' })
-    return d
-  })
+  const data = useAsync(app.id + ':' + id + ':' + generation, (signal) =>
+    accountDetail(app.id, id, signal),
+  )
   const [tab, setTab] = useState('安全')
   if (data.error) return <ErrorNotice error={data.error} onRetry={data.reload} />
   if (!data.data || data.refreshing) return <Loading />

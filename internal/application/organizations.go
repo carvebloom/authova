@@ -17,8 +17,8 @@ type OrganizationResult struct {
 	App          domain.App          `json:"app"`
 }
 
-func (s *Service) CreateOrganization(ctx context.Context, token, name, slug, key, reason string) (result OrganizationResult, err error) {
-	actor, e := s.Operator(ctx, token, true)
+func (s OrganizationsService) CreateOrganization(ctx context.Context, token, name, slug, key, reason string) (result OrganizationResult, err error) {
+	actor, e := s.deps.Operator(ctx, token, true)
 	if e != nil {
 		return result, e
 	}
@@ -29,18 +29,18 @@ func (s *Service) CreateOrganization(ctx context.Context, token, name, slug, key
 		return result, domain.ErrInvalid
 	}
 	// Namespace idempotency independently from existing App creation operations.
-	key = s.Vault.Digest("organization-create-key", key)
-	fp := s.Vault.Digest("organization-create", mustJSON([]string{name, slug, reason}))
-	err = s.Store.Platform(ctx, true, func(p ports.PlatformTx) error {
+	key = s.vault.Digest("organization-create-key", key)
+	fp := s.vault.Digest("organization-create", mustJSON([]string{name, slug, reason}))
+	err = s.store.Platform(ctx, true, func(p ports.PlatformTx) error {
 		current, e := p.Operator(actor.ID, true)
 		if e != nil {
 			return e
 		}
-		m, e := p.ManagementSession(s.Vault.Digest("management-token", token))
+		m, e := p.ManagementSession(s.vault.Digest("management-token", token))
 		if e != nil {
 			return e
 		}
-		if current.Status != "active" || current.Role != "owner" || current.AppID != "" || m.OperatorID != current.ID || m.Revoked || m.Expires <= s.Now().Unix() || m.MFATime < s.Now().Add(-10*time.Minute).Unix() {
+		if current.Status != "active" || current.Role != "owner" || current.AppID != "" || m.OperatorID != current.ID || m.Revoked || m.Expires <= s.deps.Now().Unix() || m.MFATime < s.deps.Now().Add(-10*time.Minute).Unix() {
 			return domain.ErrForbidden
 		}
 		data, e := p.Idempotency(actor.ID, key, fp)
@@ -51,13 +51,13 @@ func (s *Service) CreateOrganization(ctx context.Context, token, name, slug, key
 			return e
 		}
 		o := domain.Organization{ID: ID(), Slug: slug, Name: strings.TrimSpace(name), IdentityAppID: ID(), Status: "pending_bootstrap", Version: 1}
-		a := domain.App{ID: o.IdentityAppID, Key: strings.ReplaceAll(ID(), "-", ""), Slug: "org-" + strings.ReplaceAll(o.ID, "-", ""), Name: o.Name, Status: "active", Version: 1, CreatedAt: s.Now().UTC()}
-		a.Issuer = s.BaseURL + "/a/" + a.Key
-		k, e := s.NewSigningKey(a.ID)
+		a := domain.App{ID: o.IdentityAppID, Key: strings.ReplaceAll(ID(), "-", ""), Slug: "org-" + strings.ReplaceAll(o.ID, "-", ""), Name: o.Name, Status: "active", Version: 1, CreatedAt: s.deps.Now().UTC()}
+		a.Issuer = s.baseURL + "/a/" + a.Key
+		k, e := s.deps.NewSigningKey(a.ID)
 		if e != nil {
 			return e
 		}
-		if e = p.ProvisionApp(a, k, s.ManagementClient(a), audit("", actor.ID, "organization.realm_create", a.ID, reason)); e != nil {
+		if e = p.ProvisionApp(a, k, s.deps.ManagementClient(a), audit("", actor.ID, "organization.realm_create", a.ID, reason)); e != nil {
 			return e
 		}
 		if e = p.CreateOrganization(o); e != nil {
@@ -71,18 +71,18 @@ func (s *Service) CreateOrganization(ctx context.Context, token, name, slug, key
 		if e != nil {
 			return e
 		}
-		return p.PutIdempotency(actor.ID, key, fp, data, s.Now().Add(24*time.Hour).Unix())
+		return p.PutIdempotency(actor.ID, key, fp, data, s.deps.Now().Add(24*time.Hour).Unix())
 	})
 	return
 }
 
 // Directory writes are initially restricted to the explicit platform-owner
 // support path. Organization membership never creates an App admin grant.
-func (s *Service) ManageOrganization(ctx context.Context, token, id string, write bool, fn func(ports.AppTx, domain.Operator, domain.Organization) error) error {
+func (s OrganizationsService) ManageOrganization(ctx context.Context, token, id string, write bool, fn func(ports.AppTx, domain.Operator, domain.Organization) error) error {
 	if strings.Count(token, ".") == 2 {
 		return domain.ErrForbidden
 	}
-	actor, e := s.Operator(ctx, token, write)
+	actor, e := s.deps.Operator(ctx, token, write)
 	if e != nil {
 		return e
 	}
@@ -90,15 +90,15 @@ func (s *Service) ManageOrganization(ctx context.Context, token, id string, writ
 		return domain.ErrForbidden
 	}
 	var o domain.Organization
-	if e = s.Store.Platform(ctx, false, func(p ports.PlatformTx) error { o, e = p.Organization(id, false); return e }); e != nil {
+	if e = s.store.Platform(ctx, false, func(p ports.PlatformTx) error { o, e = p.Organization(id, false); return e }); e != nil {
 		return e
 	}
 	scope, e := domain.AppScope(o.IdentityAppID)
 	if e != nil {
 		return e
 	}
-	return s.Store.App(ctx, scope, write, func(t ports.AppTx) error {
-		current, e := t.ManagementOperator(s.Vault.Digest("management-token", token), write)
+	return s.store.App(ctx, scope, write, func(t ports.AppTx) error {
+		current, e := t.ManagementOperator(s.vault.Digest("management-token", token), write)
 		if e != nil {
 			return e
 		}
@@ -115,7 +115,7 @@ func (s *Service) ManageOrganization(ctx context.Context, token, id string, writ
 		return fn(t, current, now)
 	})
 }
-func (s *Service) ChangeOrganization(t ports.AppTx, actor domain.Operator, o domain.Organization, status string, version int64, reason string) (domain.Organization, error) {
+func (s OrganizationsService) ChangeOrganization(t organizationChangeTx, actor domain.Operator, o domain.Organization, status string, version int64, reason string) (domain.Organization, error) {
 	if !ValidReason(reason) || !slices.Contains([]string{"active", "disabled"}, status) {
 		return o, domain.ErrInvalid
 	}
@@ -138,10 +138,10 @@ func (s *Service) ChangeOrganization(t ports.AppTx, actor domain.Operator, o dom
 	}
 	return o, t.Audit(audit(o.IdentityAppID, actor.ID, "organization.update", o.ID, reason))
 }
-func (s *Service) SetOrganizationMember(t ports.AppTx, actor domain.Operator, o domain.Organization, user, role, status string, version int64, reason string) (domain.OrganizationMember, error) {
+func (s OrganizationsService) SetOrganizationMember(t membershipTx, actor domain.Operator, o domain.Organization, user, role, status string, version int64, reason string) (domain.OrganizationMember, error) {
 	return s.setMember(t, actor.ID, o, user, role, status, version, reason)
 }
-func (s *Service) setMember(t ports.AppTx, actor string, o domain.Organization, user, role, status string, version int64, reason string) (domain.OrganizationMember, error) {
+func (s OrganizationsService) setMember(t membershipTx, actor string, o domain.Organization, user, role, status string, version int64, reason string) (domain.OrganizationMember, error) {
 	var out domain.OrganizationMember
 	if !ValidReason(reason) || version < 0 || !slices.Contains([]string{"owner", "admin", "member"}, role) || !slices.Contains([]string{"active", "disabled"}, status) {
 		return out, domain.ErrInvalid
@@ -183,10 +183,10 @@ func (s *Service) setMember(t ports.AppTx, actor string, o domain.Organization, 
 	}
 	return out, t.Audit(audit(o.IdentityAppID, actor, "organization.member_update", out.ID, reason))
 }
-func (s *Service) SetOrganizationAdmission(t ports.AppTx, actor domain.Operator, o domain.Organization, user, client, status string, version int64, reason string) (domain.OrganizationClientAdmission, error) {
+func (s OrganizationsService) SetOrganizationAdmission(t admissionTx, actor domain.Operator, o domain.Organization, user, client, status string, version int64, reason string) (domain.OrganizationClientAdmission, error) {
 	return s.setAdmission(t, actor.ID, o, user, client, status, version, reason)
 }
-func (s *Service) setAdmission(t ports.AppTx, actor string, o domain.Organization, user, client, status string, version int64, reason string) (domain.OrganizationClientAdmission, error) {
+func (s OrganizationsService) setAdmission(t admissionTx, actor string, o domain.Organization, user, client, status string, version int64, reason string) (domain.OrganizationClientAdmission, error) {
 	var out domain.OrganizationClientAdmission
 	if !ValidReason(reason) || version < 0 || !slices.Contains([]string{"active", "revoked"}, status) {
 		return out, domain.ErrInvalid
@@ -225,7 +225,7 @@ func (s *Service) setAdmission(t ports.AppTx, actor string, o domain.Organizatio
 
 // OrganizationProof is internal, never accepted from an RP or request body.
 // Nil means the App has no organization, not an organization admission allow.
-func OrganizationProof(t ports.AppTx, user, client string) (*domain.OrganizationAdmission, error) {
+func OrganizationProof(t orgProofReader, user, client string) (*domain.OrganizationAdmission, error) {
 	o, e := t.Organization()
 	if errors.Is(e, domain.ErrNotFound) {
 		return nil, nil
@@ -277,7 +277,7 @@ func OrganizationProof(t ports.AppTx, user, client string) (*domain.Organization
 	return &proof, nil
 }
 
-func ProtectOrganizationOwner(t ports.AppTx, user string) error {
+func ProtectOrganizationOwner(t ownerGuard, user string) error {
 	o, e := t.Organization()
 	if errors.Is(e, domain.ErrNotFound) {
 		return nil

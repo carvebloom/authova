@@ -1,84 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { apiFetch } from '../../api/client'
-import { listApps } from '../../api/endpoints'
+import { directory, reports, type Row, type Report } from '../../api/dashboard'
 import { useAsync } from '../../shared/hooks/useAsync'
 import { Button } from '../../shared/components/Button'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { Loading } from '../../shared/components/States'
 import { auditActionLabel } from '../audit/auditLabels'
-import type { App } from '../../api/types'
 
-type Day = {
-  date: string
-  new: number
-  active: number
-  logins: number
-  verified: number
-  failed: number
-}
-type Report = {
-  days: Day[]
-  total: number
-  active: number
-  disabled: number
-  mfa: number
-  flagged: number
-  appeals: number
-  sessions: number
-  dau: number
-  wau: number
-  mau: number
-  alerts: number
-  channels: Record<string, number>
-  recent: string[]
-}
-type Row = { app: App; report: Report }
 const metrics = { new: '新增用户', active: '登录用户', logins: '登录成功', failed: '密码验证失败' }
 type Metric = keyof typeof metrics
-async function directory() {
-  const apps: App[] = []
-  let cursor: string | undefined
-  do {
-    const page = await listApps({ cursor, limit: 100 })
-    apps.push(...page.items)
-    cursor = page.next_cursor ?? undefined
-    if (cursor && (!page.items.length || apps.length >= 1000)) throw Error('应用目录不完整')
-  } while (cursor)
-  if (new Set(apps.map((a) => a.id)).size !== apps.length) throw Error('应用目录异常')
-  return apps
-}
-async function reports(apps: App[], days: number, signal: AbortSignal) {
-  const rows: Row[] = []
-  const unavailable: string[] = []
-  const remaining = apps.values()
-  async function worker() {
-    for (const app of remaining) {
-      if (signal.aborted) return
-      try {
-        const report = await apiFetch<Report>(
-          '/apps/' + encodeURIComponent(app.id) + '/operations',
-          {
-            signal,
-            query: { view: 'summary', days },
-          },
-        )
-        if (
-          report.days.length !== days ||
-          report.days.some((d, i) => rows.length && rows[0]!.report.days[i]!.date !== d.date)
-        )
-          throw Error('统计日期不一致')
-        rows.push({ app, report })
-      } catch {
-        unavailable.push(app.name)
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(3, apps.length) }, worker))
-  const order = new Map(apps.map((a, i) => [a.id, i]))
-  rows.sort((a, b) => order.get(a.app.id)! - order.get(b.app.id)!)
-  return { rows, unavailable }
-}
 export function Dashboard() {
   const list = useAsync('dashboard-apps', directory)
   const [id, select] = useState('')

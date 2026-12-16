@@ -32,12 +32,12 @@ func TestAdminRestrictionsNeverGrantAuthority(t *testing.T) {
 		{"default", 0, "management", true},
 	} {
 		tx := limitedAdmin{rule: ports.Rule{Profile: test.profile, Expires: test.expires}}
-		if err := s.allowed(tx, a, test.action); (err == nil) != test.ok {
+		if err := s.Accounts().allowed(tx, a, test.action); (err == nil) != test.ok {
 			t.Errorf("unexpected permission for %+v", test)
 		}
 		auditor := a
 		auditor.Role = "auditor"
-		if !errors.Is(s.allowed(tx, auditor, test.action), domain.ErrForbidden) {
+		if !errors.Is(s.Accounts().allowed(tx, auditor, test.action), domain.ErrForbidden) {
 			t.Fatal("auditor elevated")
 		}
 	}
@@ -53,7 +53,7 @@ func TestJobEnvelopeMismatch(t *testing.T) {
 func TestReviewPolicyMatchesSubmission(t *testing.T) {
 	s := Service{}
 	for _, policy := range []string{"default", "strict"} {
-		rights, err := s.OperationAccess(limitedAdmin{rule: ports.Rule{Profile: policy}}, domain.Operator{Role: "owner"})
+		rights, err := s.Accounts().OperationAccess(limitedAdmin{rule: ports.Rule{Profile: policy}}, domain.Operator{Role: "owner"})
 		if err != nil || len(rights.Actions) != 8 || rights.Direct != (policy == "default") {
 			t.Fatal("owner policy")
 		}

@@ -15,7 +15,7 @@ func (s *Service) SelfPassword(ctx context.Context, scope domain.Scope, handle, 
 	ctx = resource.WithApp(ctx, scope.ID())
 	var user domain.User
 	e := s.Store.App(ctx, scope, false, func(t ports.AppTx) error {
-		_, u, e := s.AuthenticatedSession(t, scope, handle, true)
+		_, u, e := s.Sessions().AuthenticatedSession(t, scope, handle, true)
 		user = u
 		return e
 	})
@@ -32,7 +32,7 @@ func (s *Service) SelfPassword(ctx context.Context, scope domain.Scope, handle, 
 		return e
 	}
 	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
-		_, locked, e := s.LockedSession(t, scope, handle, true)
+		_, locked, e := s.Sessions().LockedSession(t, scope, handle, true)
 		if e != nil {
 			return e
 		}
@@ -67,7 +67,7 @@ func (s *Service) BindVerifiedIdentifier(ctx context.Context, scope domain.Scope
 		if e != nil {
 			return e
 		}
-		if _, e = s.lockedSessionForUser(t, f.SessionID, user, true); e != nil {
+		if _, e = s.Sessions().lockedSessionForUser(t, f.SessionID, user, true); e != nil {
 			return e
 		}
 		old := user.Email
@@ -107,7 +107,7 @@ func (s *Service) EraseSelf(ctx context.Context, scope domain.Scope, handle stri
 		if e := t.LockOwners(); e != nil {
 			return e
 		}
-		_, u, e := s.LockedSession(t, scope, handle, true)
+		_, u, e := s.Sessions().LockedSession(t, scope, handle, true)
 		if e != nil {
 			return e
 		}
@@ -166,7 +166,7 @@ func (s *Service) EraseSelf(ctx context.Context, scope domain.Scope, handle stri
 // all credentials. A profile email supplied by federation is not a verified alias.
 func (s *Service) UnlinkExternal(ctx context.Context, scope domain.Scope, handle, connection string, emailConfigured, phoneConfigured bool) error {
 	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
-		_, u, e := s.LockedSession(t, scope, handle, true)
+		_, u, e := s.Sessions().LockedSession(t, scope, handle, true)
 		if e != nil {
 			return e
 		}

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"slices"
+
 	"strconv"
 	"time"
 
@@ -26,7 +26,7 @@ func (s *Server) operations(w http.ResponseWriter, r *http.Request, call *manage
 		}
 		if mode == "sessions" {
 			var err error
-			output, err = sessionSettings(r, t, actor, call.write)
+			output, err = s.sessionSettings(r, t, actor, call.write)
 			return err
 		}
 		if call.write {
@@ -37,7 +37,7 @@ func (s *Server) operations(w http.ResponseWriter, r *http.Request, call *manage
 			if e := decode(r, &c); e != nil {
 				return e
 			}
-			pending, e := s.Service.SubmitUsers(t, actor, call.scope.ID(), c)
+			pending, e := s.Service.Accounts().SubmitUsers(t, actor, call.scope.ID(), c)
 			if e != nil {
 				return e
 			}
@@ -51,7 +51,7 @@ func (s *Server) operations(w http.ResponseWriter, r *http.Request, call *manage
 		var e error
 		switch mode {
 		case "access":
-			output, e = s.Service.OperationAccess(t, actor)
+			output, e = s.Service.Accounts().OperationAccess(t, actor)
 		case "audit":
 			output, e = auditPage(t, q)
 		case "summary":
@@ -78,7 +78,7 @@ func (s *Server) operations(w http.ResponseWriter, r *http.Request, call *manage
 			limit := 50
 			if raw := q.Get("limit"); raw != "" {
 				n, err := strconv.Atoi(raw)
-				if err != nil || !slices.Contains([]int{20, 50, 100}, n) {
+				if err != nil {
 					return domain.ErrInvalid
 				}
 				limit = n
@@ -91,20 +91,7 @@ func (s *Server) operations(w http.ResponseWriter, r *http.Request, call *manage
 			if err != nil {
 				return err
 			}
-			users, err := t.Directory(ports.DirectoryFilter{Filter: status, From: dates[0], To: dates[1], Before: before, ID: id, Limit: limit + 1})
-			if err != nil {
-				return err
-			}
-			items := []application.AccountRow{}
-			for _, u := range users[:min(limit, len(users))] {
-				items = append(items, application.AccountSummary(u))
-			}
-			next := ""
-			if len(users) > limit {
-				last := users[limit-1]
-				next = strconv.FormatInt(last.CreatedAt.Unix(), 10) + "." + last.ID
-			}
-			output = application.AccountPage{Items: items, Next: next}
+			output, e = application.ListAccounts(t, ports.DirectoryFilter{Filter: status, From: dates[0], To: dates[1], Before: before, ID: id, Limit: limit})
 		default:
 			return domain.ErrInvalid
 		}
@@ -183,7 +170,7 @@ func (s *Server) governance(r *http.Request, call *managementCall, t ports.AppTx
 		if decode(r, &c) != nil {
 			return nil, domain.ErrInvalid
 		}
-		if err := s.Service.ChangeRule(t, actor, call.scope.ID(), c); err != nil {
+		if err := s.Service.Accounts().ChangeRule(t, actor, call.scope.ID(), c); err != nil {
 			return nil, err
 		}
 		return t.Rule(c.Principal, false)
@@ -193,13 +180,13 @@ func (s *Server) governance(r *http.Request, call *managementCall, t ports.AppTx
 			if q.Has("cursor") || len(q["id"]) != 1 {
 				return nil, domain.ErrInvalid
 			}
-			return s.Service.CompletedReport(t, actor, q.Get("id"))
+			return s.Service.Accounts().CompletedReport(t, actor, q.Get("id"))
 		}
-		return s.Service.Jobs(t, actor, q.Get("cursor"))
+		return s.Service.Accounts().Jobs(t, actor, q.Get("cursor"))
 	}
 	var c application.JobCommand
 	if decode(r, &c) != nil {
 		return nil, domain.ErrInvalid
 	}
-	return s.Service.ChangeJob(t, actor, call.scope.ID(), c)
+	return s.Service.Accounts().ChangeJob(t, actor, call.scope.ID(), c)
 }

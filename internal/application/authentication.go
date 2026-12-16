@@ -13,34 +13,34 @@ import (
 )
 
 func LiveFlow(f domain.Flow) error { return liveFlowAt(f, time.Now()) }
-func (s *Service) PasswordLogin(ctx context.Context, scope domain.Scope, flow, kind, value, password string) error {
+func (s AuthenticationService) PasswordLogin(ctx context.Context, scope domain.Scope, flow, kind, value, password string) error {
 	ctx = resource.WithApp(ctx, scope.ID())
 	value, e := secure.Normalize(kind, value)
 	if e != nil {
 		return domain.ErrUnauthenticated
 	}
 	var u domain.User
-	e = s.Store.App(ctx, scope, false, func(t ports.AppTx) error {
+	e = s.store.App(ctx, scope, false, func(t ports.AppTx) error {
 		f, err := t.Flow(flow, false)
 		if err != nil {
 			return err
 		}
-		if err = s.LiveFlow(f); err != nil {
+		if err = s.deps.LiveFlow(f); err != nil {
 			return err
 		}
 		if err = CheckAuthenticationPolicy(t, f, "password", "login"); err != nil {
 			return err
 		}
-		u, e = t.FindUser(kind, s.Digest(scope.ID(), "identifier:"+kind, value))
+		u, e = t.FindUser(kind, s.deps.Digest(scope.ID(), "identifier:"+kind, value))
 		return e
 	})
 	if e != nil && !errors.Is(e, domain.ErrNotFound) {
 		return e
 	}
-	if e2 := s.CheckPassword(ctx, password, u.PasswordHash); e2 != nil {
+	if e2 := s.deps.CheckPassword(ctx, password, u.PasswordHash); e2 != nil {
 		if errors.Is(e2, domain.ErrUnauthenticated) {
 			// Never persist the submitted identifier or credentials. Audit failure cannot allow a login.
-			if err := s.Store.App(ctx, scope, true, func(tx ports.AppTx) error { return tx.Audit(audit(scope.ID(), u.ID, "login.password_failed", u.ID)) }); err != nil {
+			if err := s.store.App(ctx, scope, true, func(tx ports.AppTx) error { return tx.Audit(audit(scope.ID(), u.ID, "login.password_failed", u.ID)) }); err != nil {
 				slog.WarnContext(ctx, "password failure audit not recorded", "event", "audit.write_failed")
 			}
 		}
@@ -50,12 +50,12 @@ func (s *Service) PasswordLogin(ctx context.Context, scope domain.Scope, flow, k
 		return domain.ErrUnauthenticated
 	}
 	hash := u.PasswordHash
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, e := t.Flow(flow, true)
 		if e != nil {
 			return e
 		}
-		if e = s.LiveFlow(f); e != nil {
+		if e = s.deps.LiveFlow(f); e != nil {
 			return e
 		}
 		if f.Step != "choose_method" && f.Step != "password" {
@@ -65,7 +65,7 @@ func (s *Service) PasswordLogin(ctx context.Context, scope domain.Scope, flow, k
 			return e
 		}
 		f.PrimaryMethod = "password"
-		current, e := s.identifierProofUser(t, scope, domain.Flow{UserID: u.ID, AuthEpoch: u.Epoch, VerifiedKind: kind, VerifiedValue: value})
+		current, e := s.sessions.identifierProofUser(t, scope, domain.Flow{UserID: u.ID, AuthEpoch: u.Epoch, VerifiedKind: kind, VerifiedValue: value})
 		if e != nil {
 			return e
 		}
@@ -81,7 +81,7 @@ func (s *Service) PasswordLogin(ctx context.Context, scope domain.Scope, flow, k
 		}
 		f.UserID = u.ID
 		f.AuthEpoch = current.Epoch
-		f.AuthTime = s.Now().Unix()
+		f.AuthTime = s.deps.Now().Unix()
 		f.AMR = []string{"pwd"}
 		f.Step = domain.StepConsent
 		client, e := t.Client(f.ClientID)

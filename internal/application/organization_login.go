@@ -17,12 +17,12 @@ type OrganizationLogin struct {
 	Name, Binding string
 }
 
-func (s *Service) OrganizationLogin(t ports.AppTx, scope domain.Scope, f domain.Flow, handle string) (OrganizationLogin, error) {
+func (s *Service) OrganizationLogin(t teamSessionReader, scope domain.Scope, f domain.Flow, handle string) (OrganizationLogin, error) {
 	offer, _, err := s.organizationLogin(t, scope, f, handle)
 	return offer, err
 }
 
-func (s *Service) organizationLogin(t ports.AppTx, scope domain.Scope, f domain.Flow, handle string) (OrganizationLogin, domain.Session, error) {
+func (s *Service) organizationLogin(t teamSessionReader, scope domain.Scope, f domain.Flow, handle string) (OrganizationLogin, domain.Session, error) {
 	var request struct {
 		AllowOrganizationLogin bool
 		AgentInstallationID    string
@@ -33,7 +33,7 @@ func (s *Service) organizationLogin(t ports.AppTx, scope domain.Scope, f domain.
 		json.Unmarshal(f.Data, &request) != nil || !request.AllowOrganizationLogin || request.AgentInstallationID != "" {
 		return empty, session, domain.ErrForbidden
 	}
-	session, u, err := s.LockedSession(t, scope, handle, true)
+	session, u, err := s.Sessions().LockedSession(t, scope, handle, true)
 	if err != nil {
 		return empty, session, err
 	}
@@ -81,7 +81,7 @@ func (s *Service) CompleteOrganizationLogin(ctx context.Context, scope domain.Sc
 	if handle == "" || binding == "" {
 		return "", domain.ErrForbidden
 	}
-	return s.complete(ctx, scope, id, func(t ports.AppTx, f *domain.Flow) error {
+	return s.Sessions().complete(ctx, scope, id, func(t ports.AppTx, f *domain.Flow) error {
 		offer, session, err := s.organizationLogin(t, scope, *f, handle)
 		if err != nil {
 			return err

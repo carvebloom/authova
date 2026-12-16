@@ -88,6 +88,9 @@ test-web:
 # Requires an already provisioned, isolated fixture. Does not create or migrate it.
 test-integration:
 	python3 -B scripts/test_profiles.py database --dialect $(TEST_DATABASE_DIALECT) --race
+.PHONY: coverage-integration
+coverage-integration:
+	python3 -B scripts/test_profiles.py database --dialect $(TEST_DATABASE_DIALECT) --race --coverage
 test-race: test
 # Legacy browser specs require an explicitly reviewed disposable .dev fixture.
 test-e2e:

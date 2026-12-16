@@ -1,7 +1,8 @@
+import type { Reload } from './accountLabels'
 import { useOperationAccess } from './useOperationAccess'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { apiFetch } from '../../api/client'
+import { listAccounts } from '../../api/accountQueries'
 import { DirectoryExport } from './DirectoryExport'
 import { useAppContext, useAppCapabilities } from '../../app/appContext'
 import { useAsync } from '../../shared/hooks/useAsync'
@@ -9,7 +10,7 @@ import { Button } from '../../shared/components/Button'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { Loading } from '../../shared/components/States'
 import { formatTime } from '../../shared/utils/format'
-import { type RecordRow, endpoint, type Reload } from './accountTypes'
+import { endpoint } from '../../api/accountTypes'
 import { Actions } from './AccountActions'
 import { statusLabel } from './accountStatus'
 
@@ -32,10 +33,7 @@ export function UserDirectory({ changed }: { changed: Reload }) {
   }
   const cursor = pages.at(-1) ?? ''
   const state = useAsync(JSON.stringify([app.id, status, from, to, cursor, limit]), (signal) =>
-    apiFetch<{ items: RecordRow[]; next: string }>(endpoint(app.id), {
-      signal,
-      query: { view: 'users', cursor, status, from, to, limit },
-    }),
+    listAccounts(endpoint(app.id), { cursor, status, from, to, limit }, signal),
   )
   const rows = state.data?.items ?? []
   const eligible = rows.filter((u) => ['active', 'disabled'].includes(u.status))

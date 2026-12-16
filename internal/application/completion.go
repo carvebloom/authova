@@ -11,18 +11,18 @@ import (
 	"github.com/carvebloom/authova/internal/secure"
 )
 
-func (s *Service) Complete(ctx context.Context, scope domain.Scope, flow string) (string, error) {
+func (s SessionsService) Complete(ctx context.Context, scope domain.Scope, flow string) (string, error) {
 	return s.complete(ctx, scope, flow, nil)
 }
 
-func (s *Service) complete(ctx context.Context, scope domain.Scope, flow string, prepare func(ports.AppTx, *domain.Flow) error) (handle string, err error) {
+func (s SessionsService) complete(ctx context.Context, scope domain.Scope, flow string, prepare func(ports.AppTx, *domain.Flow) error) (handle string, err error) {
 	handle = secure.Random(32)
-	err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	err = s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, e := t.Flow(flow, true)
 		if e != nil {
 			return e
 		}
-		if e = s.LiveFlow(f); e != nil {
+		if e = s.deps.LiveFlow(f); e != nil {
 			return e
 		}
 		if prepare != nil {
@@ -94,7 +94,7 @@ func (s *Service) complete(ctx context.Context, scope domain.Scope, flow string,
 			return e
 		}
 
-		now := s.Now().UTC()
+		now := s.deps.Now().UTC()
 		device, _ := ctx.Value(deviceKey{}).(string)
 		policy := a.EffectiveSessions()
 		if policy.Limit > 0 {
@@ -109,11 +109,11 @@ func (s *Service) complete(ctx context.Context, scope domain.Scope, flow string,
 			}
 		}
 		network, _ := ctx.Value(peerKey{}).(string)
-		session := domain.Session{Network: network, Device: device, ClientID: f.ClientID, ID: ID(), UserID: u.ID, Status: "active", CreatedAt: now, ExpiresAt: now.Add(time.Duration(policy.Hours) * time.Hour), Epoch: u.Epoch, HandleDigest: s.Digest(scope.ID(), "session-handle", handle), AuthTime: f.AuthTime, MFATime: f.MFATime, AMR: f.AMR}
+		session := domain.Session{Network: network, Device: device, ClientID: f.ClientID, ID: ID(), UserID: u.ID, Status: "active", CreatedAt: now, ExpiresAt: now.Add(time.Duration(policy.Hours) * time.Hour), Epoch: u.Epoch, HandleDigest: s.deps.Digest(scope.ID(), "session-handle", handle), AuthTime: f.AuthTime, MFATime: f.MFATime, AMR: f.AMR}
 		if e = t.PutSession(session); e != nil {
 			return e
 		}
-		if e = s.CompleteAgentConsent(t, scope, &f, session); e != nil {
+		if e = s.agents.CompleteAgentConsent(t, scope, &f, session); e != nil {
 			return e
 		}
 		f.SessionID = session.ID
@@ -127,12 +127,12 @@ func (s *Service) complete(ctx context.Context, scope domain.Scope, flow string,
 	})
 	return
 }
-func (s *Service) AuthenticatedSession(t ports.AppTx, scope domain.Scope, handle string, recent bool) (session domain.Session, u domain.User, err error) {
-	session, err = t.SessionByHandle(s.Digest(scope.ID(), "session-handle", handle))
+func (s SessionsService) AuthenticatedSession(t sessionReader, scope domain.Scope, handle string, recent bool) (session domain.Session, u domain.User, err error) {
+	session, err = t.SessionByHandle(s.deps.Digest(scope.ID(), "session-handle", handle))
 	if err != nil {
 		return
 	}
-	if session.Status != "active" || session.ExpiresAt.Unix() <= s.Now().Unix() || (recent && session.AuthTime < s.Now().Add(-10*time.Minute).Unix()) {
+	if session.Status != "active" || session.ExpiresAt.Unix() <= s.deps.Now().Unix() || (recent && session.AuthTime < s.deps.Now().Add(-10*time.Minute).Unix()) {
 		err = domain.ErrUnauthenticated
 		return
 	}

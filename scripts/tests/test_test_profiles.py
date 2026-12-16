@@ -212,5 +212,24 @@ class RequiredResults(unittest.TestCase):
             profiles.preflight("both", env)
 
 
+class IntegrationCoverageTests(unittest.TestCase):
+    def test_weighted_union_counts_each_block_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            entries = []
+            for i in range(2):
+                path = Path(folder) / str(i)
+                path.write_text("mode: atomic\n" + "".join(
+                    f"{profiles.MODULE}internal/{pkg}/a.go:{n}.1,{n}.2 {n} {int(n==1 or n==2 and i)}\n"
+                    for pkg in profiles.COVER_PACKAGES for n in (1, 2, 3)))
+                entries.append(path)
+            summary = profiles.coverage_summary(entries)
+            self.assertEqual(summary["domain"], {"covered": 3, "statements": 6})
+            entries[0].write_text("mode: set\n")
+            with self.assertRaises(ValueError):
+                profiles.coverage_summary(entries)
+            with self.assertRaises(ValueError):
+                profiles.coverage_summary([])
+
+
 if __name__ == "__main__":
     unittest.main()

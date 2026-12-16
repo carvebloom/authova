@@ -1,11 +1,6 @@
-import { useOperationAccess } from '../operations/useOperationAccess'
 import { UserHistory } from '../operations/UserTools'
-import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import * as api from '../../api/endpoints'
-import { useAsync } from '../../shared/hooks/useAsync'
-import { usePagedList } from '../../shared/hooks/usePagedList'
-import { useAppCapabilities } from '../../app/appContext'
 import { Button } from '../../shared/components/Button'
 import { ReasonDialog } from '../../shared/components/ReasonDialog'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
@@ -14,30 +9,35 @@ import { StatusBadge } from '../../shared/components/StatusBadge'
 import { LoadMore } from '../../shared/components/LoadMore'
 import { adminRoleLabel, formatTime, joinList, shortenId } from '../../shared/utils/format'
 import { AdminRoleDialog } from './AdminRoleDialog'
+import { useUserDetail } from './useUserDetail'
 
 export function UserDetailPage() {
   const { appId = '', userId = '' } = useParams<{ appId: string; userId: string }>()
   return <UserDetail key={appId + ':' + userId} appId={appId} userId={userId} />
 }
 function UserDetail({ appId, userId }: { appId: string; userId: string }) {
-  const { canMutate, canManageAdministrators } = useAppCapabilities()
-  const access = useOperationAccess(appId, canMutate)
-  const user = useAsync(`user:${appId}:${userId}`, () => api.getUser(appId, userId))
-  const sessions = usePagedList(`sessions:${appId}:${userId}`, (cursor) =>
-    api.listUserSessions(appId, userId, { cursor, limit: 20 }),
-  )
-  const [disableOpen, setDisableOpen] = useState(false)
-  const [enableOpen, setEnableOpen] = useState(false)
-  const [revoking, setRevoking] = useState<{ id: string } | null>(null)
-  const [roleOpen, setRoleOpen] = useState(false)
-  const [generation, renew] = useState(0)
-  const [history, showHistory] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
-  const refreshIdentity = async () => {
-    const [profile, activity] = await Promise.all([user.reload(), sessions.reload()])
-    return profile && activity
-  }
-
+  const {
+    canMutate,
+    canManageAdministrators,
+    access,
+    user,
+    sessions,
+    disableOpen,
+    setDisableOpen,
+    enableOpen,
+    setEnableOpen,
+    revoking,
+    setRevoking,
+    roleOpen,
+    setRoleOpen,
+    generation,
+    renew,
+    history,
+    showHistory,
+    notice,
+    setNotice,
+    refreshIdentity,
+  } = useUserDetail(appId, userId)
   if (user.loading) return <Loading />
   if (user.error || !user.data) {
     if (user.error?.isForbidden) return <ForbiddenState error={user.error} />

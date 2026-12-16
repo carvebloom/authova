@@ -43,7 +43,7 @@ func (s *Server) accountAgents(w http.ResponseWriter, r *http.Request, a domain.
 	after, limit := paging(r)
 	page := accountAgentPage{App: a, Base: base, CSRF: csrf, AssetVersion: loginAssetVersion, Items: []accountAgentGrant{}}
 	err := s.Service.Store.App(r.Context(), scope, r.Method == "POST", func(t ports.AppTx) error {
-		_, u, e := s.Service.AuthenticatedSession(t, scope, handle, false)
+		_, u, e := s.Service.Sessions().AuthenticatedSession(t, scope, handle, false)
 		if e != nil {
 			return e
 		}
@@ -59,7 +59,7 @@ func (s *Server) accountAgents(w http.ResponseWriter, r *http.Request, a domain.
 			if e != nil {
 				return domain.ErrInvalid
 			}
-			_, e = s.Service.RevokeAgentGrant(t, u.ID, parts[0], application.AgentVersionedReason{Version: version, Reason: "user_revoked_from_account"}, u.ID)
+			_, e = s.Service.Agents().RevokeAgentGrant(t, u.ID, parts[0], application.AgentVersionedReason{Version: version, Reason: "user_revoked_from_account"}, u.ID)
 			return e
 		}
 		grants, e := t.AgentGrants(domain.AgentFilter{After: after, Limit: limit + 1, UserID: u.ID})

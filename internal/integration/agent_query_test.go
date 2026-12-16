@@ -25,11 +25,11 @@ func queryScopes() []string {
 
 func newQueryIdentity(t *testing.T, f *fixture, tenant string, scopes []string) (application.CreatedAgent, domain.AgentInstallation, string) {
 	t.Helper()
-	a, err := f.service.CreateAgent(context.Background(), f.operatorToken, f.scope1, application.AgentCreate{Name: "Read-only diagnostics", Kind: "confidential", Modes: []string{domain.AgentAutonomous}, Scopes: scopes, Resources: []string{domain.QueryAudience(f.app1.ID)}, TokenTTL: 120, GrantTTL: 3600}, "query-agent-"+application.ID())
+	a, err := f.service.Agents().CreateAgent(context.Background(), f.operatorToken, f.scope1, application.AgentCreate{Name: "Read-only diagnostics", Kind: "confidential", Modes: []string{domain.AgentAutonomous}, Scopes: scopes, Resources: []string{domain.QueryAudience(f.app1.ID)}, TokenTTL: 120, GrantTTL: 3600}, "query-agent-"+application.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
-	i, err := f.service.CreateAgentInstallation(context.Background(), f.operatorToken, f.scope1, application.AgentInstallationCreate{AgentID: a.Agent.ID, TenantID: tenant, ResponsibleParty: "approved diagnostics", Resource: domain.QueryAudience(f.app1.ID), Scopes: scopes, Modes: []string{domain.AgentAutonomous}, Expires: time.Now().Add(time.Hour).Unix(), Reason: "Explicitly approved read-only query access"}, "query-install-"+application.ID())
+	i, err := f.service.Agents().CreateAgentInstallation(context.Background(), f.operatorToken, f.scope1, application.AgentInstallationCreate{AgentID: a.Agent.ID, TenantID: tenant, ResponsibleParty: "approved diagnostics", Resource: domain.QueryAudience(f.app1.ID), Scopes: scopes, Modes: []string{domain.AgentAutonomous}, Expires: time.Now().Add(time.Hour).Unix(), Reason: "Explicitly approved read-only query access"}, "query-install-"+application.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,11 +256,11 @@ func TestReadOnlyAgentQueries(t *testing.T) {
 			if status, _ = queryHTTP(t, f, "GET", f.app1.ID, result["access_token"].(string), "context"); status != 403 {
 				t.Fatal("ordinary machine became query identity", status)
 			}
-			delegated, err := f.service.CreateAgent(ctx, f.operatorToken, f.scope1, application.AgentCreate{Name: "Delegated owner", Kind: "confidential", Modes: []string{domain.AgentDelegated}, Scopes: []string{"authova.query.context"}, Resources: []string{domain.QueryAudience(f.app1.ID)}, RedirectURIs: []string{f.server.URL + "/test-callback"}, TokenTTL: 120, GrantTTL: 3600}, "delegated-query-"+application.ID())
+			delegated, err := f.service.Agents().CreateAgent(ctx, f.operatorToken, f.scope1, application.AgentCreate{Name: "Delegated owner", Kind: "confidential", Modes: []string{domain.AgentDelegated}, Scopes: []string{"authova.query.context"}, Resources: []string{domain.QueryAudience(f.app1.ID)}, RedirectURIs: []string{f.server.URL + "/test-callback"}, TokenTTL: 120, GrantTTL: 3600}, "delegated-query-"+application.ID())
 			if err != nil {
 				t.Fatal(err)
 			}
-			installation, err := f.service.CreateAgentInstallation(ctx, f.operatorToken, f.scope1, application.AgentInstallationCreate{AgentID: delegated.Agent.ID, UserID: f.user1.ID, Resource: domain.QueryAudience(f.app1.ID), Scopes: []string{"authova.query.context"}, Modes: []string{domain.AgentDelegated}, ResponsibleParty: "owner", Reason: "mode isolation regression", Expires: time.Now().Add(time.Hour).Unix()}, "delegate-install-"+application.ID())
+			installation, err := f.service.Agents().CreateAgentInstallation(ctx, f.operatorToken, f.scope1, application.AgentInstallationCreate{AgentID: delegated.Agent.ID, UserID: f.user1.ID, Resource: domain.QueryAudience(f.app1.ID), Scopes: []string{"authova.query.context"}, Modes: []string{domain.AgentDelegated}, ResponsibleParty: "owner", Reason: "mode isolation regression", Expires: time.Now().Add(time.Hour).Unix()}, "delegate-install-"+application.ID())
 			if err != nil {
 				t.Fatal(err)
 			}

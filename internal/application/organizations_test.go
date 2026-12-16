@@ -75,13 +75,13 @@ func TestOrganizationProofDoesNotConvertDependencyFailureToLegacyAllow(t *testin
 func TestOrganizationLastOwnerAndCASFailBeforeWrite(t *testing.T) {
 	s := new(Service)
 	x := organizationPolicyFixture()
-	if _, e := s.SetOrganizationMember(&x, domain.Operator{}, x.org, x.user.ID, "member", "active", 1, "explicit demotion"); !errors.Is(e, domain.ErrConflict) {
+	if _, e := s.Organizations().SetOrganizationMember(&x, domain.Operator{}, x.org, x.user.ID, "member", "active", 1, "explicit demotion"); !errors.Is(e, domain.ErrConflict) {
 		t.Fatal("last owner removed", e)
 	}
-	if _, e := s.SetOrganizationMember(&x, domain.Operator{}, x.org, x.user.ID, "owner", "disabled", 1, "explicit disable"); !errors.Is(e, domain.ErrConflict) {
+	if _, e := s.Organizations().SetOrganizationMember(&x, domain.Operator{}, x.org, x.user.ID, "owner", "disabled", 1, "explicit disable"); !errors.Is(e, domain.ErrConflict) {
 		t.Fatal("last owner disabled", e)
 	}
-	if _, e := s.SetOrganizationMember(&x, domain.Operator{}, x.org, x.user.ID, "owner", "active", 0, "stale mutation"); !errors.Is(e, domain.ErrConflict) {
+	if _, e := s.Organizations().SetOrganizationMember(&x, domain.Operator{}, x.org, x.user.ID, "owner", "active", 0, "stale mutation"); !errors.Is(e, domain.ErrConflict) {
 		t.Fatal("stale member revision accepted", e)
 	}
 	if e := ProtectOrganizationOwner(&x, x.user.ID); !errors.Is(e, domain.ErrConflict) {
@@ -89,7 +89,7 @@ func TestOrganizationLastOwnerAndCASFailBeforeWrite(t *testing.T) {
 	}
 	x.org.Status = "pending_bootstrap"
 	x.owners = 0
-	if _, e := s.ChangeOrganization(&x, domain.Operator{}, x.org, "active", x.org.Version, "activate without owner"); !errors.Is(e, domain.ErrConflict) {
+	if _, e := s.Organizations().ChangeOrganization(&x, domain.Operator{}, x.org, "active", x.org.Version, "activate without owner"); !errors.Is(e, domain.ErrConflict) {
 		t.Fatal("empty organization activated", e)
 	}
 	if x.writes != 0 {

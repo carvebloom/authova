@@ -10,7 +10,7 @@ import (
 	"github.com/carvebloom/authova/internal/secure"
 )
 
-func (s *Service) RequestChallenge(ctx context.Context, scope domain.Scope, flow, purpose, kind, value string, deliveryConfigured bool) (id string, err error) {
+func (s AuthenticationService) RequestChallenge(ctx context.Context, scope domain.Scope, flow, purpose, kind, value string, deliveryConfigured bool) (id string, err error) {
 	if !deliveryConfigured {
 		return "", domain.ErrUnavailable
 	}
@@ -22,7 +22,7 @@ func (s *Service) RequestChallenge(ctx context.Context, scope domain.Scope, flow
 		return "", domain.ErrInvalid
 	}
 	var admitted domain.ResourceLimits
-	err = s.Store.App(ctx, scope, false, func(t ports.AppTx) error {
+	err = s.store.App(ctx, scope, false, func(t ports.AppTx) error {
 		_, a, e := s.challengeForIssuance(t, flow, kind, purpose, false)
 		admitted = a.ResourceLimits()
 		return e
@@ -35,8 +35,8 @@ func (s *Service) RequestChallenge(ctx context.Context, scope domain.Scope, flow
 	}
 	id = ID()
 	code := secure.OTP()
-	now := s.Now()
-	err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	now := s.deps.Now()
+	err = s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, a, e := s.challengeForIssuance(t, flow, kind, purpose, true)
 		if e != nil {
 			return e
@@ -50,7 +50,7 @@ func (s *Service) RequestChallenge(ctx context.Context, scope domain.Scope, flow
 		// Unknown users remain unbound even if the identifier is registered later.
 		if purpose == "reset_password" || purpose == "login" {
 			f.UserID, f.AuthEpoch = "", 0
-			u, err := t.FindUser(kind, s.Digest(scope.ID(), "identifier:"+kind, value))
+			u, err := t.FindUser(kind, s.deps.Digest(scope.ID(), "identifier:"+kind, value))
 			if err != nil && !errors.Is(err, domain.ErrNotFound) {
 				return err
 			}
@@ -63,14 +63,14 @@ func (s *Service) RequestChallenge(ctx context.Context, scope domain.Scope, flow
 			f.LoginProofVersion = identifierProofVersion
 		}
 		f.ChallengeID = id
-		if purpose == "change_identifier" && (f.UserID == "" || f.AuthTime < s.Now().Add(-10*time.Minute).Unix()) {
+		if purpose == "change_identifier" && (f.UserID == "" || f.AuthTime < s.deps.Now().Add(-10*time.Minute).Unix()) {
 			return domain.ErrForbidden
 		}
 		f.Step = domain.StepVerifyIdentifier
 		f.Purpose = domain.FlowPurpose(purpose)
 		f.VerifiedKind = ""
 		f.VerifiedValue = ""
-		c := domain.Challenge{ID: id, FlowID: flow, Kind: kind, Destination: value, Purpose: purpose, Digest: s.Digest(scope.ID(), "otp:"+id, code), Expires: now.Add(5 * time.Minute).Unix()}
+		c := domain.Challenge{ID: id, FlowID: flow, Kind: kind, Destination: value, Purpose: purpose, Digest: s.deps.Digest(scope.ID(), "otp:"+id, code), Expires: now.Add(5 * time.Minute).Unix()}
 		if e = t.PutChallenge(c); e != nil {
 			return e
 		}
@@ -81,28 +81,28 @@ func (s *Service) RequestChallenge(ctx context.Context, scope domain.Scope, flow
 	})
 	return
 }
-func (s *Service) VerifyChallenge(ctx context.Context, scope domain.Scope, flow, id, code string) error {
+func (s AuthenticationService) VerifyChallenge(ctx context.Context, scope domain.Scope, flow, id, code string) error {
 	var outcome error
-	err := s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	err := s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, e := t.Flow(flow, true)
 		if e != nil {
 			return e
 		}
-		if e = s.LiveFlow(f); e != nil {
+		if e = s.deps.LiveFlow(f); e != nil {
 			return e
 		}
 		c, e := t.Challenge(id, true)
 		if e != nil {
 			return e
 		}
-		if f.ChallengeID != id || c.FlowID != flow || c.Purpose != string(f.Purpose) || f.Step != "verify_identifier" || c.Used || c.Expires <= s.Now().Unix() || c.Attempts >= 5 {
+		if f.ChallengeID != id || c.FlowID != flow || c.Purpose != string(f.Purpose) || f.Step != "verify_identifier" || c.Used || c.Expires <= s.deps.Now().Unix() || c.Attempts >= 5 {
 			return domain.ErrUnauthenticated
 		}
 		if e = challengePolicy(t, f, c.Kind, c.Purpose); e != nil {
 			return e
 		}
 		c.Attempts++
-		if !secure.Equal(c.Digest, s.Digest(scope.ID(), "otp:"+id, code)) {
+		if !secure.Equal(c.Digest, s.deps.Digest(scope.ID(), "otp:"+id, code)) {
 			outcome = domain.ErrUnauthenticated
 			return t.PutChallenge(c)
 		}
@@ -116,7 +116,7 @@ func (s *Service) VerifyChallenge(ctx context.Context, scope domain.Scope, flow,
 		}
 		if f.Purpose != "change_identifier" {
 			f.AMR = []string{"otp"}
-			f.AuthTime = s.Now().Unix()
+			f.AuthTime = s.deps.Now().Unix()
 		}
 		switch f.Purpose {
 		case "change_identifier":
@@ -124,7 +124,7 @@ func (s *Service) VerifyChallenge(ctx context.Context, scope domain.Scope, flow,
 		case "register":
 			f.Step = domain.StepSetPassword
 		case "reset_password":
-			if _, err := s.identifierProofUser(t, scope, f); err != nil {
+			if _, err := s.sessions.identifierProofUser(t, scope, f); err != nil {
 				return err
 			}
 			f.Step = domain.StepResetPassword
@@ -132,7 +132,7 @@ func (s *Service) VerifyChallenge(ctx context.Context, scope domain.Scope, flow,
 			if f.LoginProofVersion != identifierProofVersion {
 				return domain.ErrUnauthenticated
 			}
-			u, e := s.identifierProofUser(t, scope, f)
+			u, e := s.sessions.identifierProofUser(t, scope, f)
 			if errors.Is(e, domain.ErrUnauthenticated) {
 				// Commit one-use consumption even when the original identity vanished.
 				outcome = domain.ErrUnauthenticated

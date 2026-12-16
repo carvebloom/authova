@@ -22,8 +22,8 @@ type credentialReader interface {
 // optional flow, optional App owner lock, user, session. Revocation can lock a
 // session alone, but must never acquire a user lock afterwards.
 // KDF and network I/O must be completed before calling this guard.
-func (s *Service) LockedSession(t credentialReader, scope domain.Scope, handle string, recent bool) (session domain.Session, user domain.User, err error) {
-	session, err = t.SessionByHandle(s.Digest(scope.ID(), "session-handle", handle))
+func (s SessionsService) LockedSession(t credentialReader, scope domain.Scope, handle string, recent bool) (session domain.Session, user domain.User, err error) {
+	session, err = t.SessionByHandle(s.deps.Digest(scope.ID(), "session-handle", handle))
 	if err != nil {
 		return
 	}
@@ -34,13 +34,13 @@ func (s *Service) LockedSession(t credentialReader, scope domain.Scope, handle s
 	session, err = s.lockedSessionForUser(t, session.ID, user, recent)
 	return
 }
-func (s *Service) lockedSessionForUser(t credentialReader, id string, u domain.User, recent bool) (domain.Session, error) {
+func (s SessionsService) lockedSessionForUser(t credentialReader, id string, u domain.User, recent bool) (domain.Session, error) {
 	session, err := t.Session(id, true)
 	if err != nil {
 		return session, err
 	}
-	now := s.Now()
-	if u.Status != "active" || session.UserID != u.ID || session.Epoch != u.Epoch || session.Status != "active" || !session.ExpiresAt.After(now) || (recent && session.AuthTime < now.Add(-10*time.Minute).Unix()) {
+	now := s.deps.Now()
+	if !session.ActiveFor(u, now) || (recent && session.AuthTime < now.Add(-10*time.Minute).Unix()) {
 		return session, domain.ErrUnauthenticated
 	}
 	return session, nil
@@ -49,7 +49,7 @@ func (s *Service) lockedSessionForUser(t credentialReader, id string, u domain.U
 // identifierProofUser validates the identity and credential generation captured
 // before a proof was issued or an expensive password check began. Caller holds
 // the flow lock; this guard locks the user before checking current alias ownership.
-func (s *Service) identifierProofUser(t credentialReader, scope domain.Scope, f domain.Flow) (domain.User, error) {
+func (s SessionsService) identifierProofUser(t credentialReader, scope domain.Scope, f domain.Flow) (domain.User, error) {
 	// Old flows without a bound target/version fail closed after upgrade.
 	if f.UserID == "" || f.AuthEpoch < 1 || (f.VerifiedKind != "email" && f.VerifiedKind != "phone") {
 		return domain.User{}, domain.ErrUnauthenticated
@@ -64,7 +64,7 @@ func (s *Service) identifierProofUser(t credentialReader, scope domain.Scope, f 
 	if u.Status != "active" || u.Epoch != f.AuthEpoch {
 		return u, domain.ErrUnauthenticated
 	}
-	owner, err := t.FindUser(f.VerifiedKind, s.Digest(scope.ID(), "identifier:"+f.VerifiedKind, f.VerifiedValue))
+	owner, err := t.FindUser(f.VerifiedKind, s.deps.Digest(scope.ID(), "identifier:"+f.VerifiedKind, f.VerifiedValue))
 	if errors.Is(err, domain.ErrNotFound) {
 		return u, domain.ErrUnauthenticated
 	}

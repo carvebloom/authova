@@ -1,11 +1,13 @@
+import { commands, type Reload } from './accountLabels'
+import { ApiError } from '../../api/client'
 import type { useOperationAccess } from './useOperationAccess'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { useState } from 'react'
-import { apiFetch, ApiError } from '../../api/client'
+import { submitUsers } from '../../api/governance'
 import { useAppCapabilities } from '../../app/appContext'
 import { Button } from '../../shared/components/Button'
 import { ReasonDialog } from '../../shared/components/ReasonDialog'
-import { type RecordRow, commands, type Command, endpoint, type Reload } from './accountTypes'
+import { type RecordRow, type Command } from '../../api/accountTypes'
 
 export function Actions({
   rows,
@@ -137,26 +139,12 @@ export function Actions({
                 : 0
             if (!Number.isSafeInteger(until) || (until !== 0 && until <= Date.now() / 1000))
               throw new ApiError({ status: 400, detail: '请选择未来的到期时间。' })
-            const ack = await apiFetch<{ changed: number; pending?: string }>(endpoint(app.id), {
-              method: 'POST',
-              body: {
-                action,
-                reason,
-                until,
-                targets: rows.map(({ id, epoch, revision }) => ({ id, epoch, revision })),
-              },
-            })
+            const ack = await submitUsers(app.id, action, reason, until, rows)
             if (ack?.pending && ack.changed === 0) {
               choose(null)
               submitted(true)
               return
             }
-            if (ack?.changed !== rows.length)
-              throw new ApiError({
-                status: 0,
-                code: 'outcome_unknown',
-                detail: '修改结果未核实，请刷新。',
-              })
             choose(null)
             await refresh()
           }}

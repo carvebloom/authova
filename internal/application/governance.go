@@ -23,7 +23,7 @@ type RuleChange struct {
 	Reason string `json:"reason"`
 }
 
-func (s *Service) ChangeRule(t ports.AppTx, a domain.Operator, app string, c RuleChange) error {
+func (s AccountsService) ChangeRule(t ruleChangeTx, a domain.Operator, app string, c RuleChange) error {
 	if a.Role != "owner" {
 		return domain.ErrForbidden
 	}
@@ -54,7 +54,7 @@ func (s *Service) ChangeRule(t ports.AppTx, a domain.Operator, app string, c Rul
 				return domain.ErrInvalid
 			}
 		case "support", "security":
-			if c.Expires <= s.Now().Unix() || c.Expires > s.Now().Add(30*24*time.Hour).Unix() {
+			if c.Expires <= s.deps.Now().Unix() || c.Expires > s.deps.Now().Add(30*24*time.Hour).Unix() {
 				return domain.ErrInvalid
 			}
 		default:
@@ -81,14 +81,14 @@ func canonicalID(id string) bool {
 
 // Profiles can only narrow an active app admin's privileges. Expiry never
 // restores broader rights. Platform support and app owners have separate roles.
-func (s *Service) allowed(t ruleReader, a domain.Operator, action string) error {
+func (s AccountsService) allowed(t ruleReader, a domain.Operator, action string) error {
 	p, err := s.effectiveProfile(t, a)
 	if err != nil {
 		return err
 	}
 	return permits(p, action)
 }
-func (s *Service) effectiveProfile(t ruleReader, a domain.Operator) (string, error) {
+func (s AccountsService) effectiveProfile(t ruleReader, a domain.Operator) (string, error) {
 	if a.Role == "owner" || a.Role == "admin" && a.AppID == "" {
 		return "default", nil
 	}
@@ -99,7 +99,7 @@ func (s *Service) effectiveProfile(t ruleReader, a domain.Operator) (string, err
 	if e != nil {
 		return "", e
 	}
-	if r.Expires != 0 && r.Expires <= s.Now().Unix() {
+	if r.Expires != 0 && r.Expires <= s.deps.Now().Unix() {
 		return "readonly", nil
 	}
 	return r.Profile, nil
@@ -113,7 +113,7 @@ type OperationAccess struct {
 	Actions           []string `json:"actions"`
 }
 
-func (s *Service) OperationAccess(t ruleReader, a domain.Operator) (OperationAccess, error) {
+func (s AccountsService) OperationAccess(t ruleReader, a domain.Operator) (OperationAccess, error) {
 	access := OperationAccess{Actions: []string{}, ReviewActions: []string{}, BulkReviewActions: []string{}}
 	rule, e := t.Rule("", false)
 	if e != nil {
@@ -165,7 +165,7 @@ func DirectBanAllowed(t ruleReader) error {
 	return nil
 }
 
-func (s *Service) SubmitUsers(t ports.AppTx, a domain.Operator, app string, c UserCommand) (string, error) {
+func (s AccountsService) SubmitUsers(t submissionTx, a domain.Operator, app string, c UserCommand) (string, error) {
 	if e := t.LockOwners(); e != nil {
 		return "", e
 	}
@@ -179,7 +179,7 @@ func (s *Service) SubmitUsers(t ports.AppTx, a domain.Operator, app string, c Us
 	if rule.Profile == "default" || !needsReview(c.Action, len(c.Targets)) {
 		return "", s.applyUsers(t, a, app, c)
 	}
-	if e = validateCommand(c, s.Now()); e != nil {
+	if e = validateCommand(c, s.deps.Now()); e != nil {
 		return "", e
 	}
 	seen := map[string]bool{}
@@ -196,7 +196,7 @@ func (s *Service) SubmitUsers(t ports.AppTx, a domain.Operator, app string, c Us
 			return "", domain.ErrConflict
 		}
 	}
-	w := newJob(a, "review", "pending", s.Now())
+	w := newJob(a, "review", "pending", s.deps.Now())
 	w.Command = &c
 	return w.ID, saveJob(t, app, a.ID, "submit", c.Reason, &w)
 }
@@ -210,7 +210,7 @@ func needsReview(action string, count int) bool {
 	return false
 }
 
-func (s *Service) makerAllowed(t managerReader, app string, w job, action string) error {
+func (s AccountsService) makerAllowed(t managerReader, app string, w job, action string) error {
 	role, err := t.CurrentManager(w.Maker, w.Platform)
 	if errors.Is(err, domain.ErrNotFound) {
 		return domain.ErrForbidden

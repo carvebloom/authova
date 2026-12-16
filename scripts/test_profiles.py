@@ -244,7 +244,37 @@ def check_events(events, selected, profile, dialect, native_exit):
     return {"packages": len(packages), "passed_events": len(passed), "allowed_skip_events": 0}
 
 
-def run(profile, dialect, race):
+COVER_PACKAGES = ("domain", "application", "protocol", "transport", "storage/sqlstore")
+
+
+def coverage_summary(paths):
+    # Both serial groups exercise common blocks. Count a statement only once.
+    blocks = {}
+    for path in paths:
+        with path.open() as stream:
+            if stream.readline().strip() != "mode: atomic":
+                raise ValueError("unexpected integration coverage format")
+            for row in stream:
+                location, weight, hits = row.split()
+                key = location.removeprefix(MODULE + "internal/").rsplit("/", 1)[0]
+                if key not in COVER_PACKAGES:
+                    raise ValueError("unexpected coverage package")
+                value = int(weight)
+                if location in blocks and blocks[location][1] != value:
+                    raise ValueError("coverage block mismatch")
+                blocks[location] = key, value, int(hits) > 0 or blocks.get(location, (None, None, False))[2]
+    result = {}
+    for package in COVER_PACKAGES:
+        rows = [(n, hit) for key, n, hit in blocks.values() if key == package]
+        total = sum(n for n, _ in rows)
+        covered = sum(n for n, hit in rows if hit)
+        if not total or not covered:
+            raise ValueError("empty integration coverage")
+        result[package] = {"covered": covered, "statements": total}
+    return result
+
+
+def run(profile, dialect, race, coverage=False):
     ci_resources = os.environ.get("AUTHOVA_CI_RESOURCE_PROFILE")
     if ci_resources not in (None, "serial768"):
         raise ValueError("unsupported CI resource profile; no custom Go flags or selection")
@@ -264,6 +294,10 @@ def run(profile, dialect, race):
         env.update(GOFLAGS="-p=1", GOMEMLIMIT="256MiB",
                    AUTHOVA_CI_RESOURCE_PROFILE="serial768")
     command = ["go", "test", "-json", "-count=1", f"-p={parallel}", f"-parallel={parallel}", "-timeout=10m"]
+    if coverage:
+        if profile != "database":
+            raise ValueError("integration coverage requires database profile")
+        command.extend(["-covermode=atomic", "-coverpkg=" + ",".join("./internal/" + p for p in COVER_PACKAGES)])
     if profile == "contract":
         command.extend(("-tags=contractcombo", "-run=^TestPinnedContractCombination"))
     if race:
@@ -287,7 +321,8 @@ def run(profile, dialect, race):
         filename = f"go-{index}.jsonl"
         outputs.append(evidence / filename)
         with private_file(filename) as output, private_file(f"stderr-{index}.log") as stderr:
-            result = subprocess.run(base_command + ["./" + p for p in group], cwd=ROOT, env=env, stdout=output, stderr=stderr)
+            flags = ["-coverprofile=" + str(evidence / f"coverage-{index}.out")] if coverage else []
+            result = subprocess.run(base_command + flags + ["./" + p for p in group], cwd=ROOT, env=env, stdout=output, stderr=stderr)
         native_exits.append(result.returncode)
         if result.returncode:
             native_exit = result.returncode
@@ -304,6 +339,8 @@ def run(profile, dialect, race):
                         yield event
             observed.complete = True
         summary = check_events(events(), selected, profile, dialect, native_exit)
+        if coverage:
+            summary["coverage"] = coverage_summary([evidence / f"coverage-{i}.out" for i in range(len(groups))])
     except json.JSONDecodeError:
         failure = "invalid Go JSON evidence"
     except (TypeError, AttributeError):
@@ -348,6 +385,7 @@ def main():
     parser.add_argument("profile", choices=("unit", "component", "database", "contract", "python", "python-unit"))
     parser.add_argument("--list", action="store_true", help="lexical source inventory only; does not run Go or read configuration")
     parser.add_argument("--dialect", choices=("mysql",), default="mysql")
+    parser.add_argument("--coverage", action="store_true")
     parser.add_argument("--race", action="store_true")
     args = parser.parse_args()
     try:
@@ -360,7 +398,7 @@ def main():
             print(json.dumps({"profile": args.profile, "source_tests": {p: sorted(n) for p, n in selected.items()},
                               "excluded_cases": excluded, "runtime_verified": False}, indent=2))
         else:
-            run(args.profile, args.dialect, args.race)
+            run(args.profile, args.dialect, args.race, args.coverage)
     except ValueError as error:
         parser.exit(1, str(error) + "\n")
 

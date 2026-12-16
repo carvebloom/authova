@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
+
 	"github.com/carvebloom/authova/internal/secure"
 )
 
@@ -37,7 +37,7 @@ type QueryAudit struct {
 
 // ReadQuery exposes reviewed projections, never a raw repository or SQL escape
 // hatch. Call only inside Provider.ReadQuery's authenticated read transaction.
-func (s *Service) ReadQuery(t ports.AppTx, p domain.QueryPrincipal, q QueryRequest) (any, error) {
+func (s *Service) ReadQuery(t queryReader, p domain.QueryPrincipal, q QueryRequest) (any, error) {
 	required, tenantAllowed := domain.QueryCapability(q.Kind)
 	if p.AppID == "" || required == "" || !slices.Contains(p.Scopes, required) || (p.TenantID != "" && !tenantAllowed) {
 		return nil, domain.ErrForbidden

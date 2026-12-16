@@ -12,11 +12,11 @@ import (
 
 // Report rows are observed in batches, not a long-lived snapshot. The
 // checkpoint and aggregate advance in the same locked MySQL transaction.
-func (s *Service) ProcessReports(ctx context.Context, scope domain.Scope) error {
+func (s ReportingService) ProcessReports(ctx context.Context, scope domain.Scope) error {
 	return s.processReports(ctx, scope, &ports.Work{})
 }
-func (s *Service) processReports(ctx context.Context, scope domain.Scope, selected *ports.Work) error {
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+func (s ReportingService) processReports(ctx context.Context, scope domain.Scope, selected *ports.Work) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		app, err := t.App()
 		if err != nil {
 			return err
@@ -24,7 +24,7 @@ func (s *Service) processReports(ctx context.Context, scope domain.Scope, select
 		if app.Status != "active" {
 			return nil
 		}
-		raw, err := t.NextWork(s.Now().Unix())
+		raw, err := t.NextWork(s.deps.Now().Unix())
 		*selected = raw
 		if errors.Is(err, domain.ErrNotFound) {
 			return nil
@@ -39,7 +39,7 @@ func (s *Service) processReports(ctx context.Context, scope domain.Scope, select
 		if w.Kind != "export" || w.State != "queued" {
 			return domain.ErrUnavailable
 		}
-		if err = s.makerAllowed(t, scope.ID(), w, "work"); errors.Is(err, domain.ErrForbidden) {
+		if err = s.accounts.makerAllowed(t, scope.ID(), w, "work"); errors.Is(err, domain.ErrForbidden) {
 			w.State = "canceled"
 			return saveJob(t, scope.ID(), "report-worker", "cancel", "manager access revoked", &w)
 		} else if err != nil {
@@ -59,7 +59,7 @@ func (s *Service) processReports(ctx context.Context, scope domain.Scope, select
 	})
 }
 
-func (s *Service) RunReports(ctx context.Context) {
+func (s ReportingService) RunReports(ctx context.Context) {
 	cursor := ""
 	delay := time.Second
 	for {
@@ -70,7 +70,11 @@ func (s *Service) RunReports(ctx context.Context) {
 		}
 		delay = 3 * time.Second
 		var ids []string
-		err := s.Store.Platform(ctx, false, func(p ports.PlatformTx) error { var e error; ids, e = p.ReportApps(cursor, s.Now().Unix()); return e })
+		err := s.store.Platform(ctx, false, func(p ports.PlatformTx) error {
+			var e error
+			ids, e = p.ReportApps(cursor, s.deps.Now().Unix())
+			return e
+		})
 		if err != nil {
 			slog.Warn("reports.poll_failed")
 			continue
@@ -127,14 +131,14 @@ func (w *job) accumulate(rows []ports.AccountFact) {
 	}
 }
 
-func (s *Service) runBatch(ctx context.Context, scope domain.Scope) error {
+func (s ReportingService) runBatch(ctx context.Context, scope domain.Scope) error {
 	batch, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	var selected ports.Work
 	start := time.Now()
 	err := s.processReports(batch, scope, &selected)
-	if s.ObserveReport != nil {
-		s.ObserveReport(time.Since(start), err)
+	if s.observeReport != nil {
+		s.observeReport(time.Since(start), err)
 	}
 	if err == nil || selected.ID == "" || ctx.Err() != nil {
 		return err
@@ -142,8 +146,8 @@ func (s *Service) runBatch(ctx context.Context, scope domain.Scope) error {
 	// No replay here. Only the scheduling timestamp may move, under the original revision.
 	guard, stop := context.WithTimeout(ctx, 2*time.Second)
 	defer stop()
-	if e := s.Store.App(guard, scope, true, func(t ports.AppTx) error {
-		return t.DeferWork(selected.ID, selected.Revision, time.Now().Add(30*time.Second).UnixMicro())
+	if e := s.store.App(guard, scope, true, func(t ports.AppTx) error {
+		return t.DeferWork(selected.ID, selected.Revision, s.deps.Now().Add(30*time.Second).UnixMicro())
 	}); e != nil && !errors.Is(e, domain.ErrConflict) {
 		slog.Warn("reports.defer_failed")
 	}

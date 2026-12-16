@@ -191,7 +191,7 @@ func TestAgentRecoveryQuarantinePagination(t *testing.T) {
 	agentDatabases(t, func(t *testing.T, f *fixture) {
 		a, _ := acceptanceAgent(t, f)
 		for n := 0; n < 101; n++ {
-			_, err := f.service.CreateAgentInstallation(context.Background(), f.operatorToken, f.scope1, application.AgentInstallationCreate{
+			_, err := f.service.Agents().CreateAgentInstallation(context.Background(), f.operatorToken, f.scope1, application.AgentInstallationCreate{
 				AgentID: a.Agent.ID, TenantID: fmt.Sprintf("pagination-tenant-%d", n), UserID: f.user1.ID, ResponsibleParty: "trusted provisioner",
 				Resource: "urn:authova:integration", Scopes: []string{"api.read"}, Modes: []string{domain.AgentAutonomous}, Expires: f.service.Now().Unix() + 86400, Reason: "pagination fixture",
 			}, "pagination-"+application.ID())

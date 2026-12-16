@@ -3,7 +3,6 @@ package protocol
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/carvebloom/authova/internal/application"
 	"github.com/carvebloom/authova/internal/domain"
@@ -54,7 +53,7 @@ func agentGrant(b *domain.AgentTokenBinding) string {
 }
 func (s *Storage) auditAgentIssuance(ctx context.Context, tok domain.Token) error {
 	b := req(ctx).AgentBinding
-	return req(ctx).Tx.Audit(domain.Audit{ID: application.ID(), AppID: req(ctx).App.ID, ActorID: b.AgentID, Action: "agent.token.issue", SubjectID: b.GrantID, Reason: "token_id=" + tok.ID, CreatedAt: time.Now().UTC()})
+	return req(ctx).Tx.Audit(domain.Audit{ID: application.ID(), AppID: req(ctx).App.ID, ActorID: b.AgentID, Action: "agent.token.issue", SubjectID: b.GrantID, Reason: "token_id=" + tok.ID, CreatedAt: s.Service.Now().UTC()})
 }
 
 func agentProtocolError(ctx context.Context, err error) error {

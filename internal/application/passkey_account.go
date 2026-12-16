@@ -9,7 +9,7 @@ import (
 
 func (s *Service) DeletePasskey(ctx context.Context, scope domain.Scope, handle, id string, version int64, emailReady, phoneReady bool) error {
 	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
-		session, user, e := s.LockedSession(t, scope, handle, true)
+		session, user, e := s.Sessions().LockedSession(t, scope, handle, true)
 		if e != nil {
 			return e
 		}

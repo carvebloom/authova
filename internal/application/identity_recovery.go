@@ -30,7 +30,7 @@ type IdentityQuarantineReport struct {
 func recoveryMarker(a domain.App) string {
 	return "recovery-complete:" + strconv.FormatInt(a.KeyEpoch, 10)
 }
-func recoveryComplete(t ports.AppTx, a domain.App) (bool, error) {
+func recoveryComplete(t recoveryReader, a domain.App) (bool, error) {
 	data, err := t.Idempotency(recoveryMarker(a), "local-recovery")
 	if errors.Is(err, domain.ErrNotFound) || errors.Is(err, domain.ErrConflict) {
 		return false, nil

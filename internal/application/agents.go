@@ -116,7 +116,7 @@ func validAgentIdentifier(id string) bool {
 	}
 	return true
 }
-func (s *Service) validAgentResource(raw string) bool {
+func (s AgentsService) validAgentResource(raw string) bool {
 	if len(raw) > 2048 {
 		return false
 	}
@@ -124,9 +124,9 @@ func (s *Service) validAgentResource(raw string) bool {
 	if e != nil || u.User != nil || u.Fragment != "" || u.RawQuery != "" {
 		return false
 	}
-	return (u.Scheme == "urn" && u.Opaque != "") || (u.Host != "" && (u.Scheme == "https" || (s.Insecure && u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"))))
+	return (u.Scheme == "urn" && u.Opaque != "") || (u.Host != "" && (u.Scheme == "https" || (s.insecure && u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"))))
 }
-func (s *Service) CreateAgent(ctx context.Context, token string, scope domain.Scope, in AgentCreate, key string) (out CreatedAgent, err error) {
+func (s AgentsService) CreateAgent(ctx context.Context, token string, scope domain.Scope, in AgentCreate, key string) (out CreatedAgent, err error) {
 	if !ValidAgentOperationKey(key) || strings.TrimSpace(in.Name) == "" || len(in.Name) > 200 || len(in.Description) > 2000 || !validAgentModes(in.Modes) || !validAgentScopes(in.Scopes) || len(in.Resources) < 1 || len(in.Resources) > 16 || in.TokenTTL < 30 || in.TokenTTL > 300 || in.GrantTTL < 300 || in.GrantTTL > 2592000 {
 		return out, domain.ErrInvalid
 	}
@@ -150,24 +150,24 @@ func (s *Service) CreateAgent(ctx context.Context, token string, scope domain.Sc
 		}
 		grants = append(grants, "client_credentials")
 	}
-	c := domain.Client{ID: ID(), AppID: scope.ID(), ClientID: "ava_" + strings.ReplaceAll(ID(), "-", ""), Name: in.Name, Kind: in.Kind, Status: "active", RedirectURIs: in.RedirectURIs, Scopes: scopes, Audiences: in.Resources, IntrospectionAudiences: []string{}, Grants: grants, Version: 1, CreatedAt: s.Now().UTC()}
+	c := domain.Client{ID: ID(), AppID: scope.ID(), ClientID: "ava_" + strings.ReplaceAll(ID(), "-", ""), Name: in.Name, Kind: in.Kind, Status: "active", RedirectURIs: in.RedirectURIs, Scopes: scopes, Audiences: in.Resources, IntrospectionAudiences: []string{}, Grants: grants, Version: 1, CreatedAt: s.deps.Now().UTC()}
 	if c.RedirectURIs == nil {
 		c.RedirectURIs = []string{}
 	}
-	if !validClient(c, s.Insecure) {
+	if !validClient(c, s.insecure) {
 		return out, domain.ErrInvalid
 	}
 	if c.Kind == "confidential" {
 		out.Secret = secure.Random(32)
-		c.SecretDigest = s.Digest(scope.ID(), "client-secret", out.Secret)
+		c.SecretDigest = s.deps.Digest(scope.ID(), "client-secret", out.Secret)
 	}
-	out.Agent = domain.Agent{ID: ID(), AppID: scope.ID(), ClientID: c.ClientID, Name: in.Name, Description: in.Description, Kind: in.Kind, Status: "active", Modes: in.Modes, Scopes: in.Scopes, Resources: in.Resources, TokenTTL: in.TokenTTL, GrantTTL: in.GrantTTL, Version: 1, CreatedAt: s.Now().UTC()}
-	fp := s.Digest(scope.ID(), "idem-agent", mustJSON(in))
-	err = s.AppManage(ctx, token, scope, true, false, func(t ports.AppTx, o domain.Operator) error {
+	out.Agent = domain.Agent{ID: ID(), AppID: scope.ID(), ClientID: c.ClientID, Name: in.Name, Description: in.Description, Kind: in.Kind, Status: "active", Modes: in.Modes, Scopes: in.Scopes, Resources: in.Resources, TokenTTL: in.TokenTTL, GrantTTL: in.GrantTTL, Version: 1, CreatedAt: s.deps.Now().UTC()}
+	fp := s.deps.Digest(scope.ID(), "idem-agent", mustJSON(in))
+	err = s.deps.AppManage(ctx, token, scope, true, false, func(t ports.AppTx, o domain.Operator) error {
 		if e := agentOwner(o); e != nil {
 			return e
 		}
-		idem := s.Digest(scope.ID(), "idempotency-actor", o.ID+":"+key)
+		idem := s.deps.Digest(scope.ID(), "idempotency-actor", o.ID+":"+key)
 		raw, e := t.Idempotency(idem, fp)
 		if e == nil {
 			return json.Unmarshal(raw, &out)
@@ -188,14 +188,14 @@ func (s *Service) CreateAgent(ctx context.Context, token string, scope domain.Sc
 		if e != nil {
 			return e
 		}
-		return t.PutIdempotency(idem, fp, raw, s.Now().Add(10*time.Minute).Unix())
+		return t.PutIdempotency(idem, fp, raw, s.deps.Now().Add(10*time.Minute).Unix())
 	})
 	if err != nil {
 		out.Secret = ""
 	}
 	return
 }
-func (s *Service) UpdateAgent(t ports.AppTx, o domain.Operator, id string, in AgentPatch) (domain.Agent, error) {
+func (s AgentsService) UpdateAgent(t agentUpdateTx, o domain.Operator, id string, in AgentPatch) (domain.Agent, error) {
 	if e := agentOwner(o); e != nil {
 		return domain.Agent{}, e
 	}

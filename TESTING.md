@@ -208,9 +208,12 @@ Python 本地与 CI 使用同一 discovery，命名匹配但没有 TestCase 也�
 `go test <包> -run '^$' -fuzz '^Fuzz目标$' -fuzztime=30s -parallel=2`；普通 go test 不算主动 fuzz。
 ### 代码质量与性能回归
 
-- `make check` 包含 `make quality-code`。除原分层依赖检查，还解析 application、protocol 两层非测试 Go 文件。单函数上限 180 行、分支评分 40（初值 1，if、循环、非默认 case、&&、|| 各加 1）。六个已有超限函数在 `scripts/quality/main.go` 逐项锁住现状，只能收紧。至少 25 行的完全相同函数体会被拒绝。该检查不识别改名或部分重复。
-- `make quality-coverage` 用独立临时目录生成 Go 语句覆盖率。对状态机、权限、审批、批处理分别设最低值，缺失函数也失败。范围和阈值见 `scripts/quality/coverage.py`，不能据此推导全仓或集成覆盖率。
-- `make benchmark` 对 5,000 行有序账号的日汇总和签名令牌处理各运行三次，记录 CPU 耗时与内存分配。常规测试还限制两天跨午夜样例每批最多 12 次分配。微基准不含数据库与网络，不作吞吐或 P95 承诺。
+- `make check` 包含 `make quality-code`。Go AST 检查递归覆盖 domain、ports、application、protocol、transport、storage/sqlstore 以及 Console BFF。直接依赖按层限定。应用层函数参数直接接收完整 `ports.AppTx` 会失败，事务入口的回调可以持有完整事务。助手接口按实际使用的读写能力声明，锁与提交仍由原事务负责。
+- 手写函数上限为 180 行、分支评分 40（初值 1，if、循环、非默认 case、&&、|| 各加 1）。十个存量例外按文件和函数名在 `scripts/quality/main.go` 逐项锁定，改动时应收紧。至少 25 行的完全相同函数体会被拒绝。检查不识别改名或部分重复。
+- `npm --prefix console/web run lint` 同时检查 TypeScript 相对导入图、循环、跨模块引用及页面直接请求。API 只依赖同层或外部库，shared 不能反向依赖业务页面。跨业务功能只允许列明的入口。非测试 TSX 文件上限 350 行。请求、响应校验与错误映射放在 API 层，交互状态与请求生命周期放到 hook。
+- `make quality-coverage` 用独立临时目录生成 Go 语句覆盖率。身份策略、状态机、权限、审批和批处理的关键函数分别设最低值，缺失函数也失败。范围和阈值见 `scripts/quality/coverage.py`。
+- `make coverage-integration TEST_DATABASE_DIALECT=mysql` 需要与 `make test-integration` 一致的全新独立 MySQL 和 Valkey 夹具。两者各自运行完整的数据库矩阵，不能在已消费的夹具上叠跑。覆盖率入口保留 race、原选集、分组顺序、超时和跳过检查，额外开启 atomic 计数。各组覆盖文件留在私有证据目录，结果按源码块位置取并集、按语句数加权，五个包分别报告。没有覆盖的包或计数格式错误都会失败。仅代表数据库测试触达的代码，不含独立契约组。
+- `make benchmark` 对 5,000 行有序账号的日汇总和签名令牌处理各运行三次，记录 CPU 耗时与内存分配。常规测试还限制两天跨午夜样例每批最多 12 次分配，普通签名令牌响应处理每次最多 700 次分配。微基准不含数据库与网络，不能推算吞吐或 P95。
 - Vite 构建时检查 gzip 字节数，单个 JS 块上限 135,000，单个 CSS 上限 15,000，含延迟加载块的总量上限 210,000。第三方许可清单仍由原生成流程单独校验。
 - MySQL 隔离门中的 `TestAccountOperations` 覆盖分页前申请人隔离、按任务 ID 重新鉴权、旧版本调度拒绝和延迟后其他任务可取。修改任务查询或调度时保留真实数据库验证。
 

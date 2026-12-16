@@ -73,7 +73,7 @@ func TestAgentSharedIssuanceAndExclusiveRevocation(t *testing.T) {
 		revoked := make(chan error, 1)
 		go func() {
 			revoked <- f.service.AppManage(ctx, f.operatorToken, f.scope1, true, true, func(tx ports.AppTx, o domain.Operator) error {
-				_, e := f.service.RevokeAgentGrant(tx, o.ID, i.AutonomousGrantID, application.AgentVersionedReason{Version: 1, Reason: "concurrent revocation test"}, "")
+				_, e := f.service.Agents().RevokeAgentGrant(tx, o.ID, i.AutonomousGrantID, application.AgentVersionedReason{Version: 1, Reason: "concurrent revocation test"}, "")
 				return e
 			})
 		}()

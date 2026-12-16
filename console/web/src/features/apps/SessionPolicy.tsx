@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { apiFetch, ApiError } from '../../api/client'
+import { type Policy, readPolicy, savePolicy } from '../../api/sessionPolicy'
 import { Button } from '../../shared/components/Button'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { ReasonDialog } from '../../shared/components/ReasonDialog'
@@ -7,8 +7,6 @@ import { Loading } from '../../shared/components/States'
 import { useAsync } from '../../shared/hooks/useAsync'
 import { useAppCapabilities } from '../../app/appContext'
 
-type Policy = { hours: number; limit: number; overflow: string }
-type Settings = { version: number; policy: Policy }
 export function SessionPolicy() {
   const [open, toggle] = useState(false)
   const { app, canManageLoginPolicy } = useAppCapabilities()
@@ -35,7 +33,7 @@ export function SessionPolicy() {
 }
 function PolicyEditor({ path }: { path: string }) {
   const { reloadApp } = useAppCapabilities()
-  const state = useAsync(path, () => apiFetch<Settings>(path))
+  const state = useAsync(path, (signal) => readPolicy(path, signal))
   const [draft, set] = useState<Policy | null>(null)
   const [confirm, show] = useState(false)
   const [notice, notify] = useState('')
@@ -144,17 +142,7 @@ function PolicyEditor({ path }: { path: string }) {
         }}
         onReconcile={reread}
         onSubmit={async (reason) => {
-          const ack = await apiFetch<Settings>(path, {
-            method: 'POST',
-            body: { version, ...current, reason },
-          })
-          if (
-            ack?.version !== version + 1 ||
-            ack.policy?.hours !== current.hours ||
-            ack.policy.limit !== current.limit ||
-            ack.policy.overflow !== current.overflow
-          )
-            throw new ApiError({ status: 0, detail: '返回策略不匹配，请重新读取。' })
+          await savePolicy(path, version, current, reason)
           show(false)
           set(null)
           const ok = await state.reload()

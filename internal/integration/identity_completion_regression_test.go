@@ -146,18 +146,18 @@ func TestIdentityCompletionRegression(t *testing.T) {
 					}
 					// Current policy is rechecked for already verified registration proofs.
 					flow := f.securityFlow(t, "authorize")
-					id, e := f.service.RequestChallenge(ctx, f.scope1, flow.ID, "register", kind, "other-otp@example.test", true)
+					id, e := f.service.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "register", kind, "other-otp@example.test", true)
 					if kind == "phone" { // Email text above is intentionally invalid as a phone.
 						if !errors.Is(e, domain.ErrInvalid) {
 							t.Fatal(e)
 						}
-						id, e = f.service.RequestChallenge(ctx, f.scope1, flow.ID, "register", kind, "+8613800138011", true)
+						id, e = f.service.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "register", kind, "+8613800138011", true)
 					}
 					if e != nil {
 						t.Fatal(e)
 					}
 					proof := strings.Split(strings.TrimPrefix(message.Body, "Authova verification code: "), ".")[0]
-					if e = f.service.VerifyChallenge(ctx, f.scope1, flow.ID, id, proof); e != nil {
+					if e = f.service.Authentication().VerifyChallenge(ctx, f.scope1, flow.ID, id, proof); e != nil {
 						t.Fatal(e)
 					}
 					if e = f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error {
@@ -173,7 +173,7 @@ func TestIdentityCompletionRegression(t *testing.T) {
 					}); e != nil {
 						t.Fatal(e)
 					}
-					if e = f.service.Register(ctx, f.scope1, flow.ID, "", "must not be created"); !errors.Is(e, domain.ErrForbidden) {
+					if e = f.service.Authentication().Register(ctx, f.scope1, flow.ID, "", "must not be created"); !errors.Is(e, domain.ErrForbidden) {
 						t.Fatal("stale registration policy bypass", e)
 					}
 				})

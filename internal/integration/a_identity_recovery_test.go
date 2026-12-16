@@ -34,7 +34,7 @@ func TestIdentityRecoveryLifecycle(t *testing.T) {
 				t.Fatal(status)
 			}
 			oldFlow := f.securityFlow(t, "authorize")
-			if e := f.service.PasswordLogin(ctx, f.scope1, oldFlow.ID, "email", f.user1.Email, password); e != nil {
+			if e := f.service.Authentication().PasswordLogin(ctx, f.scope1, oldFlow.ID, "email", f.user1.Email, password); e != nil {
 				t.Fatal(e)
 			}
 			var session domain.Session
@@ -78,7 +78,7 @@ func TestIdentityRecoveryLifecycle(t *testing.T) {
 			if _, _, _, e = f.service.LoginOperator(ctx, f.operatorEmail, password, secure.TOTP(f.operatorTOTP, time.Now().Unix()/30)); e == nil {
 				t.Fatal("old operator credential accepted")
 			}
-			if _, e = f.service.Complete(ctx, f.scope1, oldFlow.ID); e == nil {
+			if _, e = f.service.Sessions().Complete(ctx, f.scope1, oldFlow.ID); e == nil {
 				t.Fatal("old proof survived recovery")
 			}
 			if e = f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error {
@@ -89,10 +89,10 @@ func TestIdentityRecoveryLifecycle(t *testing.T) {
 				if u.Status != domain.Quarantined {
 					t.Fatal("user not fenced")
 				}
-				if e = f.service.DisableUser(tx, "test", f.app1.ID, u.ID, "ordinary disable must not release recovery"); !errors.Is(e, domain.ErrConflict) {
+				if e = f.service.Accounts().DisableUser(tx, "test", f.app1.ID, u.ID, "ordinary disable must not release recovery"); !errors.Is(e, domain.ErrConflict) {
 					t.Fatal("ordinary disable removed fence", e)
 				}
-				if _, e = f.service.EnableUser(tx, "test", f.app1.ID, u.ID, u.Epoch, "ordinary enable must not release recovery"); !errors.Is(e, domain.ErrConflict) {
+				if _, e = f.service.Accounts().EnableUser(tx, "test", f.app1.ID, u.ID, u.Epoch, "ordinary enable must not release recovery"); !errors.Is(e, domain.ErrConflict) {
 					t.Fatal("ordinary enable removed fence", e)
 				}
 				s, e := tx.Session(session.ID, false)

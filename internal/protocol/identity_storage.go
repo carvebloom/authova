@@ -6,7 +6,6 @@ import (
 	"errors"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
 	jose "github.com/go-jose/go-jose/v4"
@@ -40,7 +39,7 @@ func (s *Storage) KeySet(ctx context.Context) ([]op.Key, error) {
 	}
 	out := []op.Key{}
 	for _, k := range keys {
-		if k.RevokedAt != 0 || (!k.Current && k.Retire < time.Now().Unix()) {
+		if k.RevokedAt != 0 || (!k.Current && k.Retire < s.Service.Now().Unix()) {
 			continue
 		}
 		p, e := x509.ParsePKCS1PrivateKey(k.Private)

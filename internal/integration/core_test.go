@@ -411,7 +411,7 @@ func TestDatabases(t *testing.T) {
 				if resp.StatusCode != 200 {
 					t.Fatal("userinfo failed")
 				}
-				if e = f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error { return f.service.DisableUser(tx, "test", f.app1.ID, f.user1.ID) }); e != nil {
+				if e = f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error { return f.service.Accounts().DisableUser(tx, "test", f.app1.ID, f.user1.ID) }); e != nil {
 					t.Fatal(e)
 				}
 				if f.active(tok.Access) {
@@ -479,7 +479,7 @@ func TestDatabases(t *testing.T) {
 				if e := f.store.App(ctx, f.scope2, true, func(tx ports.AppTx) error { return tx.SetAdminRole(f.user2.ID, "owner") }); e != nil {
 					t.Fatal(e)
 				}
-				if e := f.store.App(ctx, f.scope2, true, func(tx ports.AppTx) error { return f.service.DisableUser(tx, "test", f.app2.ID, f.user2.ID) }); !errors.Is(e, domain.ErrConflict) {
+				if e := f.store.App(ctx, f.scope2, true, func(tx ports.AppTx) error { return f.service.Accounts().DisableUser(tx, "test", f.app2.ID, f.user2.ID) }); !errors.Is(e, domain.ErrConflict) {
 					t.Fatal("last owner disabled")
 				}
 				flow := domain.Flow{ID: secure.Random(32), ClientID: f.client.ClientID, Step: "choose_method", Purpose: "authorize", Expires: time.Now().Add(time.Minute).Unix()}
@@ -487,7 +487,7 @@ func TestDatabases(t *testing.T) {
 					t.Fatal(e)
 				}
 				destination := "new-" + application.ID() + "@example.com"
-				id, e := f.service.RequestChallenge(ctx, f.scope1, flow.ID, "register", "email", destination, true)
+				id, e := f.service.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "register", "email", destination, true)
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -517,13 +517,13 @@ func TestDatabases(t *testing.T) {
 				if code == "" {
 					t.Fatal("OTP not enqueued")
 				}
-				if e = f.service.VerifyChallenge(ctx, f.scope1, flow.ID, id, code); e != nil {
+				if e = f.service.Authentication().VerifyChallenge(ctx, f.scope1, flow.ID, id, code); e != nil {
 					t.Fatal(e)
 				}
-				if e = f.service.VerifyChallenge(ctx, f.scope1, flow.ID, id, code); e == nil {
+				if e = f.service.Authentication().VerifyChallenge(ctx, f.scope1, flow.ID, id, code); e == nil {
 					t.Fatal("OTP reused")
 				}
-				if e = f.service.Register(ctx, f.scope1, flow.ID, password, "Verified User"); e != nil {
+				if e = f.service.Authentication().Register(ctx, f.scope1, flow.ID, password, "Verified User"); e != nil {
 					t.Fatal(e)
 				}
 			})

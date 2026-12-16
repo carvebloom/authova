@@ -208,9 +208,9 @@ func run() error {
 	if command == "worker" || command == "all" {
 		runCtx, cancel := context.WithCancel(ctx)
 		done := make(chan struct{})
-		go func() { defer close(done); service.RunBanExpiry(runCtx) }()
+		go func() { defer close(done); service.Accounts().RunBanExpiry(runCtx) }()
 		reports := make(chan struct{})
-		go func() { defer close(reports); service.RunReports(runCtx) }()
+		go func() { defer close(reports); service.Reporting().RunReports(runCtx) }()
 		defer func() { cancel(); <-done; <-reports }()
 	}
 	if command == "worker" {

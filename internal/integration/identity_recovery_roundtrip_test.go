@@ -120,13 +120,13 @@ func TestIdentityRecoverySnapshotRestored(t *testing.T) {
 			t.Fatal("fixture did not demonstrate backup rollback")
 		}
 		flow := f.securityFlow(t, "authorize")
-		if e := f.service.PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password); e != nil {
+		if e := f.service.Authentication().PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password); e != nil {
 			t.Fatal("old snapshot password not present", e)
 		}
 		if _, e := f.service.QuarantineRecoveredIdentities(ctx, "restored old snapshot; no authoritative post-backup credentials or ban facts"); e != nil {
 			t.Fatal(e)
 		}
-		if e := f.service.PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password); e == nil {
+		if e := f.service.Authentication().PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password); e == nil {
 			t.Fatal("quarantined old password accepted")
 		}
 		if _, e := f.service.Operator(ctx, saved.OperatorToken, false); e == nil {

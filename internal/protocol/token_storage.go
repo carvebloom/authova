@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
+
 	"time"
 
 	"github.com/carvebloom/authova/internal/application"
@@ -23,7 +23,8 @@ func (s *Storage) requestToken(ctx context.Context, r op.TokenRequest, family st
 	if a.Status != "active" {
 		return domain.Token{}, domain.ErrForbidden
 	}
-	tok := domain.Token{ID: application.ID(), Subject: r.GetSubject(), Scopes: r.GetScopes(), Audiences: r.GetAudience(), Created: time.Now().Unix(), Expires: time.Now().Add(5 * time.Minute).Unix(), FamilyID: family}
+	now := s.Service.Now()
+	tok := domain.Token{ID: application.ID(), Subject: r.GetSubject(), Scopes: r.GetScopes(), Audiences: r.GetAudience(), Created: now.Unix(), Expires: now.Add(5 * time.Minute).Unix(), FamilyID: family}
 	switch v := r.(type) {
 	case *Request:
 		if v.UserID == "" || v.SessionID == "" {
@@ -48,28 +49,12 @@ func (s *Storage) requestToken(ctx context.Context, r op.TokenRequest, family st
 	default:
 		return tok, domain.ErrForbidden
 	}
-	c, e := info.Tx.Client(tok.ClientID)
+	authorization := s.Service.Authorization()
+	c, e := authorization.GrantClient(info.Tx, tok)
 	if e != nil {
 		return tok, e
 	}
-	if c.Status != "active" {
-		return tok, domain.ErrForbidden
-	}
-	for _, value := range tok.Scopes {
-		if !slices.Contains(c.Scopes, value) {
-			return tok, domain.ErrForbidden
-		}
-	}
-	for _, value := range tok.Audiences {
-		if !slices.Contains(c.Audiences, value) {
-			return tok, domain.ErrForbidden
-		}
-	}
-
 	if c.System {
-		if tok.UserID == "" {
-			return tok, domain.ErrForbidden
-		}
 		role, e := info.Tx.AdminRole(tok.UserID)
 		if e != nil {
 			return tok, dependency(ctx, e)
@@ -87,25 +72,12 @@ func (s *Storage) requestToken(ctx context.Context, r op.TokenRequest, family st
 	}
 
 	if tok.UserID != "" {
-		u, e := info.Tx.User(tok.UserID, true)
-		if e != nil {
-			return tok, e
+		ok, err := authorization.RecordGrant(info.Tx, &tok, a.RequireMFA)
+		if err != nil {
+			return tok, err
 		}
-		session, e := info.Tx.Session(tok.SessionID, true)
-		if e != nil {
-			return tok, e
-		}
-		if a.RequireMFA && session.MFATime == 0 {
+		if !ok {
 			return tok, oidc.ErrInvalidGrant().WithDescription("session no longer valid")
-		}
-		if tok.Subject != u.ID || session.UserID != u.ID || u.Status != "active" || session.Status != "active" || session.Epoch != u.Epoch || session.ExpiresAt.Unix() <= time.Now().Unix() {
-			return tok, oidc.ErrInvalidGrant().WithDescription("session no longer valid")
-		}
-		tok.Epoch = u.Epoch
-		// Grants commit atomically with this marker. No writes on introspection.
-		session.LastGrant = time.Now().UTC()
-		if e = info.Tx.PutSession(session); e != nil {
-			return tok, e
 		}
 	}
 	proof, e := application.OrganizationProof(info.Tx, tok.UserID, tok.ClientID)
@@ -135,7 +107,7 @@ func (s *Storage) requestToken(ctx context.Context, r op.TokenRequest, family st
 	if info.InstallationID != "" && installation != info.InstallationID {
 		return tok, oidc.ErrInvalidGrant().WithDescription("Agent installation mismatch")
 	}
-	binding, e := s.Service.AgentIssuance(info.Tx, &tok, installation, grantID, mode)
+	binding, e := s.Service.Agents().AgentIssuance(info.Tx, &tok, installation, grantID, mode)
 	if e != nil {
 		return tok, agentProtocolError(ctx, e)
 	}
@@ -166,7 +138,7 @@ func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, r op.TokenRe
 	t := req(ctx).Tx
 	family := ""
 	generation := int64(0)
-	expires := time.Now().Add(30 * 24 * time.Hour).Unix()
+	expires := s.Service.Now().Add(30 * 24 * time.Hour).Unix()
 	var previous *domain.Refresh
 	if current != "" {
 		old, e := t.Refresh(s.Service.Digest(req(ctx).App.ID, "refresh", current), true)
@@ -246,12 +218,12 @@ func (s *Storage) TokenRequestByRefreshToken(ctx context.Context, token string) 
 		if e = t.RevokeFamily(r.FamilyID); e != nil {
 			return nil, dependency(ctx, e)
 		}
-		if e = t.Audit(domain.Audit{ID: application.ID(), AppID: req(ctx).App.ID, ActorID: r.ClientID, Action: "refresh.reuse", SubjectID: r.FamilyID, CreatedAt: time.Now().UTC()}); e != nil {
+		if e = t.Audit(domain.Audit{ID: application.ID(), AppID: req(ctx).App.ID, ActorID: r.ClientID, Action: "refresh.reuse", SubjectID: r.FamilyID, CreatedAt: s.Service.Now().UTC()}); e != nil {
 			return nil, dependency(ctx, e)
 		}
 		return nil, domain.ErrUnauthenticated
 	}
-	if revoked || r.Expires <= time.Now().Unix() {
+	if revoked || r.Expires <= s.Service.Now().Unix() {
 		return nil, domain.ErrUnauthenticated
 	}
 	out := &RefreshRequest{}

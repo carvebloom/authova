@@ -59,11 +59,11 @@ func (f *fixture) managementTokenWithScopes(scopes string) string {
 		f.t.Fatal("management password failed")
 	}
 	flowID := strings.TrimPrefix(flowURL, f.app1.Issuer+"/ui/flows/")
-	secret, e := f.service.EnrollMFA(ctx, f.scope1, flowID)
+	secret, e := f.service.Authentication().EnrollMFA(ctx, f.scope1, flowID)
 	if e != nil {
 		f.t.Fatal(e)
 	}
-	codes, e := f.service.ConfirmMFA(ctx, f.scope1, flowID, secure.TOTP(secret, time.Now().Unix()/30))
+	codes, e := f.service.Authentication().ConfirmMFA(ctx, f.scope1, flowID, secure.TOTP(secret, time.Now().Unix()/30))
 	if e != nil || len(codes) != 10 {
 		f.t.Fatal("MFA enrollment/recovery failed", e)
 	}

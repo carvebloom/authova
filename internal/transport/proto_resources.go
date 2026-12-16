@@ -192,7 +192,7 @@ func (m *managementService) DisableUser(ctx context.Context, in *v1.DisableUserR
 		if e := application.DirectBanAllowed(tx); e != nil {
 			return nil, e
 		}
-		err = m.server.Service.DisableUser(tx, actor.ID, c.scope.ID(), user.ID, reason)
+		err = m.server.Service.Accounts().DisableUser(tx, actor.ID, c.scope.ID(), user.ID, reason)
 		return map[string]bool{"disabled": err == nil}, err
 	})
 }

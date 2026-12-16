@@ -3,13 +3,12 @@ package application
 import (
 	"errors"
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
 )
 
-func (s *Service) DisableUser(t ports.AppTx, actor, app, id string, reasons ...string) error {
+func (s AccountsService) DisableUser(t userChange, actor, app, id string, reasons ...string) error {
 	return s.ban(t, actor, app, id, 0, reasons...)
 }
-func (s *Service) ban(t ports.AppTx, actor, app, id string, until int64, reasons ...string) error {
+func (s AccountsService) ban(t userChange, actor, app, id string, until int64, reasons ...string) error {
 	if e := ProtectOrganizationOwner(t, id); e != nil {
 		return e
 	}
@@ -36,10 +35,9 @@ func (s *Service) ban(t ports.AppTx, actor, app, id string, until int64, reasons
 			return domain.ErrConflict
 		}
 	}
-	u.Status = "disabled"
-	u.BanUntil = until
-	u.Appeal = ""
-	u.Epoch++
+	if e = u.ChangeBan(true, until, u.Epoch); e != nil {
+		return e
+	}
 	if e = t.PutUser(u); e != nil {
 		return e
 	}

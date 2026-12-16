@@ -162,7 +162,7 @@ func agentRevocationRound(t *testing.T, parent *fixture, kind string) int {
 	f := acceptanceUser(t, parent)
 	a, i := acceptanceAgent(t, f)
 	delegated := recoveryCredentialFrom(t, f, issueDelegated(t, f, a, i))
-	controlIn, err := f.service.CreateAgentInstallation(context.Background(), f.operatorToken, f.scope1, application.AgentInstallationCreate{
+	controlIn, err := f.service.Agents().CreateAgentInstallation(context.Background(), f.operatorToken, f.scope1, application.AgentInstallationCreate{
 		AgentID: a.Agent.ID, TenantID: "independent-tenant", UserID: f.user1.ID, ResponsibleParty: "trusted acceptance provisioner", Resource: i.Resource,
 		Modes: i.Modes, Scopes: i.Scopes, Expires: i.Expires, Reason: "independent tenant control",
 	}, "acceptance-"+application.ID())

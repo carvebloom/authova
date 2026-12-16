@@ -1,8 +1,9 @@
 package application
 
 import (
-	"github.com/carvebloom/authova/internal/domain"
 	"time"
+
+	"github.com/carvebloom/authova/internal/domain"
 )
 
 // Option establishes immutable service dependencies at construction time.

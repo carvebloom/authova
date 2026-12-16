@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { apiFetch, ApiError } from '../../api/client'
+import { readRule, saveRule } from '../../api/governance'
 import { Button } from '../../shared/components/Button'
 import { ReasonDialog } from '../../shared/components/ReasonDialog'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
@@ -7,7 +7,6 @@ import { Loading } from '../../shared/components/States'
 import { useAsync } from '../../shared/hooks/useAsync'
 import { formatUnixSeconds } from '../../shared/utils/format'
 
-type Rule = { principal: string; revision: number; profile: string; expires: number }
 const profiles: Record<string, string> = {
   default: '按原角色执行',
   strict: '双人复核',
@@ -55,9 +54,7 @@ export function RulePanel({ path }: { path: string }) {
 }
 
 function Policy({ path, principal }: { path: string; principal: string }) {
-  const state = useAsync(path + '#' + principal, (signal) =>
-    apiFetch<Rule>(path, { signal, query: { view: 'rule', principal } }),
-  )
+  const state = useAsync(path + '#' + principal, (signal) => readRule(path, principal, signal))
   const [change, set] = useState('')
   const [hours, period] = useState(24)
   const [notice, note] = useState('')
@@ -126,25 +123,7 @@ function Policy({ path, principal }: { path: string; principal: string }) {
           onClose={() => set('')}
           onReconcile={state.reload}
           onSubmit={async (reason) => {
-            const result = await apiFetch<Rule>(path, {
-              method: 'POST',
-              query: { view: 'rule' },
-              body: {
-                principal,
-                profile: change,
-                expires: ['support', 'security'].includes(change)
-                  ? Math.floor(Date.now() / 1000) + hours * 3600
-                  : 0,
-                revision: rule.revision,
-                reason,
-              },
-            })
-            if (
-              result?.revision !== rule.revision + 1 ||
-              result.profile !== change ||
-              result.principal !== principal
-            )
-              throw new ApiError({ status: 0, code: 'outcome_unknown', detail: '保存结果未核实。' })
+            await saveRule(path, rule, principal, change, hours, reason)
             set('')
             note('已保存，请核对新策略。')
             await state.reload()

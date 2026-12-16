@@ -4,7 +4,6 @@ import (
 	"errors"
 
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
 )
 
 type loginExclusion struct{ passkeyID, connectionID string }
@@ -12,7 +11,7 @@ type loginExclusion struct{ passkeyID, connectionID string }
 // hasUsableLogin is shared by credential removal operations. Caller holds the
 // user lock, serializing removals. Profile contacts and password hashes alone
 // are never treated as a login alias. System administrator login is preserved.
-func (s *Service) hasUsableLogin(t ports.AppTx, scope domain.Scope, a domain.App, u domain.User, excluded loginExclusion, emailReady, phoneReady bool) (bool, error) {
+func (s *Service) hasUsableLogin(t loginReader, scope domain.Scope, a domain.App, u domain.User, excluded loginExclusion, emailReady, phoneReady bool) (bool, error) {
 	if a.Status != "active" || u.Status != "active" {
 		return false, domain.ErrForbidden
 	}

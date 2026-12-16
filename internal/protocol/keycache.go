@@ -37,13 +37,12 @@ type verificationLoad struct {
 	err  error
 }
 
-func usableVerificationKey(key verificationKey) bool {
-	now := time.Now()
+func usableVerificationKey(key verificationKey, now time.Time) bool {
 	return key.public != nil && key.expires.After(now) && (key.current || key.retire > now.Unix())
 }
 
-func keyFromSet(set verificationSet, id string) (*rsa.PublicKey, error) {
-	if key := set.keys[id]; usableVerificationKey(key) {
+func (p *Provider) keyFromSet(set verificationSet, id string) (*rsa.PublicKey, error) {
+	if key := set.keys[id]; usableVerificationKey(key, p.service.Now()) {
 		return key.public, nil
 	}
 	return nil, domain.ErrUnauthenticated
@@ -54,9 +53,9 @@ func (p *Provider) verificationKey(ctx context.Context, id string, epoch int64) 
 	// permits different untrusted kids to join the same bounded in-flight load.
 	scopeKey := req(ctx).App.ID + ":" + strconv.FormatInt(epoch, 10)
 	p.cache.mu.Lock()
-	if set, ok := p.cache.sets[scopeKey]; ok && set.expires.After(time.Now()) {
+	if set, ok := p.cache.sets[scopeKey]; ok && set.expires.After(p.service.Now()) {
 		p.cache.mu.Unlock()
-		return keyFromSet(set, id)
+		return p.keyFromSet(set, id)
 	}
 	if load := p.cache.loads[scopeKey]; load != nil {
 		p.cache.mu.Unlock()
@@ -65,7 +64,7 @@ func (p *Provider) verificationKey(ctx context.Context, id string, epoch int64) 
 			if load.err != nil {
 				return nil, dependency(ctx, load.err)
 			}
-			return keyFromSet(load.set, id)
+			return p.keyFromSet(load.set, id)
 		case <-ctx.Done():
 			return nil, dependency(ctx, ctx.Err())
 		}
@@ -81,7 +80,7 @@ func (p *Provider) verificationKey(ctx context.Context, id string, epoch int64) 
 	p.cache.loads[scopeKey] = load
 	p.cache.mu.Unlock()
 	keys, err := p.loadVerificationKeys(ctx)
-	now := time.Now()
+	now := p.service.Now()
 	set := verificationSet{keys: map[string]verificationKey{}, expires: now.Add(time.Minute)}
 	if err == nil {
 		for _, key := range keys {
@@ -126,7 +125,7 @@ func (p *Provider) verificationKey(ctx context.Context, id string, epoch int64) 
 	if err != nil {
 		return nil, dependency(ctx, err)
 	}
-	return keyFromSet(set, id)
+	return p.keyFromSet(set, id)
 }
 
 func (p *Provider) loadVerificationKeys(ctx context.Context) ([]domain.SigningKey, error) {
@@ -168,7 +167,7 @@ func (p *Provider) cachedVerify(ctx context.Context, signed *jose.JSONWebSignatu
 	if e != nil {
 		return claims, domain.ErrUnauthenticated
 	}
-	if json.Unmarshal(payload, &claims) != nil || claims.Issuer != req(ctx).App.Issuer || claims.Expires <= time.Now().Unix() || claims.Issued > time.Now().Add(30*time.Second).Unix() || (claims.Principal != "user" && claims.Principal != "client") || claims.ClientID == "" || claims.Subject == "" || claims.ID == "" || len(claims.Audience) == 0 {
+	if json.Unmarshal(payload, &claims) != nil || claims.Issuer != req(ctx).App.Issuer || claims.Expires <= p.service.Now().Unix() || claims.Issued > p.service.Now().Add(30*time.Second).Unix() || (claims.Principal != "user" && claims.Principal != "client") || claims.ClientID == "" || claims.Subject == "" || claims.ID == "" || len(claims.Audience) == 0 {
 		return claims, domain.ErrUnauthenticated
 	}
 	return claims, nil

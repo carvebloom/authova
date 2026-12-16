@@ -77,7 +77,7 @@ func (s *Server) accountPasskeys(w http.ResponseWriter, r *http.Request, a domai
 		items := []map[string]any{}
 		enabled := false
 		err := s.Service.Store.App(r.Context(), scope, false, func(t ports.AppTx) error {
-			_, current, e := s.Service.AuthenticatedSession(t, scope, handle, false)
+			_, current, e := s.Service.Sessions().AuthenticatedSession(t, scope, handle, false)
 			if e != nil {
 				return e
 			}

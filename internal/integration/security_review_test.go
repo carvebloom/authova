@@ -93,7 +93,7 @@ func (f *fixture) pendingPasswordFlow(t *testing.T) (domain.Flow, domain.User) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = f.service.PasswordLogin(ctx, f.scope1, flow.ID, "email", user.Email, password); err != nil {
+	if err = f.service.Authentication().PasswordLogin(ctx, f.scope1, flow.ID, "email", user.Email, password); err != nil {
 		t.Fatal(err)
 	}
 	return flow, user
@@ -112,7 +112,7 @@ func (f *fixture) staleLoginCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.service.Complete(ctx, f.scope1, flow.ID); !errors.Is(err, domain.ErrUnauthenticated) {
+	if _, err = f.service.Sessions().Complete(ctx, f.scope1, flow.ID); !errors.Is(err, domain.ErrUnauthenticated) {
 		t.Fatal("pending password proof survived credential epoch change", err)
 	}
 }
@@ -143,7 +143,7 @@ func (f *fixture) currentMFAPolicyCheck(t *testing.T) {
 			return tx.UpdateAppConfig(app)
 		})
 	})
-	if _, err = f.service.Complete(ctx, f.scope1, flow.ID); !errors.Is(err, domain.ErrUnauthenticated) {
+	if _, err = f.service.Sessions().Complete(ctx, f.scope1, flow.ID); !errors.Is(err, domain.ErrUnauthenticated) {
 		t.Fatal("current MFA policy did not stop password-only session creation", err)
 	}
 }
@@ -154,7 +154,7 @@ func (f *fixture) supersededChallengeCheck(t *testing.T) {
 	if err := f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error { return tx.PutFlow(flow) }); err != nil {
 		t.Fatal(err)
 	}
-	first, err := f.service.RequestChallenge(ctx, f.scope1, flow.ID, "register", "email", "first@example.test", true)
+	first, err := f.service.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "register", "email", "first@example.test", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,10 +168,10 @@ func (f *fixture) supersededChallengeCheck(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.service.RequestChallenge(ctx, f.scope1, flow.ID, "register", "email", "second@example.test", true); err != nil {
+	if _, err = f.service.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "register", "email", "second@example.test", true); err != nil {
 		t.Fatal(err)
 	}
-	if err = f.service.VerifyChallenge(ctx, f.scope1, flow.ID, first, "123456"); !errors.Is(err, domain.ErrUnauthenticated) {
+	if err = f.service.Authentication().VerifyChallenge(ctx, f.scope1, flow.ID, first, "123456"); !errors.Is(err, domain.ErrUnauthenticated) {
 		t.Fatal("superseded challenge accepted", err)
 	}
 }

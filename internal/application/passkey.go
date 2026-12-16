@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
+
 	wp "github.com/go-webauthn/webauthn/protocol"
 	wa "github.com/go-webauthn/webauthn/webauthn"
 )
@@ -88,7 +88,7 @@ func (s *Service) liveCeremony(c domain.PasskeyCeremony, kind string) error {
 	}
 	return nil
 }
-func (s *Service) saveCeremony(t ports.AppTx, c domain.PasskeyCeremony, record ceremonyRecordV1) error {
+func (s *Service) saveCeremony(t ceremonyWriter, c domain.PasskeyCeremony, record ceremonyRecordV1) error {
 	data, err := json.Marshal(record)
 	if err != nil {
 		return err
@@ -126,7 +126,7 @@ func PasskeyError(err error) error {
 
 // Notifications are committed with the credential change, then delivered by the
 // existing outbox. No authenticator details or user-controlled names are sent.
-func (s *Service) notifyPasskeyChange(t ports.AppTx, app string, u domain.User, action string) error {
+func (s *Service) notifyPasskeyChange(t notificationWriter, app string, u domain.User, action string) error {
 	kind, destination := "email", u.Email
 	if destination == "" {
 		kind, destination = "phone", u.Phone

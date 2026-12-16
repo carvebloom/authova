@@ -185,7 +185,7 @@ func (s *Service) quarantineAgent(ctx context.Context, scope domain.Scope, id, r
 	return report, nil
 }
 
-func (s *Service) fenceRecoveredAgent(tx ports.AppTx, id, reason string) (AgentQuarantineReport, error) {
+func (s *Service) fenceRecoveredAgent(tx agentRecoveryTx, id, reason string) (AgentQuarantineReport, error) {
 	var done AgentQuarantineReport
 	a, err := tx.Agent(id, true)
 	if err != nil {

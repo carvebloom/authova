@@ -2,11 +2,11 @@ package application
 
 import (
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
+
 	"time"
 )
 
-func (s *Service) RotateKey(t ports.AppTx, actor, app string, k domain.SigningKey, reasons ...string) error {
+func (s *Service) RotateKey(t signingTx, actor, app string, k domain.SigningKey, reasons ...string) error {
 	if e := t.LockOwners(); e != nil {
 		return e
 	}

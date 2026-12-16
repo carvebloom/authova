@@ -17,7 +17,7 @@ import (
 
 	"github.com/carvebloom/authova/internal/application"
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
+
 	"github.com/carvebloom/authova/internal/secure"
 )
 
@@ -133,121 +133,33 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		return
 	}
 	id := parts[1]
-	var f domain.Flow
-	var connections []domain.Connection
-	var systemClient, needsMFASetup bool
-	var clientName string
-	var agent domain.Agent
-	var installation domain.AgentInstallation
-	cookieValue := ""
+	var cookieValue, browserHandle string
 	if c, e := r.Cookie("av_flow_" + id); e == nil {
 		cookieValue = c.Value
 	}
-	var offer application.OrganizationLogin
-	var team bool
-	var browserHandle string
-	newCookie := ""
-	e := s.Service.Store.App(r.Context(), scope, r.Method == "GET", func(t ports.AppTx) error {
-		var e error
-		app, e = t.App()
-		if e != nil {
-			return e
-		}
-		f, e = t.Flow(id, r.Method == "GET")
-		if e != nil {
-			return e
-		}
-		if f.Expires <= time.Now().Unix() {
-			return domain.ErrExpired
-		}
-		if app.Status != "active" {
-			return domain.ErrForbidden
-		}
-		if f.CookieDigest == "" && r.Method == "GET" {
-			newCookie = secure.Random(32)
-			f.CookieDigest = s.Service.Digest(app.ID, "flow-cookie", newCookie)
-			f.CSRF = secure.Random(32)
-			if e = t.PutFlow(f); e != nil {
-				return e
-			}
-			cookieValue = newCookie
-		}
-		if cookieValue == "" || !secure.Equal(f.CookieDigest, s.Service.Digest(app.ID, "flow-cookie", cookieValue)) {
-			return domain.ErrForbidden
-		}
-		client, clientErr := t.Client(f.ClientID)
-		if clientErr != nil {
-			return clientErr
-		}
-		if cookie, err := r.Cookie("av_session_" + app.Key); err == nil {
-			browserHandle = cookie.Value
-			if r.Method == "GET" && f.Step == domain.StepChoose {
-				offer, e = s.Service.OrganizationLogin(t, scope, f, browserHandle)
-				if e != nil && !errors.Is(e, domain.ErrNotFound) && !errors.Is(e, domain.ErrForbidden) && !errors.Is(e, domain.ErrUnauthenticated) {
-					return e
-				}
-			}
-		}
-		if !client.System {
-			if o, err := t.Organization(); err == nil {
-				team = o.Status == "active"
-			} else if !errors.Is(err, domain.ErrNotFound) {
-				return err
-			}
-		}
-		systemClient = client.System
-		clientName = client.Name
-		var ar struct {
-			AgentInstallationID string
-			Scopes              []string
-		}
-		if len(f.Data) > 0 && json.Unmarshal(f.Data, &ar) != nil {
-			return domain.ErrUnavailable
-		}
-		var isAgent bool
-		if f.Purpose == "authorize" || ar.AgentInstallationID != "" {
-			agent, installation, isAgent, e = s.Service.AgentContext(t, f.ClientID, ar.AgentInstallationID, domain.AgentDelegated, f.UserID, ar.Scopes, false)
-		}
-		if e != nil {
-			return e
-		}
-		if !isAgent {
-			agent = domain.Agent{}
-		}
+	if c, e := r.Cookie("av_session_" + app.Key); e == nil {
+		browserHandle = c.Value
+	}
+	result, e := s.Service.Authentication().LoadLogin(r.Context(), scope, id, cookieValue, browserHandle, r.Method == "GET")
 
-		if f.Step == "mfa" && f.UserID != "" {
-			u, err := t.User(f.UserID, false)
-			if err != nil {
-				return err
-			}
-			needsMFASetup = u.TOTPSecret == ""
-		}
-		connections, e = t.Connections()
-		active := connections[:0]
-		for _, c := range connections {
-			if c.Status == "active" {
-				active = append(active, c)
-			}
-		}
-		connections = active
-		return e
-	})
 	if e != nil {
 		problem(w, r, e)
 		return
 	}
-	if newCookie != "" {
-		s.cookie(w, "av_flow_"+id, newCookie, "/a/"+app.Key, 600)
+	app = result.App
+	f, systemClient := result.Flow, result.SystemClient
+	if result.NewCookie != "" {
+		s.cookie(w, "av_flow_"+id, result.NewCookie, "/a/"+app.Key, 600)
 	}
-	page := loginPage{NeedsMFASetup: needsMFASetup, App: app, Flow: flowPresentation{Step: f.Step}, Connections: presentConnections(connections), ChallengeID: f.ChallengeID, CSRF: f.CSRF, Base: "/a/" + app.Key + "/ui/flows/" + id}
-	page.Team = team && agent.ID == ""
-	page.OrganizationLogin = offer
-	page.ClientName, page.ClientID = clientName, f.ClientID
+	page := loginPage{NeedsMFASetup: result.NeedsMFASetup, App: app, Flow: flowPresentation{Step: f.Step}, Connections: presentConnections(result.Connections), ChallengeID: f.ChallengeID, CSRF: f.CSRF, Base: "/a/" + app.Key + "/ui/flows/" + id}
+	page.Team = result.Team && result.Agent.ID == ""
+	page.OrganizationLogin = result.Offer
+	page.ClientName, page.ClientID = result.ClientName, f.ClientID
 	page.EmailAvailable, page.PhoneAvailable = s.EmailConfigured, s.PhoneConfigured
-	if agent.ID != "" {
-		page.AgentName = agent.Name
-		page.AgentResource = installation.Resource
-		page.AgentTenant = installation.TenantID
+	if result.Agent.ID != "" {
+		page.AgentName = result.Agent.Name
+		page.AgentResource = result.Installation.Resource
+		page.AgentTenant = result.Installation.TenantID
 
 	}
 	page.Policy = app.AuthenticationPolicy()
@@ -268,7 +180,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 	if json.Unmarshal(f.Data, &request) == nil {
 		page.Scopes = request.Scopes
 		page.Audiences = request.Audiences
-		if agent.ID != "" {
+		if result.Agent.ID != "" {
 			page.AgentGrantExpires = time.Unix(request.AgentGrantExpires, 0).UTC().Format(time.RFC3339)
 		}
 		redirect, err := url.Parse(request.RedirectURI)
@@ -283,24 +195,17 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		loginTemplate.Execute(w, page)
 		return
 	}
+	s.loginAction(w, r, scope, parts, result, page, browserHandle)
+}
+
+func (s *Server) loginAction(w http.ResponseWriter, r *http.Request, scope domain.Scope, parts []string, result application.LoginState, page loginPage, browserHandle string) {
+	app, f, id := result.App, result.Flow, parts[1]
+	var e error
 	if r.Method != "POST" || len(parts) < 3 {
 		problem(w, r, domain.ErrNotFound)
 		return
 	}
-	if !s.sameOrigin(r) {
-		problem(w, r, domain.ErrForbidden)
-		return
-	}
-	if e = r.ParseForm(); e != nil {
-		problem(w, r, domain.ErrInvalid)
-		return
-	}
-	csrf := r.Header.Get("X-CSRF-Token")
-	if csrf == "" {
-		csrf = r.Form.Get("_csrf")
-	}
-	if !secure.Equal(csrf, f.CSRF) || f.Completed {
-		problem(w, r, domain.ErrForbidden)
+	if !s.validLoginPost(w, r, f) {
 		return
 	}
 	action := parts[2]
@@ -323,27 +228,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 	}
 	switch action {
 	case "appeal":
-		if !page.Policy.PasswordLoginEnabled || f.Step != domain.StepChoose {
-			problem(w, r, domain.ErrForbidden)
-			return
-		}
-		if !s.limit(w, r, "review:"+app.ID+":"+remoteIP(r), 3, time.Minute) {
-			return
-		}
-		normalized, err := secure.Normalize("email", r.PostForm.Get("email"))
-		if err != nil {
-			problem(w, r, domain.ErrInvalid)
-			return
-		}
-		if !s.limit(w, r, "password-identifier:"+s.Service.Digest(app.ID, "attempt", normalized), 10, time.Minute) {
-			return
-		}
-		if err := s.Service.RequestReview(r.Context(), scope, r.PostForm.Get("email"), r.PostForm.Get("password"), r.PostForm.Get("reason")); err != nil {
-			problem(w, r, err)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		io.WriteString(w, `<!doctype html><html lang="zh"><meta charset="utf-8"><title>账号复核</title><p>如账号和凭据符合条件，复核申请已登记。请联系项目管理员跟进。</p><a href="`+template.HTMLEscapeString(page.Base)+`">返回登录</a></html>`)
+		s.loginAppeal(w, r, scope, result, page)
 		return
 	case "password":
 		kind := r.Form.Get("kind")
@@ -361,7 +246,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		if meta := securityMeta(r); meta != nil {
 			meta.SubjectRef = s.Service.Digest(app.ID, "security-subject", value)
 		}
-		e = s.Service.PasswordLogin(r.Context(), scope, id, kind, value, r.Form.Get("password"))
+		e = s.Service.Authentication().PasswordLogin(r.Context(), scope, id, kind, value, r.Form.Get("password"))
 	case "challenges":
 		kind := r.Form.Get("channel")
 		value, normalErr := secure.Normalize(kind, r.Form.Get("destination"))
@@ -373,35 +258,35 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		if kind == "phone" {
 			configured = s.PhoneConfigured
 		}
-		page.ChallengeID, e = s.Service.RequestChallenge(r.Context(), scope, id, r.Form.Get("purpose"), kind, value, configured)
+		page.ChallengeID, e = s.Service.Authentication().RequestChallenge(r.Context(), scope, id, r.Form.Get("purpose"), kind, value, configured)
 	case "verify":
-		e = s.Service.VerifyChallenge(r.Context(), scope, id, r.Form.Get("challenge_id"), r.Form.Get("code"))
+		e = s.Service.Authentication().VerifyChallenge(r.Context(), scope, id, r.Form.Get("challenge_id"), r.Form.Get("code"))
 	case "bind":
 		e = s.Service.BindVerifiedIdentifier(r.Context(), scope, id)
 	case "register":
-		e = s.Service.Register(r.Context(), scope, id, r.Form.Get("password"), r.Form.Get("display_name"))
+		e = s.Service.Authentication().Register(r.Context(), scope, id, r.Form.Get("password"), r.Form.Get("display_name"))
 	case "reset":
-		e = s.Service.ResetPassword(r.Context(), scope, id, r.Form.Get("password"))
+		e = s.Service.Authentication().ResetPassword(r.Context(), scope, id, r.Form.Get("password"))
 	case "mfa":
 		if !s.limit(w, r, "mfa-user:"+app.ID+":"+f.UserID, 5, time.Minute) {
 			return
 		}
-		e = s.Service.VerifyMFA(r.Context(), scope, id, r.Form.Get("code"))
+		e = s.Service.Authentication().VerifyMFA(r.Context(), scope, id, r.Form.Get("code"))
 	case "enroll":
-		page.Secret, e = s.Service.EnrollMFA(r.Context(), scope, id)
+		page.Secret, e = s.Service.Authentication().EnrollMFA(r.Context(), scope, id)
 	case "confirm":
-		page.RecoveryCodes, e = s.Service.ConfirmMFA(r.Context(), scope, id, r.Form.Get("code"))
+		page.RecoveryCodes, e = s.Service.Authentication().ConfirmMFA(r.Context(), scope, id, r.Form.Get("code"))
 
 	case "recovery":
 		if !s.limit(w, r, "mfa-user:"+app.ID+":"+f.UserID, 5, time.Minute) {
 			return
 		}
-		e = s.Service.RecoveryMFA(r.Context(), scope, id, r.Form.Get("code"))
+		e = s.Service.Authentication().RecoveryMFA(r.Context(), scope, id, r.Form.Get("code"))
 	case "mfa-replace-confirm":
 		if !s.limit(w, r, "mfa-user:"+app.ID+":"+f.UserID, 5, time.Minute) {
 			return
 		}
-		page.RecoveryCodes, e = s.Service.ConfirmMFAReplacement(r.Context(), scope, id, r.Form.Get("code"))
+		page.RecoveryCodes, e = s.Service.Authentication().ConfirmMFAReplacement(r.Context(), scope, id, r.Form.Get("code"))
 	case "complete", "organization-login":
 		r = r.WithContext(application.WithDevice(application.WithPeer(r.Context(), remoteIP(r)), r.UserAgent()))
 		var handle string
@@ -410,7 +295,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		} else if action == "organization-login" {
 			handle, e = s.Service.CompleteOrganizationLogin(r.Context(), scope, id, browserHandle, r.PostForm.Get("binding"))
 		} else {
-			handle, e = s.Service.Complete(r.Context(), scope, id)
+			handle, e = s.Service.Sessions().Complete(r.Context(), scope, id)
 		}
 		if e == nil {
 			s.cookie(w, "av_session_"+app.Key, handle, "/a/"+app.Key, 30*24*3600)
@@ -418,21 +303,60 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 			return
 		}
 	case "cancel":
-		e = s.Service.Store.App(r.Context(), scope, true, func(t ports.AppTx) error {
-			f, e := t.Flow(id, true)
-			if e != nil {
-				return e
-			}
-			f.Completed = true
-			f.Step = domain.StepCancelled
-			return t.PutFlow(f)
-		})
+		e = s.Service.Authentication().CancelLogin(r.Context(), scope, id)
 	case "federation":
 		s.federationStart(w, r, app, scope, id, r.Form.Get("connection_id"))
 		return
 	default:
 		e = domain.ErrNotFound
 	}
+	s.renderLoginResult(w, r, scope, result, page, id, action, e)
+}
+func (s *Server) validLoginPost(w http.ResponseWriter, r *http.Request, f domain.Flow) bool {
+	if !s.sameOrigin(r) {
+		problem(w, r, domain.ErrForbidden)
+		return false
+	}
+	if e := r.ParseForm(); e != nil {
+		problem(w, r, domain.ErrInvalid)
+		return false
+	}
+	csrf := r.Header.Get("X-CSRF-Token")
+	if csrf == "" {
+		csrf = r.Form.Get("_csrf")
+	}
+	if !secure.Equal(csrf, f.CSRF) || f.Completed {
+		problem(w, r, domain.ErrForbidden)
+		return false
+	}
+	return true
+}
+func (s *Server) loginAppeal(w http.ResponseWriter, r *http.Request, scope domain.Scope, result application.LoginState, page loginPage) {
+	app, f := result.App, result.Flow
+	if !page.Policy.PasswordLoginEnabled || f.Step != domain.StepChoose {
+		problem(w, r, domain.ErrForbidden)
+		return
+	}
+	if !s.limit(w, r, "review:"+app.ID+":"+remoteIP(r), 3, time.Minute) {
+		return
+	}
+	normalized, err := secure.Normalize("email", r.PostForm.Get("email"))
+	if err != nil {
+		problem(w, r, domain.ErrInvalid)
+		return
+	}
+	if !s.limit(w, r, "password-identifier:"+s.Service.Digest(app.ID, "attempt", normalized), 10, time.Minute) {
+		return
+	}
+	if err := s.Service.Accounts().RequestReview(r.Context(), scope, r.PostForm.Get("email"), r.PostForm.Get("password"), r.PostForm.Get("reason")); err != nil {
+		problem(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	io.WriteString(w, `<!doctype html><html lang="zh"><meta charset="utf-8"><title>账号复核</title><p>如账号和凭据符合条件，复核申请已登记。请联系项目管理员跟进。</p><a href="`+template.HTMLEscapeString(page.Base)+`">返回登录</a></html>`)
+
+}
+func (s *Server) renderLoginResult(w http.ResponseWriter, r *http.Request, scope domain.Scope, result application.LoginState, page loginPage, id, action string, e error) {
 	if meta := securityMeta(r); meta != nil {
 		meta.Reason = securityFailure(e)
 	}
@@ -441,37 +365,26 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		return
 	}
 	if e != nil {
-		page.Error = loginActionMessage(action, f.Step, e)
+		page.Error = loginActionMessage(action, result.Flow.Step, e)
 	}
-	loadErr := s.Service.Store.App(r.Context(), scope, false, func(t ports.AppTx) error {
-		var err error
-		current, err := t.Flow(id, false)
+	state, loadErr := s.Service.Authentication().ReloadLogin(r.Context(), scope, id)
+	if loadErr == nil {
+		current := state.Flow
 		page.Flow = flowPresentation{Step: current.Step}
 		page.CSRF = current.CSRF
-		if err == nil {
-			a, loadErr := t.App()
-			if loadErr != nil {
-				return loadErr
-			}
-			page.Policy = a.AuthenticationPolicy()
-			page.ChallengeID = current.ChallengeID
-			if systemClient {
-				page.Policy.PasswordLoginEnabled = true
-			}
-			page.registrationOptions(current, systemClient)
+		page.Policy = state.App.AuthenticationPolicy()
+		page.ChallengeID = current.ChallengeID
+		if result.SystemClient {
+			page.Policy.PasswordLoginEnabled = true
 		}
-		if err == nil && current.Step == "mfa" && current.UserID != "" {
-			u, e := t.User(current.UserID, false)
-			if e != nil {
-				return e
-			}
-			page.NeedsMFASetup = u.TOTPSecret == ""
+		page.registrationOptions(current, result.SystemClient)
+		if current.Step == "mfa" && current.UserID != "" {
+			page.NeedsMFASetup = state.NeedsMFASetup
 		}
 		if current.MFAOperation != "" {
 			page.Secret = current.PendingTOTP
 		}
-		return err
-	})
+	}
 	if loadErr != nil {
 		problem(w, r, loadErr)
 		return
@@ -499,32 +412,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, app domain.App, 
 		problem(w, r, domain.ErrForbidden)
 		return
 	}
-	e = s.Service.Store.App(r.Context(), scope, true, func(t ports.AppTx) error {
-		session, u, e := s.Service.LockedSession(t, scope, c.Value, false)
-		if e != nil {
-			return e
-		}
-		switch r.PostForm.Get("scope") {
-		case "all":
-			u.Epoch++
-			if e = t.PutUser(u); e != nil {
-				return e
-			}
-			if e = t.RevokeSessions(u.ID); e != nil {
-				return e
-			}
-			return t.Audit(event(app.ID, u.ID, "session.logout_all", u.ID))
-		case "", "current":
-		default:
-			return domain.ErrInvalid
-		}
-		session.Ended = s.Service.Now().UTC()
-		session.Status = "revoked"
-		if e = t.PutSession(session); e != nil {
-			return e
-		}
-		return t.Audit(event(app.ID, u.ID, "session.logout", session.ID))
-	})
+	e = s.Service.Sessions().Logout(r.Context(), scope, c.Value, r.PostForm.Get("scope"))
 	if e != nil {
 		problem(w, r, e)
 		return

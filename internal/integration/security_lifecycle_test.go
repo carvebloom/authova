@@ -58,7 +58,7 @@ func (f *fixture) securityFlow(t *testing.T, purpose string) domain.Flow {
 func (f *fixture) policyLifecycle(t *testing.T) {
 	ctx := context.Background()
 	flow := f.securityFlow(t, "authorize")
-	if e := f.service.PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password); e != nil {
+	if e := f.service.Authentication().PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password); e != nil {
 		t.Fatal(e)
 	}
 	policy := domain.DefaultAuthenticationPolicy()
@@ -79,16 +79,16 @@ func (f *fixture) policyLifecycle(t *testing.T) {
 		t.Fatal("partial policy accepted", status)
 	}
 	fresh := f.securityFlow(t, "authorize")
-	if e := f.service.PasswordLogin(ctx, f.scope1, fresh.ID, "email", f.user1.Email, password); !errors.Is(e, domain.ErrForbidden) {
+	if e := f.service.Authentication().PasswordLogin(ctx, f.scope1, fresh.ID, "email", f.user1.Email, password); !errors.Is(e, domain.ErrForbidden) {
 		t.Fatal("disabled password accepted", e)
 	}
-	if _, e := f.service.Complete(ctx, f.scope1, flow.ID); !errors.Is(e, domain.ErrForbidden) {
+	if _, e := f.service.Sessions().Complete(ctx, f.scope1, flow.ID); !errors.Is(e, domain.ErrForbidden) {
 		t.Fatal("old authenticated flow bypassed policy", e)
 	}
-	if _, e := f.service.RequestChallenge(ctx, f.scope1, fresh.ID, "register", "email", "new@example.test", true); !errors.Is(e, domain.ErrForbidden) {
+	if _, e := f.service.Authentication().RequestChallenge(ctx, f.scope1, fresh.ID, "register", "email", "new@example.test", true); !errors.Is(e, domain.ErrForbidden) {
 		t.Fatal("closed registration accepted", e)
 	}
-	if _, e := f.service.RequestChallenge(ctx, f.scope1, fresh.ID, "login", "email", f.user1.Email, true); !errors.Is(e, domain.ErrForbidden) {
+	if _, e := f.service.Authentication().RequestChallenge(ctx, f.scope1, fresh.ID, "login", "email", f.user1.Email, true); !errors.Is(e, domain.ErrForbidden) {
 		t.Fatal("disabled email OTP accepted", e)
 	}
 	if e := f.store.App(ctx, f.scope2, false, func(tx ports.AppTx) error {
@@ -117,7 +117,7 @@ func (f *fixture) enableLifecycle(t *testing.T) {
 		t.Fatal("restore", status, string(b))
 	}
 	if e := f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
-		_, _, e := f.service.AuthenticatedSession(tx, f.scope1, handle, false)
+		_, _, e := f.service.Sessions().AuthenticatedSession(tx, f.scope1, handle, false)
 		return e
 	}); e == nil {
 		t.Fatal("restored old session")
@@ -289,29 +289,29 @@ func (f *fixture) mfaLifecycle(t *testing.T) {
 		t.Fatal(e)
 	}
 	handle := f.sessionFor(t, f.user1)
-	if _, e := f.service.BeginMFAReplacement(ctx, f.scope1, handle, "wrong-proof", secure.Random(32)); !errors.Is(e, domain.ErrUnauthenticated) {
+	if _, e := f.service.Authentication().BeginMFAReplacement(ctx, f.scope1, handle, "wrong-proof", secure.Random(32)); !errors.Is(e, domain.ErrUnauthenticated) {
 		t.Fatal("cookie alone allowed MFA replacement", e)
 	}
-	flow, e := f.service.BeginMFAReplacement(ctx, f.scope1, handle, lastCode, secure.Random(32))
+	flow, e := f.service.Authentication().BeginMFAReplacement(ctx, f.scope1, handle, lastCode, secure.Random(32))
 	if e != nil {
 		t.Fatal(e)
 	}
-	other, e := f.service.BeginMFAReplacement(ctx, f.scope1, handle, lastCode, secure.Random(32))
+	other, e := f.service.Authentication().BeginMFAReplacement(ctx, f.scope1, handle, lastCode, secure.Random(32))
 	if e != nil {
 		t.Fatal("setup prematurely consumed last recovery code", e)
 	}
-	if _, e = f.service.ConfirmMFAReplacement(ctx, f.scope1, flow.ID, "invalid-new-factor"); !errors.Is(e, domain.ErrUnauthenticated) {
+	if _, e = f.service.Authentication().ConfirmMFAReplacement(ctx, f.scope1, flow.ID, "invalid-new-factor"); !errors.Is(e, domain.ErrUnauthenticated) {
 		t.Fatal("unconfirmed new factor accepted", e)
 	}
-	codes, e := f.service.ConfirmMFAReplacement(ctx, f.scope1, flow.ID, secure.TOTP(flow.PendingTOTP, time.Now().Unix()/30))
+	codes, e := f.service.Authentication().ConfirmMFAReplacement(ctx, f.scope1, flow.ID, secure.TOTP(flow.PendingTOTP, time.Now().Unix()/30))
 	if e != nil || len(codes) != 10 {
 		t.Fatal("replacement", e)
 	}
-	if _, e = f.service.ConfirmMFAReplacement(ctx, f.scope1, other.ID, secure.TOTP(other.PendingTOTP, time.Now().Unix()/30)); e == nil {
+	if _, e = f.service.Authentication().ConfirmMFAReplacement(ctx, f.scope1, other.ID, secure.TOTP(other.PendingTOTP, time.Now().Unix()/30)); e == nil {
 		t.Fatal("competing setup survived credential epoch change")
 	}
 	if e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
-		_, _, e := f.service.AuthenticatedSession(tx, f.scope1, handle, false)
+		_, _, e := f.service.Sessions().AuthenticatedSession(tx, f.scope1, handle, false)
 		return e
 	}); e == nil {
 		t.Fatal("old session survived MFA replacement")
@@ -324,26 +324,26 @@ func (f *fixture) mfaLifecycle(t *testing.T) {
 		t.Fatal("factor/code state incomplete")
 	}
 	handle = f.sessionFor(t, user)
-	if _, e = f.service.RegenerateRecoveryCodes(ctx, f.scope1, handle, secure.TOTP(user.TOTPSecret, time.Now().Unix()/30)); !errors.Is(e, domain.ErrUnauthenticated) {
+	if _, e = f.service.Authentication().RegenerateRecoveryCodes(ctx, f.scope1, handle, secure.TOTP(user.TOTPSecret, time.Now().Unix()/30)); !errors.Is(e, domain.ErrUnauthenticated) {
 		t.Fatal("TOTP proof replay accepted", e)
 	}
 	// The implementation accepts the standard adjacent time step. No sleep or
 	// direct modification of credential state is used to bypass replay checks.
-	newCodes, e := f.service.RegenerateRecoveryCodes(ctx, f.scope1, handle, secure.TOTP(user.TOTPSecret, time.Now().Unix()/30+1))
+	newCodes, e := f.service.Authentication().RegenerateRecoveryCodes(ctx, f.scope1, handle, secure.TOTP(user.TOTPSecret, time.Now().Unix()/30+1))
 	if e != nil || len(newCodes) != 10 {
 		t.Fatal("code regeneration", e)
 	}
 	login := f.securityFlow(t, "authorize")
-	if e = f.service.PasswordLogin(ctx, f.scope1, login.ID, "email", user.Email, password); e != nil {
+	if e = f.service.Authentication().PasswordLogin(ctx, f.scope1, login.ID, "email", user.Email, password); e != nil {
 		t.Fatal(e)
 	}
-	if e = f.service.RecoveryMFA(ctx, f.scope1, login.ID, codes[0]); !errors.Is(e, domain.ErrUnauthenticated) {
+	if e = f.service.Authentication().RecoveryMFA(ctx, f.scope1, login.ID, codes[0]); !errors.Is(e, domain.ErrUnauthenticated) {
 		t.Fatal("old recovery set remained valid", e)
 	}
-	if e = f.service.RecoveryMFA(ctx, f.scope1, login.ID, newCodes[0]); e != nil {
+	if e = f.service.Authentication().RecoveryMFA(ctx, f.scope1, login.ID, newCodes[0]); e != nil {
 		t.Fatal("recovery proof", e)
 	}
-	if _, e = f.service.Complete(ctx, f.scope1, login.ID); e == nil {
+	if _, e = f.service.Sessions().Complete(ctx, f.scope1, login.ID); e == nil {
 		t.Fatal("recovery bypassed new authenticator confirmation")
 	}
 	if e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error { var e error; login, e = tx.Flow(login.ID, false); return e }); e != nil {
@@ -352,11 +352,11 @@ func (f *fixture) mfaLifecycle(t *testing.T) {
 	if login.Step != "mfa_replace_confirm" || login.PendingTOTP == "" {
 		t.Fatal("recovery has no replacement step")
 	}
-	recovered, e := f.service.ConfirmMFAReplacement(ctx, f.scope1, login.ID, secure.TOTP(login.PendingTOTP, time.Now().Unix()/30))
+	recovered, e := f.service.Authentication().ConfirmMFAReplacement(ctx, f.scope1, login.ID, secure.TOTP(login.PendingTOTP, time.Now().Unix()/30))
 	if e != nil || len(recovered) != 10 {
 		t.Fatal("recovery replacement", e)
 	}
-	if _, e = f.service.Complete(ctx, f.scope1, login.ID); e != nil {
+	if _, e = f.service.Sessions().Complete(ctx, f.scope1, login.ID); e != nil {
 		t.Fatal("recovered account cannot complete login", e)
 	}
 }

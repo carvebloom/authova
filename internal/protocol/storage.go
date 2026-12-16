@@ -68,7 +68,7 @@ func (s *Storage) CreateAuthRequest(ctx context.Context, a *oidc.AuthRequest, us
 	if a.ResponseMode != "" && a.ResponseMode != oidc.ResponseModeQuery {
 		return nil, oidc.ErrInvalidRequest()
 	}
-	aInfo, install, isAgent, agentErr := s.Service.AgentContext(req(ctx).Tx, a.ClientID, req(ctx).InstallationID, domain.AgentDelegated, "", a.Scopes, false)
+	aInfo, install, isAgent, agentErr := s.Service.Agents().AgentContext(req(ctx).Tx, a.ClientID, req(ctx).InstallationID, domain.AgentDelegated, "", a.Scopes, false)
 	if agentErr != nil {
 		if !errors.Is(agentErr, domain.ErrForbidden) && !errors.Is(agentErr, domain.ErrNotFound) {
 			dependency(ctx, agentErr)
@@ -92,7 +92,7 @@ func (s *Storage) CreateAuthRequest(ctx context.Context, a *oidc.AuthRequest, us
 		r.Audiences = []string{install.Resource}
 	}
 	b, _ := json.Marshal(r)
-	f := domain.Flow{ID: id, ClientID: a.ClientID, Data: b, Step: domain.StepChoose, Purpose: "authorize", Expires: time.Now().Add(10 * time.Minute).Unix()}
+	f := domain.Flow{ID: id, ClientID: a.ClientID, Data: b, Step: domain.StepChoose, Purpose: "authorize", Expires: s.Service.Now().Add(10 * time.Minute).Unix()}
 	if e = req(ctx).Tx.PutFlow(f); e != nil {
 		return nil, dependency(ctx, e)
 	}
@@ -103,7 +103,7 @@ func (s *Storage) AuthRequestByID(ctx context.Context, id string) (op.AuthReques
 	if e != nil {
 		return nil, e
 	}
-	if f.Expires <= time.Now().Unix() {
+	if f.Expires <= s.Service.Now().Unix() {
 		return nil, domain.ErrExpired
 	}
 	if f.Completed && (f.Step != "complete" || f.Purpose != "authorize" || f.UserID == "" || f.SessionID == "") {
@@ -121,7 +121,7 @@ func (s *Storage) AuthRequestByCode(ctx context.Context, code string) (op.AuthRe
 	if e != nil {
 		return nil, e
 	}
-	if c.Used || c.Expires <= time.Now().Unix() {
+	if c.Used || c.Expires <= s.Service.Now().Unix() {
 		return nil, domain.ErrUnauthenticated
 	}
 	return s.AuthRequestByID(ctx, c.FlowID)
@@ -131,7 +131,7 @@ func (s *Storage) SaveAuthCode(ctx context.Context, id, code string) error {
 	if e != nil {
 		return e
 	}
-	if !f.Completed || f.Step != "complete" || f.Purpose != "authorize" || f.UserID == "" || f.SessionID == "" || f.Expires <= time.Now().Unix() {
+	if !f.Completed || f.Step != "complete" || f.Purpose != "authorize" || f.UserID == "" || f.SessionID == "" || f.Expires <= s.Service.Now().Unix() {
 		return domain.ErrForbidden
 	}
 	if !secure.Equal(f.CookieDigest, s.Service.Digest(req(ctx).App.ID, "flow-cookie", req(ctx).Cookie)) {
@@ -153,13 +153,13 @@ func (s *Storage) SaveAuthCode(ctx context.Context, id, code string) error {
 	if e = req(ctx).Tx.PutFlow(f); e != nil {
 		return dependency(ctx, e)
 	}
-	return dependency(ctx, req(ctx).Tx.PutCode(domain.Code{Digest: s.Service.Digest(req(ctx).App.ID, "code", code), FlowID: id, Expires: time.Now().Add(time.Minute).Unix()}))
+	return dependency(ctx, req(ctx).Tx.PutCode(domain.Code{Digest: s.Service.Digest(req(ctx).App.ID, "code", code), FlowID: id, Expires: s.Service.Now().Add(time.Minute).Unix()}))
 }
 func (s *Storage) DeleteAuthRequest(ctx context.Context, id string) error {
 	f, e := req(ctx).Tx.Flow(id, true)
 	if e != nil {
 		return e
 	}
-	f.Expires = time.Now().Unix()
+	f.Expires = s.Service.Now().Unix()
 	return dependency(ctx, req(ctx).Tx.PutFlow(f))
 }

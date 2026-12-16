@@ -8,13 +8,13 @@ import (
 	"github.com/carvebloom/authova/internal/resource"
 )
 
-func (s *Service) Register(ctx context.Context, scope domain.Scope, flow, password, name string) error {
+func (s AuthenticationService) Register(ctx context.Context, scope domain.Scope, flow, password, name string) error {
 	ctx = resource.WithApp(ctx, scope.ID())
 	if len(name) > 200 {
 		return domain.ErrInvalid
 	}
 	var method string
-	e := s.Store.App(ctx, scope, false, func(t ports.AppTx) error {
+	e := s.store.App(ctx, scope, false, func(t ports.AppTx) error {
 		f, err := t.Flow(flow, false)
 		if err != nil {
 			return err
@@ -27,17 +27,17 @@ func (s *Service) Register(ctx context.Context, scope domain.Scope, flow, passwo
 	}
 	h := ""
 	if method == "password" {
-		h, e = s.HashPassword(ctx, password)
+		h, e = s.deps.HashPassword(ctx, password)
 		if e != nil {
 			return e
 		}
 	}
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, e := t.Flow(flow, true)
 		if e != nil {
 			return e
 		}
-		if e = s.LiveFlow(f); e != nil {
+		if e = s.deps.LiveFlow(f); e != nil {
 			return e
 		}
 		if f.Purpose != "register" || f.Step != "set_password" || f.VerifiedValue == "" {
@@ -62,13 +62,13 @@ func (s *Service) Register(ctx context.Context, scope domain.Scope, flow, passwo
 		if method == "email_otp" || method == "phone_otp" {
 			f.LoginProofVersion = identifierProofVersion
 		}
-		u := domain.User{ID: ID(), AppID: scope.ID(), DisplayName: name, Status: "active", Epoch: 1, CreatedAt: s.Now().UTC(), PasswordHash: h}
+		u := domain.User{ID: ID(), AppID: scope.ID(), DisplayName: name, Status: "active", Epoch: 1, CreatedAt: s.deps.Now().UTC(), PasswordHash: h}
 		if f.VerifiedKind == "email" {
 			u.Email = f.VerifiedValue
 		} else {
 			u.Phone = f.VerifiedValue
 		}
-		if e = t.CreateUser(u, f.VerifiedKind, s.Digest(scope.ID(), "identifier:"+f.VerifiedKind, f.VerifiedValue)); e != nil {
+		if e = t.CreateUser(u, f.VerifiedKind, s.deps.Digest(scope.ID(), "identifier:"+f.VerifiedKind, f.VerifiedValue)); e != nil {
 			return e
 		}
 		f.UserID = u.ID
@@ -92,18 +92,18 @@ func (s *Service) Register(ctx context.Context, scope domain.Scope, flow, passwo
 		return t.Audit(audit(scope.ID(), u.ID, "user.register", u.ID))
 	})
 }
-func (s *Service) ResetPassword(ctx context.Context, scope domain.Scope, flow, password string) error {
+func (s AuthenticationService) ResetPassword(ctx context.Context, scope domain.Scope, flow, password string) error {
 	ctx = resource.WithApp(ctx, scope.ID())
-	h, e := s.HashPassword(ctx, password)
+	h, e := s.deps.HashPassword(ctx, password)
 	if e != nil {
 		return e
 	}
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, e := t.Flow(flow, true)
 		if e != nil {
 			return e
 		}
-		if e = s.LiveFlow(f); e != nil {
+		if e = s.deps.LiveFlow(f); e != nil {
 			return e
 		}
 		if f.Purpose != "reset_password" || f.Step != "reset_password" || f.VerifiedValue == "" {
@@ -115,7 +115,7 @@ func (s *Service) ResetPassword(ctx context.Context, scope domain.Scope, flow, p
 		if e = t.LockOwners(); e != nil {
 			return e
 		}
-		u, e := s.identifierProofUser(t, scope, f)
+		u, e := s.sessions.identifierProofUser(t, scope, f)
 		if e != nil {
 			return e
 		}
@@ -142,6 +142,6 @@ func (s *Service) ResetPassword(ctx context.Context, scope domain.Scope, flow, p
 				return u.Phone
 			}
 			return u.Email
-		}(), Body: "Your Authova password was reset and existing sessions were revoked.", Created: s.Now().Unix(), Available: s.Now().Unix()})
+		}(), Body: "Your Authova password was reset and existing sessions were revoked.", Created: s.deps.Now().Unix(), Available: s.deps.Now().Unix()})
 	})
 }

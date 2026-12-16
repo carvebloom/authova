@@ -49,3 +49,11 @@ it('统计不完整时列出失败应用，保留已核实结果', async () => {
   expect(screen.getByText('55')).toBeInTheDocument()
   expect(screen.getByText('20.0%')).toBeInTheDocument()
 })
+it('拒绝目录游标重复，停止进一步翻页', async () => {
+  const { calls } = stubFetch(() =>
+    jsonResponse({ items: [{ id: 'one', name: 'A' }], next_cursor: 'again' }),
+  )
+  renderWithSession(<Dashboard />, makeSession(), ['/dashboard'])
+  expect(await screen.findByText(/游标重复/)).toBeInTheDocument()
+  expect(calls).toHaveLength(2)
+})

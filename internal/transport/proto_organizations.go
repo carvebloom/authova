@@ -34,7 +34,7 @@ func (s *organizationService) call(ctx context.Context, id string, write bool, f
 	if e != nil {
 		return e
 	}
-	return s.server.Service.ManageOrganization(ctx, bearer(r), id, write, fn)
+	return s.server.Service.Organizations().ManageOrganization(ctx, bearer(r), id, write, fn)
 }
 func (s *organizationService) CreateOrganization(ctx context.Context, in *v1.CreateOrganizationRequest) (*v1.OrganizationResult, error) {
 	ctx, r, e := s.authorize(ctx, true)
@@ -45,7 +45,7 @@ func (s *organizationService) CreateOrganization(ctx context.Context, in *v1.Cre
 	if b == nil {
 		return nil, domain.ErrInvalid
 	}
-	result, e := s.server.Service.CreateOrganization(ctx, bearer(r), b.GetName(), b.GetSlug(), in.GetIdempotencyKey(), b.GetReason())
+	result, e := s.server.Service.Organizations().CreateOrganization(ctx, bearer(r), b.GetName(), b.GetSlug(), in.GetIdempotencyKey(), b.GetReason())
 	if e != nil {
 		return nil, e
 	}
@@ -103,7 +103,7 @@ func (s *organizationService) ChangeOrganization(ctx context.Context, in *v1.Cha
 			return domain.ErrInvalid
 		}
 		var e error
-		result, e = s.server.Service.ChangeOrganization(t, a, o, b.GetStatus(), b.GetConfigVersion(), b.GetReason())
+		result, e = s.server.Service.Organizations().ChangeOrganization(t, a, o, b.GetStatus(), b.GetConfigVersion(), b.GetReason())
 		return e
 	})
 	if e != nil {
@@ -153,7 +153,7 @@ func (s *organizationService) SetOrganizationMember(ctx context.Context, in *v1.
 			return domain.ErrInvalid
 		}
 		var e error
-		result, e = s.server.Service.SetOrganizationMember(t, a, o, in.GetUserId(), b.GetRole(), b.GetStatus(), b.GetConfigVersion(), b.GetReason())
+		result, e = s.server.Service.Organizations().SetOrganizationMember(t, a, o, in.GetUserId(), b.GetRole(), b.GetStatus(), b.GetConfigVersion(), b.GetReason())
 		return e
 	})
 	if e != nil {
@@ -188,7 +188,7 @@ func (s *organizationService) SetOrganizationAdmission(ctx context.Context, in *
 			return domain.ErrInvalid
 		}
 		var e error
-		result, e = s.server.Service.SetOrganizationAdmission(t, a, o, in.GetUserId(), in.GetClientId(), b.GetStatus(), b.GetConfigVersion(), b.GetReason())
+		result, e = s.server.Service.Organizations().SetOrganizationAdmission(t, a, o, in.GetUserId(), in.GetClientId(), b.GetStatus(), b.GetConfigVersion(), b.GetReason())
 		return e
 	})
 	if e != nil {

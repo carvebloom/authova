@@ -152,7 +152,7 @@ func TestCredentialWriteConcurrency(t *testing.T) {
 				copyService.Store = reviewStore{Store: f.store, barrier: barrier}
 				changed := "Review probe replacement password phrase"
 				done := make(chan error, 1)
-				go func() { done <- copyService.ResetPassword(ctx, f.scope1, reset.ID, changed) }()
+				go func() { done <- copyService.Authentication().ResetPassword(ctx, f.scope1, reset.ID, changed) }()
 				awaitReview(t, barrier)
 				bindErr := f.service.BindVerifiedIdentifier(ctx, f.scope1, bind.ID)
 				close(barrier.resume)
@@ -201,7 +201,7 @@ func TestCredentialWriteConcurrency(t *testing.T) {
 				done := make(chan error, 1)
 				go func() { done <- copyService.SelfPassword(ctx, f.scope1, handle, password, changed) }()
 				awaitReview(t, barrier)
-				codes, regenErr := f.service.RegenerateRecoveryCodes(ctx, f.scope1, handle, secure.TOTP(seed, time.Now().Unix()/30))
+				codes, regenErr := f.service.Authentication().RegenerateRecoveryCodes(ctx, f.scope1, handle, secure.TOTP(seed, time.Now().Unix()/30))
 				close(barrier.resume)
 				changeErr := <-done
 				var u domain.User
@@ -322,7 +322,7 @@ func TestResetProofLifecycle(t *testing.T) {
 					var message domain.Message
 					s := *f.service
 					s.Store = challengeCaptureStore{Store: f.store, message: &message}
-					challenge, err := s.RequestChallenge(ctx, f.scope1, flow.ID, "reset_password", kind, value, true)
+					challenge, err := s.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "reset_password", kind, value, true)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -362,12 +362,12 @@ func TestResetProofLifecycle(t *testing.T) {
 						if err != nil {
 							t.Fatal(err)
 						}
-						if s.VerifyChallenge(ctx, f.scope1, flow.ID, challenge, code) == nil {
+						if s.Authentication().VerifyChallenge(ctx, f.scope1, flow.ID, challenge, code) == nil {
 							t.Fatal("old OTP accepted after owner change")
 						}
 						return
 					}
-					if err = s.VerifyChallenge(ctx, f.scope1, flow.ID, challenge, code); err != nil {
+					if err = s.Authentication().VerifyChallenge(ctx, f.scope1, flow.ID, challenge, code); err != nil {
 						t.Fatal(err)
 					}
 					if scenario == "two-resets" {
@@ -375,12 +375,12 @@ func TestResetProofLifecycle(t *testing.T) {
 						if e := f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error { return tx.PutFlow(second) }); e != nil {
 							t.Fatal(e)
 						}
-						id, e := s.RequestChallenge(ctx, f.scope1, second.ID, "reset_password", kind, value, true)
+						id, e := s.Authentication().RequestChallenge(ctx, f.scope1, second.ID, "reset_password", kind, value, true)
 						if e != nil {
 							t.Fatal(e)
 						}
 						proof := strings.Split(strings.TrimPrefix(message.Body, "Authova verification code: "), ".")[0]
-						if e = s.VerifyChallenge(ctx, f.scope1, second.ID, id, proof); e != nil {
+						if e = s.Authentication().VerifyChallenge(ctx, f.scope1, second.ID, id, proof); e != nil {
 							t.Fatal(e)
 						}
 						barrier := &reviewBarrier{reached: make(chan struct{}), resume: make(chan struct{})}
@@ -389,9 +389,11 @@ func TestResetProofLifecycle(t *testing.T) {
 						bounded, cancel := context.WithTimeout(ctx, 10*time.Second)
 						defer cancel()
 						done := make(chan error, 1)
-						go func() { done <- pending.ResetPassword(bounded, f.scope1, flow.ID, "Reset losing password phrase") }()
+						go func() {
+							done <- pending.Authentication().ResetPassword(bounded, f.scope1, flow.ID, "Reset losing password phrase")
+						}()
 						awaitReview(t, barrier)
-						winner := s.ResetPassword(bounded, f.scope1, second.ID, "Reset winning password phrase")
+						winner := s.Authentication().ResetPassword(bounded, f.scope1, second.ID, "Reset winning password phrase")
 						close(barrier.resume)
 						loser := <-done
 						if winner != nil || !errors.Is(loser, domain.ErrUnauthenticated) {
@@ -426,7 +428,7 @@ func TestResetProofLifecycle(t *testing.T) {
 							}
 							previous = next
 						}
-						if s.ResetPassword(ctx, f.scope1, flow.ID, "ABA denied new password phrase") == nil {
+						if s.Authentication().ResetPassword(ctx, f.scope1, flow.ID, "ABA denied new password phrase") == nil {
 							t.Fatal("proof survived contact ABA")
 						}
 						return
@@ -451,14 +453,14 @@ func TestResetProofLifecycle(t *testing.T) {
 						}); err != nil {
 							t.Fatal(err)
 						}
-						if s.ResetPassword(ctx, f.scope1, flow.ID, "Reset denied new password phrase") == nil {
+						if s.Authentication().ResetPassword(ctx, f.scope1, flow.ID, "Reset denied new password phrase") == nil {
 							t.Fatal("stale reset committed")
 						}
 					} else {
-						if err = s.ResetPassword(ctx, f.scope1, flow.ID, "Reset accepted new password phrase"); err != nil {
+						if err = s.Authentication().ResetPassword(ctx, f.scope1, flow.ID, "Reset accepted new password phrase"); err != nil {
 							t.Fatal(err)
 						}
-						if s.ResetPassword(ctx, f.scope1, flow.ID, "Reset replay new password phrase") == nil {
+						if s.Authentication().ResetPassword(ctx, f.scope1, flow.ID, "Reset replay new password phrase") == nil {
 							t.Fatal("completed flow replayed")
 						}
 					}
@@ -501,9 +503,9 @@ func TestSensitiveWritesRejectSingleSessionRevocation(t *testing.T) {
 					case "password":
 						err = service.SelfPassword(ctx, f.scope1, handle, password, "Sensitive write new password phrase")
 					case "mfa-replace":
-						_, err = service.BeginMFAReplacement(ctx, f.scope1, handle, secure.TOTP(seed, time.Now().Unix()/30), secure.Random(32))
+						_, err = service.Authentication().BeginMFAReplacement(ctx, f.scope1, handle, secure.TOTP(seed, time.Now().Unix()/30), secure.Random(32))
 					case "recovery-codes":
-						_, err = service.RegenerateRecoveryCodes(ctx, f.scope1, handle, secure.TOTP(seed, time.Now().Unix()/30))
+						_, err = service.Authentication().RegenerateRecoveryCodes(ctx, f.scope1, handle, secure.TOTP(seed, time.Now().Unix()/30))
 					case "erase":
 						err = service.EraseSelf(ctx, f.scope1, handle)
 					case "unlink":

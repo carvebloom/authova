@@ -9,13 +9,13 @@ import (
 	"github.com/carvebloom/authova/internal/secure"
 )
 
-func (s *Service) VerifyMFA(ctx context.Context, scope domain.Scope, flow, code string) error {
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+func (s AuthenticationService) VerifyMFA(ctx context.Context, scope domain.Scope, flow, code string) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, e := t.Flow(flow, true)
 		if e != nil {
 			return e
 		}
-		if e = s.LiveFlow(f); e != nil {
+		if e = s.deps.LiveFlow(f); e != nil {
 			return e
 		}
 		if f.Step != "mfa" || f.UserID == "" {
@@ -28,7 +28,7 @@ func (s *Service) VerifyMFA(ctx context.Context, scope domain.Scope, flow, code 
 		if u.Status != "active" || u.TOTPSecret == "" {
 			return domain.ErrForbidden
 		}
-		step, ok := secure.VerifyTOTP(u.TOTPSecret, code, u.TOTPLast, s.Now())
+		step, ok := secure.VerifyTOTP(u.TOTPSecret, code, u.TOTPLast, s.deps.Now())
 		if !ok {
 			return domain.ErrUnauthenticated
 		}
@@ -36,7 +36,7 @@ func (s *Service) VerifyMFA(ctx context.Context, scope domain.Scope, flow, code 
 		if e = t.PutUser(u); e != nil {
 			return e
 		}
-		f.MFATime = s.Now().Unix()
+		f.MFATime = s.deps.Now().Unix()
 		f.AMR = append(f.AMR, "otp")
 		f.Step = domain.StepConsent
 		if e = t.PutFlow(f); e != nil {
@@ -45,17 +45,17 @@ func (s *Service) VerifyMFA(ctx context.Context, scope domain.Scope, flow, code 
 		return t.Audit(audit(scope.ID(), u.ID, "user.mfa", u.ID))
 	})
 }
-func (s *Service) EnrollMFA(ctx context.Context, scope domain.Scope, flow string) (secret string, err error) {
+func (s AuthenticationService) EnrollMFA(ctx context.Context, scope domain.Scope, flow string) (secret string, err error) {
 	secret = secure.NewTOTP()
-	err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	err = s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, e := t.Flow(flow, true)
 		if e != nil {
 			return e
 		}
-		if e = s.LiveFlow(f); e != nil {
+		if e = s.deps.LiveFlow(f); e != nil {
 			return e
 		}
-		if f.UserID == "" || f.AuthTime < s.Now().Add(-10*time.Minute).Unix() || f.Step != "mfa" {
+		if f.UserID == "" || f.AuthTime < s.deps.Now().Add(-10*time.Minute).Unix() || f.Step != "mfa" {
 			return domain.ErrForbidden
 		}
 		u, e := authenticatedFlowUser(t, f, true)
@@ -70,16 +70,16 @@ func (s *Service) EnrollMFA(ctx context.Context, scope domain.Scope, flow string
 	})
 	return
 }
-func (s *Service) ConfirmMFA(ctx context.Context, scope domain.Scope, flow, code string) (codes []string, err error) {
-	err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+func (s AuthenticationService) ConfirmMFA(ctx context.Context, scope domain.Scope, flow, code string) (codes []string, err error) {
+	err = s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, e := t.Flow(flow, true)
 		if e != nil {
 			return e
 		}
-		if e = s.LiveFlow(f); e != nil {
+		if e = s.deps.LiveFlow(f); e != nil {
 			return e
 		}
-		if f.PendingTOTP == "" || f.Step != "mfa" || f.AuthTime < s.Now().Add(-10*time.Minute).Unix() {
+		if f.PendingTOTP == "" || f.Step != "mfa" || f.AuthTime < s.deps.Now().Add(-10*time.Minute).Unix() {
 			return domain.ErrForbidden
 		}
 		u, e := authenticatedFlowUser(t, f, true)
@@ -89,7 +89,7 @@ func (s *Service) ConfirmMFA(ctx context.Context, scope domain.Scope, flow, code
 		if u.TOTPSecret != "" {
 			return domain.ErrConflict
 		}
-		step, ok := secure.VerifyTOTP(f.PendingTOTP, code, 0, s.Now())
+		step, ok := secure.VerifyTOTP(f.PendingTOTP, code, 0, s.deps.Now())
 		if !ok {
 			return domain.ErrUnauthenticated
 		}
@@ -102,7 +102,7 @@ func (s *Service) ConfirmMFA(ctx context.Context, scope domain.Scope, flow, code
 		u.TOTPLast = step
 		f.PendingTOTP = ""
 		f.AuthEpoch = u.Epoch
-		f.MFATime = s.Now().Unix()
+		f.MFATime = s.deps.Now().Unix()
 		f.Step = domain.StepConsent
 		f.AMR = append(f.AMR, "otp")
 		if e = t.PutUser(u); e != nil {
@@ -123,7 +123,7 @@ func (s *Service) ConfirmMFA(ctx context.Context, scope domain.Scope, flow, code
 
 // authenticatedFlowUser binds a pending proof to the current credential epoch.
 // Legacy pending proofs without an epoch fail closed and must restart login.
-func authenticatedFlowUser(t ports.AppTx, f domain.Flow, lock bool) (domain.User, error) {
+func authenticatedFlowUser(t userReader, f domain.Flow, lock bool) (domain.User, error) {
 	u, err := t.User(f.UserID, lock)
 	if err != nil {
 		return u, err

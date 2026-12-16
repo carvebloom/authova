@@ -8,7 +8,7 @@ import (
 	"github.com/carvebloom/authova/internal/secure"
 )
 
-func (s *Service) NewRecoveryCodes(t ports.AppTx, app, userID string) ([]string, error) {
+func (s AuthenticationService) NewRecoveryCodes(t recoveryCodeTx, app, userID string) ([]string, error) {
 	user, e := t.User(userID, true)
 	if e != nil {
 		return nil, e
@@ -17,20 +17,20 @@ func (s *Service) NewRecoveryCodes(t ports.AppTx, app, userID string) ([]string,
 	user.RecoveryDigests = make([]string, 10)
 	for i := range codes {
 		codes[i] = secure.Random(16)
-		user.RecoveryDigests[i] = s.Digest(app, "mfa-recovery", codes[i])
+		user.RecoveryDigests[i] = s.deps.Digest(app, "mfa-recovery", codes[i])
 	}
 	if e = t.PutUser(user); e != nil {
 		return nil, e
 	}
 	return codes, t.Audit(audit(app, userID, "user.recovery_codes_generate", userID))
 }
-func (s *Service) RecoveryMFA(ctx context.Context, scope domain.Scope, flow, code string) error {
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+func (s AuthenticationService) RecoveryMFA(ctx context.Context, scope domain.Scope, flow, code string) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, e := t.Flow(flow, true)
 		if e != nil {
 			return e
 		}
-		if e = s.LiveFlow(f); e != nil {
+		if e = s.deps.LiveFlow(f); e != nil {
 			return e
 		}
 		if f.Step != "mfa" || f.UserID == "" {
@@ -40,7 +40,7 @@ func (s *Service) RecoveryMFA(ctx context.Context, scope domain.Scope, flow, cod
 		if e != nil {
 			return e
 		}
-		digest := s.Digest(scope.ID(), "mfa-recovery", code)
+		digest := s.deps.Digest(scope.ID(), "mfa-recovery", code)
 		found := -1
 		for i, value := range user.RecoveryDigests {
 			if secure.Equal(value, digest) {
@@ -57,7 +57,7 @@ func (s *Service) RecoveryMFA(ctx context.Context, scope domain.Scope, flow, cod
 		f.Step = domain.StepMFAReplaceConfirm
 		f.MFAOperation = "recovery"
 		f.PendingTOTP = secure.NewTOTP()
-		f.MFATime = s.Now().Unix()
+		f.MFATime = s.deps.Now().Unix()
 		f.AMR = append(f.AMR, "recovery")
 		if e = t.PutFlow(f); e != nil {
 			return e

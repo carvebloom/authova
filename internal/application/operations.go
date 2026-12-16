@@ -49,11 +49,11 @@ type UserCommand struct {
 
 // applyUsers runs inside one management write transaction. A stale or
 // ineligible target prevents the entire set (including its audits) committing.
-func (s *Service) applyUsers(t ports.AppTx, actor domain.Operator, app string, c UserCommand) error {
+func (s AccountsService) applyUsers(t userChange, actor domain.Operator, app string, c UserCommand) error {
 	if actor.Role != "owner" && actor.Role != "admin" {
 		return domain.ErrForbidden
 	}
-	if validateCommand(c, s.Now()) != nil {
+	if validateCommand(c, s.deps.Now()) != nil {
 		return domain.ErrInvalid
 	}
 	slices.SortFunc(c.Targets, func(a, b UserTarget) int { return strings.Compare(a.ID, b.ID) })
@@ -133,22 +133,22 @@ func (s *Service) applyUsers(t ports.AppTx, actor domain.Operator, app string, c
 
 // RequestReview does not authenticate, start a session or reactivate an account.
 // The transport uses the same generic response for unknown and ineligible users.
-func (s *Service) RequestReview(ctx context.Context, scope domain.Scope, email, password, reason string) error {
+func (s AccountsService) RequestReview(ctx context.Context, scope domain.Scope, email, password, reason string) error {
 	ctx = resource.WithApp(ctx, scope.ID())
 	email, e := secure.Normalize("email", email)
 	if e != nil || !ValidReason(reason) {
 		return domain.ErrInvalid
 	}
 	var u domain.User
-	e = s.Store.App(ctx, scope, false, func(t ports.AppTx) error {
+	e = s.store.App(ctx, scope, false, func(t ports.AppTx) error {
 		var err error
-		u, err = t.FindUser("email", s.Digest(scope.ID(), "identifier:email", email))
+		u, err = t.FindUser("email", s.deps.Digest(scope.ID(), "identifier:email", email))
 		return err
 	})
 	if e != nil && !errors.Is(e, domain.ErrNotFound) {
 		return e
 	}
-	if err := s.CheckPassword(ctx, password, u.PasswordHash); err != nil {
+	if err := s.deps.CheckPassword(ctx, password, u.PasswordHash); err != nil {
 		if errors.Is(err, domain.ErrUnauthenticated) {
 			return nil
 		}
@@ -157,7 +157,7 @@ func (s *Service) RequestReview(ctx context.Context, scope domain.Scope, email, 
 	if u.PasswordHash == "" || u.Status != "disabled" || u.Appeal != "" {
 		return nil
 	}
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		cur, err := t.User(u.ID, true)
 		if err != nil {
 			return err
@@ -174,7 +174,7 @@ func (s *Service) RequestReview(ctx context.Context, scope domain.Scope, email, 
 	})
 }
 
-func (s *Service) RunBanExpiry(ctx context.Context) {
+func (s AccountsService) RunBanExpiry(ctx context.Context) {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for {
@@ -188,12 +188,12 @@ func (s *Service) RunBanExpiry(ctx context.Context) {
 		}
 	}
 }
-func (s *Service) expireBans(ctx context.Context) error {
+func (s AccountsService) expireBans(ctx context.Context) error {
 	cursor := ""
 	var failure error
 	for {
 		var apps []domain.App
-		if err := s.Store.Platform(ctx, false, func(p ports.PlatformTx) error { var e error; apps, e = p.Apps(cursor, 50); return e }); err != nil {
+		if err := s.store.Platform(ctx, false, func(p ports.PlatformTx) error { var e error; apps, e = p.Apps(cursor, 50); return e }); err != nil {
 			return err
 		}
 		for _, a := range apps {
@@ -214,13 +214,13 @@ func (s *Service) expireBans(ctx context.Context) error {
 		}
 	}
 }
-func (s *Service) expireApp(ctx context.Context, scope domain.Scope) error {
+func (s AccountsService) expireApp(ctx context.Context, scope domain.Scope) error {
 	after := ""
 	var until int64
-	cutoff := s.Now().Unix()
+	cutoff := s.deps.Now().Unix()
 	for {
 		var users []domain.User
-		err := s.Store.App(ctx, scope, false, func(t ports.AppTx) error {
+		err := s.store.App(ctx, scope, false, func(t ports.AppTx) error {
 			var e error
 			users, e = t.ExpiringBans(until, after, cutoff, 100)
 			return e
@@ -230,10 +230,10 @@ func (s *Service) expireApp(ctx context.Context, scope domain.Scope) error {
 		}
 		for _, u := range users {
 			until, after = u.BanUntil, u.ID
-			if u.BanUntil == 0 || u.BanUntil > s.Now().Unix() {
+			if u.BanUntil == 0 || u.BanUntil > s.deps.Now().Unix() {
 				continue
 			}
-			err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+			err = s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 				if e := t.LockOwners(); e != nil {
 					return e
 				}
@@ -241,7 +241,7 @@ func (s *Service) expireApp(ctx context.Context, scope domain.Scope) error {
 				if e != nil {
 					return e
 				}
-				if cur.Status != "disabled" || cur.Epoch != u.Epoch || cur.BanUntil != u.BanUntil || cur.BanUntil > s.Now().Unix() {
+				if cur.Status != "disabled" || cur.Epoch != u.Epoch || cur.BanUntil != u.BanUntil || cur.BanUntil > s.deps.Now().Unix() {
 					return nil
 				}
 				_, e = s.EnableUser(t, "ban-expiry", scope.ID(), cur.ID, cur.Epoch, "scheduled ban expired")

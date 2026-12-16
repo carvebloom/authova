@@ -63,7 +63,7 @@ func (s *Service) BeginPasskeyRegistration(ctx context.Context, scope domain.Sco
 			pending = &pendingPasskeyUserV1{user.ID, display, user.Email, user.Phone}
 			proof = s.flowPasskeyProof(scope.ID(), f)
 		} else {
-			session, user, e = s.LockedSession(t, scope, handle, true)
+			session, user, e = s.Sessions().LockedSession(t, scope, handle, true)
 			if e != nil {
 				return e
 			}
@@ -132,7 +132,7 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, scope domain.Sc
 			user = domain.User{ID: p.ID, AppID: scope.ID(), DisplayName: p.Name, Email: p.Email, Phone: p.Phone, Epoch: 1}
 		}
 		if flow == "" {
-			session, u, e := s.AuthenticatedSession(t, scope, handle, true)
+			session, u, e := s.Sessions().AuthenticatedSession(t, scope, handle, true)
 			if e != nil {
 				return e
 			}
@@ -185,7 +185,7 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, scope domain.Sc
 			}
 		}
 		if flow == "" {
-			session, current, e := s.LockedSession(t, scope, handle, true)
+			session, current, e := s.Sessions().LockedSession(t, scope, handle, true)
 			if e != nil {
 				return e
 			}

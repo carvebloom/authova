@@ -121,7 +121,7 @@ func (m *managementService) EnableUser(ctx context.Context, in *v1.EnableUserReq
 		if e := application.DirectBanAllowed(tx); e != nil {
 			return nil, e
 		}
-		user, err := m.server.Service.EnableUser(tx, actor.ID, c.scope.ID(), in.GetUserId(), b.GetSessionEpoch(), b.GetReason())
+		user, err := m.server.Service.Accounts().EnableUser(tx, actor.ID, c.scope.ID(), in.GetUserId(), b.GetSessionEpoch(), b.GetReason())
 		maskUser(&user)
 		return user, err
 	})

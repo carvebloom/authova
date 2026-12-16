@@ -6,6 +6,7 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/carvebloom/authova/internal/application"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -31,7 +32,7 @@ func TestParsedIntrospectionJWTMustStillVerify(t *testing.T) {
 		t.Fatal(err)
 	}
 	app := domain.App{ID: "test-app", Issuer: "https://identity.example/a/test"}
-	provider := &Provider{cache: verificationCache{sets: map[string]verificationSet{app.ID + ":1": {expires: time.Now().Add(time.Minute), keys: map[string]verificationKey{"key": {public: &key.PublicKey, current: true, expires: time.Now().Add(time.Minute)}}}}}}
+	provider := &Provider{service: &application.Service{}, cache: verificationCache{sets: map[string]verificationSet{app.ID + ":1": {expires: time.Now().Add(time.Minute), keys: map[string]verificationKey{"key": {public: &key.PublicKey, current: true, expires: time.Now().Add(time.Minute)}}}}}}
 	ctx := WithTransaction(context.Background(), nil, app, "", "")
 	payload := map[string]any{"iss": app.Issuer, "sub": "user", "client_id": "client", "jti": "token", "sid": "session", "aud": []string{"api"}, "iat": time.Now().Unix(), "exp": time.Now().Add(time.Minute).Unix(), "principal_type": "user", "scope": "openid api.read"}
 	sign := func(typ string) string {

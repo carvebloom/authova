@@ -1,7 +1,7 @@
 import { CursorNavigation, useCursorHistory } from '../../shared/components/CursorNavigation'
 import { useState } from 'react'
-import { apiFetch } from '../../api/client'
-import { endpoint } from '../operations/accountTypes'
+import { readAudit } from '../../api/accountQueries'
+
 import type { AuditEvent } from '../../api/types'
 import { useAsync } from '../../shared/hooks/useAsync'
 import { useAppContext } from '../../app/appContext'
@@ -23,13 +23,10 @@ export function AuditTab() {
   const navigation = useCursorHistory(JSON.stringify([app.id, filters]))
   const { cursor } = navigation
   const state = useAsync(JSON.stringify([app.id, filters, cursor]), (signal) =>
-    apiFetch<{ items: AuditEvent[]; next_cursor: string }>(endpoint(app.id), {
-      signal,
-      query: { ...filters, view: 'audit', cursor },
-    }),
+    readAudit(app.id, filters, cursor, signal),
   )
   const list = { ...state, items: state.data?.items ?? [] }
-  const next = state.data?.next_cursor
+  const next = state.data?.next_cursor ?? undefined
   const [detail, setDetail] = useState<AuditEvent | null>(null)
 
   return (

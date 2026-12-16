@@ -65,7 +65,7 @@ func TestReportResumesInTimestampTieAndChecksRole(t *testing.T) {
 		if e := saveJob(f, scope.ID(), "", "", "", &w); e != nil {
 			t.Fatal(e)
 		}
-		if e := s.ProcessReports(context.Background(), scope); e != nil {
+		if e := s.Reporting().ProcessReports(context.Background(), scope); e != nil {
 			t.Fatal(e)
 		}
 		check, e := readJob(f.work)
@@ -75,7 +75,7 @@ func TestReportResumesInTimestampTieAndChecksRole(t *testing.T) {
 		if revoke {
 			f.role = "auditor"
 		}
-		if e = s.ProcessReports(context.Background(), scope); e != nil {
+		if e = s.Reporting().ProcessReports(context.Background(), scope); e != nil {
 			t.Fatal(e)
 		}
 		check, e = readJob(f.work)
@@ -128,12 +128,12 @@ func TestFailedReportDelaysOnlySelectedRevision(t *testing.T) {
 	scope, _ := domain.AppScope(ID())
 	f := &reportFixture{work: ports.Work{ID: ID(), Revision: 2, Payload: []byte("malformed")}}
 	s := Service{Store: reportStore{tx: f}}
-	if err := s.runBatch(context.Background(), scope); err != domain.ErrUnavailable || f.deferred != 1 || f.observed != 0 || f.work.Revision != 2 {
+	if err := s.Reporting().runBatch(context.Background(), scope); err != domain.ErrUnavailable || f.deferred != 1 || f.observed != 0 || f.work.Revision != 2 {
 		t.Fatal("invalid report retried or checkpoint advanced")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := s.runBatch(ctx, scope); err == nil || f.deferred != 1 {
+	if err := s.Reporting().runBatch(ctx, scope); err == nil || f.deferred != 1 {
 		t.Fatal("cancellation must not schedule a write")
 	}
 }

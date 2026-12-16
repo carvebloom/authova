@@ -81,7 +81,7 @@ func saveJob(t jobWriter, app, actor, action, reason string, w *job) error {
 	}
 	return t.Audit(audit(app, actor, "work."+action, w.ID, reason))
 }
-func (s *Service) Jobs(t jobReader, a domain.Operator, cursor string) (JobPage, error) {
+func (s AccountsService) Jobs(t jobReader, a domain.Operator, cursor string) (JobPage, error) {
 	page := JobPage{Items: []JobInfo{}, Viewer: a.ID, Owner: a.Role == "owner"}
 	if cursor != "" && !canonicalID(cursor) {
 		return page, domain.ErrInvalid
@@ -94,7 +94,7 @@ func (s *Service) Jobs(t jobReader, a domain.Operator, cursor string) (JobPage, 
 		return page, e
 	}
 	page.CanExport = profile == "default"
-	filter := ports.WorkFilter{Before: cursor, Now: s.Now().Unix()}
+	filter := ports.WorkFilter{Before: cursor, Now: s.deps.Now().Unix()}
 	if !page.Owner {
 		if a.ID == "" {
 			return page, domain.ErrForbidden
@@ -124,7 +124,7 @@ func (s *Service) Jobs(t jobReader, a domain.Operator, cursor string) (JobPage, 
 	return page, nil
 }
 
-func (s *Service) ChangeJob(t ports.AppTx, a domain.Operator, app string, c JobCommand) (JobInfo, error) {
+func (s AccountsService) ChangeJob(t decisionTx, a domain.Operator, app string, c JobCommand) (JobInfo, error) {
 	var zero JobInfo
 	if !ValidReason(c.Reason) {
 		return zero, domain.ErrInvalid
@@ -135,7 +135,7 @@ func (s *Service) ChangeJob(t ports.AppTx, a domain.Operator, app string, c JobC
 	if e := s.allowed(t, a, "work"); e != nil {
 		return zero, e
 	}
-	now := s.Now()
+	now := s.deps.Now()
 	if c.Action == "export" {
 		if c.ID != "" || c.Revision != 0 || c.Days < 1 || c.Days > 90 {
 			return zero, domain.ErrInvalid
@@ -199,7 +199,7 @@ type reportReader interface {
 }
 
 // CompletedReport authorizes the selected record again, independent of pagination.
-func (s *Service) CompletedReport(t reportReader, a domain.Operator, id string) (JobInfo, error) {
+func (s AccountsService) CompletedReport(t reportReader, a domain.Operator, id string) (JobInfo, error) {
 	if !canonicalID(id) {
 		return JobInfo{}, domain.ErrInvalid
 	}
@@ -217,7 +217,7 @@ func (s *Service) CompletedReport(t reportReader, a domain.Operator, id string) 
 	if err != nil {
 		return JobInfo{}, err
 	}
-	if w.Kind != "export" || w.State != domain.Completed || w.Expires <= s.Now().Unix() || a.Role != "owner" && (a.ID != w.Maker || w.Platform != (a.AppID == "")) {
+	if w.Kind != "export" || w.State != domain.Completed || w.Expires <= s.deps.Now().Unix() || a.Role != "owner" && (a.ID != w.Maker || w.Platform != (a.AppID == "")) {
 		return JobInfo{}, domain.ErrNotFound
 	}
 	return w.JobInfo, nil

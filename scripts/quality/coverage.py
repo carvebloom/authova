@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 
 MINIMUM = {
+    "domain/identity_policy.go": {"ActiveFor": 100, "ChangeBan": 100, "AllowsToken": 100},
     "domain/work.go": {"ValidFor": 100, "Transition": 100},
     "application/governance.go": {"permits": 100, "needsReview": 100, "OperationAccess": 80},
     "application/report_worker.go": {"accumulate": 100, "runBatch": 80},

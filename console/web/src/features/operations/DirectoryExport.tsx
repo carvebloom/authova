@@ -1,17 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { apiFetch } from '../../api/client'
+import { listAccounts } from '../../api/accountQueries'
 import { Button } from '../../shared/components/Button'
 
 type Filter = { path: string; status: string; from: string; to: string }
-type Item = {
-  id: string
-  created: string
-  status: string
-  mfa: boolean
-  flag: boolean
-  appeal: boolean
-}
-
 // Only calendar days and counts enter the file, never identifiers or free text.
 export function DirectoryExport({ path, status, from, to }: Filter) {
   const active = useRef<AbortController | null>(null)
@@ -30,17 +21,8 @@ export function DirectoryExport({ path, status, from, to }: Filter) {
     show(0)
     try {
       do {
-        const page = await apiFetch<{ items: Item[]; next: string }>(path, {
-          signal,
-          query: { view: 'users', limit: 100, cursor, status, from, to },
-        })
+        const page = await listAccounts(path, { limit: 100, cursor, status, from, to }, signal)
         if (signal.aborted) return
-        if (
-          page.items.length > 100 ||
-          (!page.items.length && page.next) ||
-          typeof page.next !== 'string'
-        )
-          throw Error()
         for (const u of page.items) {
           if (!u.id || seen.has(u.id)) throw Error()
           seen.add(u.id)

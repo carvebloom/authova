@@ -14,45 +14,21 @@ import (
 	"github.com/google/uuid"
 )
 
-func sessionSettings(r *http.Request, t ports.AppTx, actor domain.Operator, write bool) (any, error) {
-	a, err := t.App()
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) sessionSettings(r *http.Request, t ports.AppTx, actor domain.Operator, write bool) (any, error) {
+	var change *application.SessionPolicyChange
 	if write {
 		if r.Method != "POST" || len(r.URL.Query()) != 1 {
 			return nil, domain.ErrInvalid
 		}
-		if actor.Role != "owner" && (actor.AppID != "" || actor.Role != "admin") {
+		if !application.CanChangeSessions(actor) {
 			return nil, domain.ErrForbidden
 		}
-		var c struct {
-			Version  int64  `json:"version"`
-			Limit    *int   `json:"limit"`
-			Hours    int    `json:"hours"`
-			Overflow string `json:"overflow"`
-			Reason   string `json:"reason"`
-		}
-		if decode(r, &c) != nil || c.Limit == nil || !application.ValidReason(c.Reason) {
+		change = &application.SessionPolicyChange{}
+		if decode(r, change) != nil {
 			return nil, domain.ErrInvalid
-		}
-		p := domain.SessionPolicy{Limit: *c.Limit, Hours: c.Hours, Overflow: c.Overflow}
-		if !p.Valid() {
-			return nil, domain.ErrInvalid
-		}
-		if c.Version != a.Version {
-			return nil, domain.ErrConflict
-		}
-		a.SessionPolicy = p
-		a.Version++
-		if err = t.UpdateAppConfig(a); err != nil {
-			return nil, err
-		}
-		if err = t.Audit(event(a.ID, actor.ID, "app.session_policy_update", a.ID, c.Reason)); err != nil {
-			return nil, err
 		}
 	}
-	return map[string]any{"version": a.Version, "policy": a.EffectiveSessions()}, nil
+	return s.Service.Sessions().Settings(t, actor, change)
 }
 
 func deviceInfo(s domain.Session, u domain.User, now time.Time) map[string]any {

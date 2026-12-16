@@ -95,3 +95,19 @@ func BenchmarkTokenProfileCPU(b *testing.B) {
 		}
 	}
 }
+
+// Guard allocations, not wall time, so scheduling noise does not fail CI.
+func TestOrdinaryTokenProfileAllocations(t *testing.T) {
+	ctx, p, response := signedProfileFixture(t, "token")
+	n := testing.AllocsPerRun(10, func() {
+		rec := httptest.NewRecorder()
+		rec.Body.Write(response)
+		if e := p.profile(ctx, rec); e != nil {
+			t.Fatal(e)
+		}
+	})
+	t.Logf("%.0f allocations per profile", n)
+	if n > 700 {
+		t.Fatalf("allocation budget exceeded: %.0f > 700", n)
+	}
+}

@@ -53,12 +53,12 @@ func (f *fixture) faultChecks(t *testing.T) {
 	if e := f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error { return tx.PutFlow(flow) }); e != nil {
 		t.Fatal(e)
 	}
-	id, e := f.service.RequestChallenge(ctx, f.scope1, flow.ID, "register", "email", "attempt-"+application.ID()+"@example.test", true)
+	id, e := f.service.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "register", "email", "attempt-"+application.ID()+"@example.test", true)
 	if e != nil {
 		t.Fatal(e)
 	}
 	for attempt := 0; attempt < 5; attempt++ {
-		if e = f.service.VerifyChallenge(ctx, f.scope1, flow.ID, id, "invalid"); e == nil {
+		if e = f.service.Authentication().VerifyChallenge(ctx, f.scope1, flow.ID, id, "invalid"); e == nil {
 			t.Fatal("incorrect OTP accepted")
 		}
 	}

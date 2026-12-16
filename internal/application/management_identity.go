@@ -16,7 +16,7 @@ func ManagementAudience(app string) string { return "urn:authova:management:" + 
 func (s *Service) ManagementClient(a domain.App) domain.Client {
 	return domain.Client{ID: ID(), AppID: a.ID, ClientID: "avm_" + a.Key, Name: "Authova Console", Kind: "public", Status: "active", System: true, RedirectURIs: []string{s.ConsoleOrigin + "/app/callback"}, Scopes: []string{"openid", "profile", "email", "offline_access", "authova.admin"}, Audiences: []string{ManagementAudience(a.ID)}, IntrospectionAudiences: []string{}, Grants: []string{"authorization_code", "refresh_token"}, Version: 1, CreatedAt: s.Now().UTC()}
 }
-func (s *Service) appOperator(t ports.AppTx, a domain.App, token string, write bool) (domain.Operator, error) {
+func (s *Service) appOperator(t operatorReader, a domain.App, token string, write bool) (domain.Operator, error) {
 	keys, e := t.Keys()
 	if e != nil {
 		return domain.Operator{}, e
@@ -94,7 +94,7 @@ func (s *Service) JWTManager(ctx context.Context, token string, write bool) (ope
 	err = s.Store.App(ctx, scope, write, func(t ports.AppTx) error { operator, e = s.appOperator(t, a, token, write); return e })
 	return
 }
-func (s *Service) GrantAdmin(t ports.AppTx, actor domain.Operator, app, userID, role string, reasons ...string) error {
+func (s *Service) GrantAdmin(t adminChangeTx, actor domain.Operator, app, userID, role string, reasons ...string) error {
 	if actor.Role != "owner" {
 		return domain.ErrForbidden
 	}

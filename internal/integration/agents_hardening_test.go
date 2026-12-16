@@ -19,11 +19,11 @@ func TestAgentCreationReceiptIsScopedAndSecretFree(t *testing.T) {
 		in := application.AgentCreate{Name: "receipt Agent", Description: "synthetic", Kind: "confidential", Modes: []string{domain.AgentAutonomous}, Scopes: []string{"api.read"}, Resources: []string{"urn:authova:integration"}, RedirectURIs: []string{}, TokenTTL: 120, GrantTTL: 3600}
 		key := "receipt-12345678"
 		ctx := context.Background()
-		first, e := f.service.CreateAgent(ctx, f.operatorToken, f.scope1, in, key)
+		first, e := f.service.Agents().CreateAgent(ctx, f.operatorToken, f.scope1, in, key)
 		if e != nil {
 			t.Fatal(e)
 		}
-		second, e := f.service.CreateAgent(ctx, f.operatorToken, f.scope1, in, key)
+		second, e := f.service.Agents().CreateAgent(ctx, f.operatorToken, f.scope1, in, key)
 		if e != nil || first.Agent.ID != second.Agent.ID || first.Secret != second.Secret {
 			t.Fatal("creator replay is not stable")
 		}
@@ -45,7 +45,7 @@ func TestAgentCreationReceiptIsScopedAndSecretFree(t *testing.T) {
 			t.Fatalf("receipt crossed App scope: HTTP %d", status)
 		}
 		in.Description = "different"
-		if _, e = f.service.CreateAgent(ctx, f.operatorToken, f.scope1, in, key); !errors.Is(e, domain.ErrConflict) {
+		if _, e = f.service.Agents().CreateAgent(ctx, f.operatorToken, f.scope1, in, key); !errors.Is(e, domain.ErrConflict) {
 			t.Fatal("idempotency key accepted changed payload")
 		}
 	})
@@ -55,7 +55,7 @@ func TestAgentCurrentGrantPolicyAndUserBinding(t *testing.T) {
 		a, i := newAgentFixture(t, f, []string{domain.AgentDelegated, domain.AgentAutonomous})
 		ctx := context.Background()
 		if e := f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
-			_, _, _, e := f.service.AgentContext(tx, a.Agent.ClientID, i.ID, domain.AgentDelegated, "wrong-user", []string{"api.read"}, false)
+			_, _, _, e := f.service.Agents().AgentContext(tx, a.Agent.ClientID, i.ID, domain.AgentDelegated, "wrong-user", []string{"api.read"}, false)
 			return e
 		}); !errors.Is(e, domain.ErrForbidden) {
 			t.Fatal("wrong delegated user accepted")
@@ -93,11 +93,11 @@ func TestAgentCurrentGrantPolicyAndUserBinding(t *testing.T) {
 func TestAgentPublicClientAndManagementRoleBoundary(t *testing.T) {
 	agentDatabases(t, func(t *testing.T, f *fixture) {
 		ctx := context.Background()
-		a, e := f.service.CreateAgent(ctx, f.operatorToken, f.scope1, application.AgentCreate{Name: "Public Agent", Description: "PKCE client", Kind: "public", Modes: []string{domain.AgentDelegated}, Scopes: []string{"api.read"}, Resources: []string{"urn:authova:integration"}, RedirectURIs: []string{f.server.URL + "/test-callback"}, TokenTTL: 30, GrantTTL: 3600}, "public-agent-"+application.ID())
+		a, e := f.service.Agents().CreateAgent(ctx, f.operatorToken, f.scope1, application.AgentCreate{Name: "Public Agent", Description: "PKCE client", Kind: "public", Modes: []string{domain.AgentDelegated}, Scopes: []string{"api.read"}, Resources: []string{"urn:authova:integration"}, RedirectURIs: []string{f.server.URL + "/test-callback"}, TokenTTL: 30, GrantTTL: 3600}, "public-agent-"+application.ID())
 		if e != nil || a.Secret != "" {
 			t.Fatalf("public registration: %v", e)
 		}
-		i, e := f.service.CreateAgentInstallation(ctx, f.operatorToken, f.scope1, application.AgentInstallationCreate{AgentID: a.Agent.ID, ResponsibleParty: "owner", Resource: "urn:authova:integration", Scopes: []string{"api.read"}, Modes: []string{domain.AgentDelegated}, Expires: time.Now().Add(time.Hour).Unix(), Reason: "public Agent consent"}, "public-install-"+application.ID())
+		i, e := f.service.Agents().CreateAgentInstallation(ctx, f.operatorToken, f.scope1, application.AgentInstallationCreate{AgentID: a.Agent.ID, ResponsibleParty: "owner", Resource: "urn:authova:integration", Scopes: []string{"api.read"}, Modes: []string{domain.AgentDelegated}, Expires: time.Now().Add(time.Hour).Unix(), Reason: "public Agent consent"}, "public-install-"+application.ID())
 		if e != nil {
 			t.Fatal(e)
 		}

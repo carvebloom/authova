@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build && node ../scripts/sbom-web.mjs",
     "typecheck": "tsc -b",
-    "lint": "oxlint",
+    "lint": "oxlint && node scripts/check-layers.mjs",
     "format": "prettier --write src",
     "format:check": "prettier --check src",
     "test": "vitest run",

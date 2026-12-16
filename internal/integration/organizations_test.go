@@ -297,8 +297,8 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 			t.Fatal("regrant revived an old token version")
 		}
 		patch(base+"/members/"+user.ID, map[string]any{"role": "member", "status": "active", "config_version": 1, "reason": "cannot remove last owner"}, 409)
-		if e = f.service.ManageOrganization(ctx, f.operatorToken, created.Organization.ID, true, func(tx ports.AppTx, a domain.Operator, o domain.Organization) error {
-			return f.service.DisableUser(tx, a.ID, o.IdentityAppID, user.ID, "last owner disable negative")
+		if e = f.service.Organizations().ManageOrganization(ctx, f.operatorToken, created.Organization.ID, true, func(tx ports.AppTx, a domain.Operator, o domain.Organization) error {
+			return f.service.Accounts().DisableUser(tx, a.ID, o.IdentityAppID, user.ID, "last owner disable negative")
 		}); !errors.Is(e, domain.ErrConflict) {
 			t.Fatal("last owner user could be disabled", e)
 		}

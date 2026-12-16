@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/carvebloom/authova/internal/application"
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
 )
@@ -41,7 +42,7 @@ func TestVerificationKeyLoadCoalescesAndSeparatesEpoch(t *testing.T) {
 		t.Fatal(err)
 	}
 	tx := &keyProbeTx{entered: make(chan struct{}, 1), release: make(chan struct{}), key: domain.SigningKey{ID: "key", Private: x509.MarshalPKCS1PrivateKey(key), Current: true}}
-	provider := &Provider{}
+	provider := &Provider{service: &application.Service{}}
 	app := domain.App{ID: "test-app"}
 	var group sync.WaitGroup
 	for n := 0; n < 32; n++ {
@@ -74,7 +75,7 @@ func TestVerificationKeyLoadCoalescesAndSeparatesEpoch(t *testing.T) {
 func TestFailedVerificationKeyLoadMarksEveryRequestDependency(t *testing.T) {
 	tx := &keyProbeTx{entered: make(chan struct{}, 1), release: make(chan struct{}), failure: domain.ErrUnavailable}
 	close(tx.release)
-	provider := &Provider{}
+	provider := &Provider{service: &application.Service{}}
 	var group sync.WaitGroup
 	for n := 0; n < 32; n++ {
 		group.Add(1)
@@ -97,7 +98,7 @@ func TestUnknownKidsShareCompleteSetAndAppEpochBoundary(t *testing.T) {
 	}
 	tx := &keyProbeTx{entered: make(chan struct{}, 1), release: make(chan struct{}), key: domain.SigningKey{ID: "key", Private: x509.MarshalPKCS1PrivateKey(key), Current: true}}
 	close(tx.release)
-	p := &Provider{}
+	p := &Provider{service: &application.Service{}}
 	for _, app := range []string{"app-one", "app-two"} {
 		ctx := WithTransaction(context.Background(), tx, domain.App{ID: app}, "", "")
 		for n := 0; n < 100; n++ {

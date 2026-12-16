@@ -1,6 +1,7 @@
+import { commands } from './accountLabels'
 import { CursorNavigation, useCursorHistory } from '../../shared/components/CursorNavigation'
 import { useState } from 'react'
-import { apiFetch, ApiError } from '../../api/client'
+import { listJobs, states, changeJob, type Job } from '../../api/reportJobs'
 import { useAppCapabilities } from '../../app/appContext'
 import { Button } from '../../shared/components/Button'
 import { ReasonDialog } from '../../shared/components/ReasonDialog'
@@ -8,10 +9,10 @@ import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { Loading } from '../../shared/components/States'
 import { useAsync } from '../../shared/hooks/useAsync'
 import { formatUnixSeconds } from '../../shared/utils/format'
-import { commands, endpoint } from './accountTypes'
+import { endpoint } from '../../api/accountTypes'
 import { RulePanel } from './RulePanel'
 
-import { downloadCurrent, listJobs, states, validJob, type Job } from './reportJobs'
+import { downloadCurrent } from './reportJobs'
 import { useEffect, useRef } from 'react'
 const labels = {
   approve: '批准并执行',
@@ -207,25 +208,7 @@ function JobPanel({ appId, owner }: { appId: string; owner: boolean }) {
           onClose={() => ask(null)}
           onReconcile={refresh}
           onSubmit={async (reason) => {
-            const result = await apiFetch<Job>(path, {
-              method: 'POST',
-              query: { view: 'work' },
-              body: {
-                action: intent.action,
-                reason,
-                ...(intent.job ? { id: intent.job.id, revision: intent.job.revision } : { days }),
-              },
-            })
-            if (
-              !validJob(result) ||
-              (intent.job &&
-                (result.id !== intent.job.id || result.revision !== intent.job.revision + 1))
-            )
-              throw new ApiError({
-                status: 0,
-                code: 'outcome_unknown',
-                detail: '结果未核实，请刷新列表。',
-              })
+            await changeJob(path, intent, days, reason)
             ask(null)
             note(labels[intent.action] + '已提交，进度以列表为准。')
             if (navigation.page > 1) navigation.reset()

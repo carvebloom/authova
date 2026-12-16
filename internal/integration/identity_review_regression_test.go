@@ -59,7 +59,7 @@ func TestIdentityReviewRegression(t *testing.T) {
 						var message domain.Message
 						s := *f.service
 						s.Store = challengeCaptureStore{Store: f.store, message: &message}
-						id, e := s.RequestChallenge(ctx, f.scope1, flow.ID, "login", kind, value, true)
+						id, e := s.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "login", kind, value, true)
 						if e != nil {
 							t.Fatal(e)
 						}
@@ -132,12 +132,12 @@ func TestIdentityReviewRegression(t *testing.T) {
 								t.Fatal(e)
 							}
 						}
-						e = s.VerifyChallenge(ctx, f.scope1, flow.ID, id, code)
+						e = s.Authentication().VerifyChallenge(ctx, f.scope1, flow.ID, id, code)
 						if scenario != "normal" && scenario != "legacy-verified" {
 							if !errors.Is(e, domain.ErrUnauthenticated) {
 								t.Fatalf("stale proof: %v", e)
 							}
-							if _, e = s.Complete(ctx, f.scope1, flow.ID); e == nil {
+							if _, e = s.Sessions().Complete(ctx, f.scope1, flow.ID); e == nil {
 								t.Fatal("stale proof minted session")
 							}
 							return
@@ -156,17 +156,17 @@ func TestIdentityReviewRegression(t *testing.T) {
 							}); e != nil {
 								t.Fatal(e)
 							}
-							if _, e = s.Complete(ctx, f.scope1, flow.ID); !errors.Is(e, domain.ErrUnauthenticated) {
+							if _, e = s.Sessions().Complete(ctx, f.scope1, flow.ID); !errors.Is(e, domain.ErrUnauthenticated) {
 								t.Fatal("pre-upgrade verified OTP flow remained acceptable", e)
 							}
 							return
 						}
-						handle, e := s.Complete(ctx, f.scope1, flow.ID)
+						handle, e := s.Sessions().Complete(ctx, f.scope1, flow.ID)
 						if e != nil {
 							t.Fatal(e)
 						}
 						if e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
-							_, u, e := s.AuthenticatedSession(tx, f.scope1, handle, false)
+							_, u, e := s.Sessions().AuthenticatedSession(tx, f.scope1, handle, false)
 							if e == nil && u.ID != f.user1.ID {
 								t.Fatal("wrong final session owner")
 							}
@@ -174,7 +174,7 @@ func TestIdentityReviewRegression(t *testing.T) {
 						}); e != nil {
 							t.Fatal(e)
 						}
-						if e = s.VerifyChallenge(ctx, f.scope1, flow.ID, id, code); e == nil {
+						if e = s.Authentication().VerifyChallenge(ctx, f.scope1, flow.ID, id, code); e == nil {
 							t.Fatal("OTP replay accepted")
 						}
 					})
@@ -293,7 +293,7 @@ func TestIdentityReviewRegression(t *testing.T) {
 				var message domain.Message
 				f.service.Store = challengeCaptureStore{Store: f.store, message: &message}
 				flow := f.securityFlow(t, "authorize")
-				if _, e := f.service.RequestChallenge(ctx, f.scope1, flow.ID, "login", "email", f.user1.Email, true); e != nil {
+				if _, e := f.service.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "login", "email", f.user1.Email, true); e != nil {
 					t.Fatal(e)
 				}
 				first := message.ID

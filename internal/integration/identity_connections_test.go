@@ -345,7 +345,7 @@ func (f *fixture) unlinkChecks(t *testing.T) {
 		t.Fatal(e)
 	}
 	e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
-		_, _, e := f.service.AuthenticatedSession(tx, f.scope1, handle, false)
+		_, _, e := f.service.Sessions().AuthenticatedSession(tx, f.scope1, handle, false)
 		return e
 	})
 	if !errors.Is(e, domain.ErrUnauthenticated) {
@@ -400,11 +400,11 @@ func (f *fixture) phoneChecks(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e = f.service.RequestChallenge(ctx, f.scope1, flow.ID, "register", "phone", phone, false); !errors.Is(e, domain.ErrUnavailable) {
+	if _, e = f.service.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "register", "phone", phone, false); !errors.Is(e, domain.ErrUnavailable) {
 		t.Fatal("unconfigured SMS accepted")
 	}
 	// Use a valid deterministic E.164 number; challenge proof is injected in the fixture, no real SMS is claimed.
-	id, e := f.service.RequestChallenge(ctx, f.scope1, flow.ID, "register", "phone", phone, true)
+	id, e := f.service.Authentication().RequestChallenge(ctx, f.scope1, flow.ID, "register", "phone", phone, true)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -419,10 +419,10 @@ func (f *fixture) phoneChecks(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if e = f.service.VerifyChallenge(ctx, f.scope1, flow.ID, id, "123456"); e != nil {
+	if e = f.service.Authentication().VerifyChallenge(ctx, f.scope1, flow.ID, id, "123456"); e != nil {
 		t.Fatal(e)
 	}
-	if e = f.service.Register(ctx, f.scope1, flow.ID, password, "Phone user"); e != nil {
+	if e = f.service.Authentication().Register(ctx, f.scope1, flow.ID, password, "Phone user"); e != nil {
 		t.Fatal(e)
 	}
 	login := domain.Flow{ID: secure.Random(32), Step: "choose_method", Purpose: "authorize", ClientID: f.client.ClientID, Expires: time.Now().Add(time.Minute).Unix()}
@@ -430,19 +430,19 @@ func (f *fixture) phoneChecks(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if e = f.service.PasswordLogin(ctx, f.scope1, login.ID, "phone", phone, password); e != nil {
+	if e = f.service.Authentication().PasswordLogin(ctx, f.scope1, login.ID, "phone", phone, password); e != nil {
 		t.Fatal(e)
 	}
 	otpFlow := domain.Flow{ID: secure.Random(32), Step: "choose_method", Purpose: "authorize", ClientID: f.client.ClientID, Expires: time.Now().Add(time.Minute).Unix()}
 	if e = f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error { return tx.PutFlow(otpFlow) }); e != nil {
 		t.Fatal(e)
 	}
-	id, e = f.service.RequestChallenge(ctx, f.scope1, otpFlow.ID, "login", "phone", phone, true)
+	id, e = f.service.Authentication().RequestChallenge(ctx, f.scope1, otpFlow.ID, "login", "phone", phone, true)
 	if e != nil {
 		t.Fatal(e)
 	}
 	f.setChallengeCode(t, otpFlow.ID, id)
-	if e = f.service.VerifyChallenge(ctx, f.scope1, otpFlow.ID, id, "123456"); e != nil {
+	if e = f.service.Authentication().VerifyChallenge(ctx, f.scope1, otpFlow.ID, id, "123456"); e != nil {
 		t.Fatal(e)
 	}
 	if e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
@@ -467,12 +467,12 @@ func (f *fixture) phoneChecks(t *testing.T) {
 	if e = f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error { return tx.PutFlow(bind) }); e != nil {
 		t.Fatal(e)
 	}
-	id, e = f.service.RequestChallenge(ctx, f.scope1, bind.ID, "change_identifier", "phone", "+8613800138001", true)
+	id, e = f.service.Authentication().RequestChallenge(ctx, f.scope1, bind.ID, "change_identifier", "phone", "+8613800138001", true)
 	if e != nil {
 		t.Fatal(e)
 	}
 	f.setChallengeCode(t, bind.ID, id)
-	if e = f.service.VerifyChallenge(ctx, f.scope1, bind.ID, id, "123456"); e != nil {
+	if e = f.service.Authentication().VerifyChallenge(ctx, f.scope1, bind.ID, id, "123456"); e != nil {
 		t.Fatal(e)
 	}
 	if e = f.service.BindVerifiedIdentifier(ctx, f.scope1, bind.ID); e != nil {

@@ -1,23 +1,17 @@
-import { useEffect, useState } from 'react'
-import * as api from '../../api/agents'
-import type { Agent, AgentInstallation, AgentGrant, CreatedAgent } from '../../api/types'
 import { useAppCapabilities } from '../../app/appContext'
-import { useProtection } from '../../app/protectionState'
-import { usePagedList } from '../../shared/hooks/usePagedList'
 import { Button } from '../../shared/components/Button'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { Loading } from '../../shared/components/States'
-import { StatusBadge } from '../../shared/components/StatusBadge'
+import { AgentTable } from './AgentTable'
 import { CopyButton } from '../../shared/components/CopyButton'
 import { SecretPanel } from '../../shared/components/SecretPanel'
 import { TextField } from '../../shared/components/Field'
 import { LoadMore } from '../../shared/components/LoadMore'
 import { AgentCreateDialog, InstallationCreateDialog } from './AgentCreateForms'
-import { AgentActionDialog, type AgentAction } from './AgentActionDialog'
+import { AgentActionDialog } from './AgentActionDialog'
+import { useAgentWorkspace, type View } from './useAgentWorkspace'
 
-type View = 'agents' | 'installations' | 'grants'
-const when = (seconds: number) => new Date(seconds * 1000).toLocaleString()
 export function AgentsTab() {
   const { app, session } = useAppCapabilities()
   return (
@@ -46,54 +40,33 @@ function AgentWorkspace({
   canWrite: boolean
   canReadPrivate: boolean
 }) {
-  const [view, setView] = useState<View>('agents')
-  const [now, setNow] = useState(() => Date.now() / 1000)
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now() / 1000), 30000)
-    return () => window.clearInterval(timer)
-  }, [])
-  const [query, setQuery] = useState({ agent_id: '', tenant_id: '', user_id: '' })
-  const [draft, setDraft] = useState(query)
-  const [create, setCreate] = useState(false)
-  const [install, setInstall] = useState<Agent | null>(null)
-  const [action, setAction] = useState<AgentAction | null>(null)
-  const [secret, setSecret] = useState<CreatedAgent | null>(null)
-  const [notice, setNotice] = useState('')
-  const [selected, setSelected] = useState<Agent | AgentInstallation | AgentGrant | null>(null)
-  const agents = usePagedList<Agent>(
-    `agents:${appId}`,
-    (cursor) => api.listAgents(appId, { ...(cursor ? { cursor } : {}), limit: 30 }),
-    view === 'agents',
-  )
-  const installations = usePagedList<AgentInstallation>(
-    `agent-installations:${appId}:${JSON.stringify(query)}`,
-    (cursor) =>
-      api.listAgentInstallations(appId, { ...query, ...(cursor ? { cursor } : {}), limit: 30 }),
-    view === 'installations' && canReadPrivate,
-  )
-  const grants = usePagedList<AgentGrant>(
-    `agent-grants:${appId}:${JSON.stringify(query)}`,
-    (cursor) => api.listAgentGrants(appId, { ...query, ...(cursor ? { cursor } : {}), limit: 30 }),
-    view === 'grants' && canReadPrivate,
-  )
-  const list = view === 'agents' ? agents : view === 'installations' ? installations : grants
-  useProtection(create || install !== null || action !== null || secret !== null)
-  const closeCreate = () => {
-    setCreate(false)
-    void agents.reload()
-  }
-  const created = (out: CreatedAgent) => {
-    setCreate(false)
-    setNotice(`Agent「${out.agent.name}」已注册。请选择「创建接入」授予具体访问范围。`)
-    if (out.client_secret) setSecret(out)
-    void agents.reload()
-  }
-  const done = () => {
-    setAction(null)
-    setInstall(null)
-    setNotice('操作已确认。列表正在重新读取。')
-    void list.reload()
-  }
+  const {
+    view,
+    setView,
+    now,
+    setQuery,
+    draft,
+    setDraft,
+    create,
+    setCreate,
+    install,
+    setInstall,
+    action,
+    setAction,
+    secret,
+    setSecret,
+    notice,
+    setNotice,
+    selected,
+    setSelected,
+    agents,
+    installations,
+    grants,
+    list,
+    closeCreate,
+    created,
+    done,
+  } = useAgentWorkspace(appId, canReadPrivate)
   const tabs: { key: View; label: string }[] = [
     { key: 'agents', label: 'Agent' },
     { key: 'installations', label: '接入记录' },
@@ -217,160 +190,17 @@ function AgentWorkspace({
         </div>
       ) : null}
       {!list.loading && list.items.length > 0 ? (
-        <div className="table-scroll">
-          <table className="table table-agents">
-            <thead>
-              <tr>
-                <th>{view === 'agents' ? 'Agent' : '身份与范围'}</th>
-                <th>{view === 'agents' ? '权限上限' : '资源与权限'}</th>
-                <th>状态</th>
-                <th>{view === 'agents' ? '凭证策略' : '到期时间'}</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {view === 'agents'
-                ? agents.items.map((a) => (
-                    <tr key={a.id}>
-                      <td data-label="Agent">
-                        <button className="table-link" onClick={() => setSelected(a)}>
-                          {a.name}
-                        </button>
-                        <p className="field-hint">{a.description || '未填写用途说明'}</p>
-                        <small>
-                          {a.allowed_modes
-                            .map((v) => (v === 'delegated' ? '用户委托' : '自主运行'))
-                            .join(' / ')}
-                        </small>
-                      </td>
-                      <td data-label="权限上限">
-                        {a.allowed_scopes.join(' · ')}
-                        <p className="field-hint">{a.allowed_resources.join(' · ')}</p>
-                      </td>
-                      <td data-label="状态">
-                        <StatusBadge status={a.status} />
-                      </td>
-                      <td data-label="凭证策略">
-                        令牌 {a.token_ttl_seconds} 秒
-                        <p className="field-hint">
-                          授权最长 {Math.round(a.grant_ttl_seconds / 3600)} 小时
-                        </p>
-                      </td>
-                      <td data-label="操作" className="table-actions">
-                        {canWrite ? (
-                          <>
-                            <Button
-                              size="sm"
-                              disabled={a.status !== 'active'}
-                              onClick={() => setInstall(a)}
-                            >
-                              创建接入
-                            </Button>
-                            <Button
-                              size="sm"
-                              onClick={() => setAction({ kind: 'agent', record: a })}
-                            >
-                              {a.status === 'active' ? '停用' : '启用'}
-                            </Button>
-                          </>
-                        ) : (
-                          <Button size="sm" onClick={() => setSelected(a)}>
-                            详情
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                : null}
-              {view === 'installations'
-                ? installations.items.map((i) => (
-                    <tr key={i.id}>
-                      <td data-label="身份与范围">
-                        <button className="table-link mono" onClick={() => setSelected(i)}>
-                          {i.id}
-                        </button>
-                        <p className="field-hint">
-                          租户 {i.tenant_id || 'App 范围'} · 用户 {i.user_id || '未绑定'}
-                        </p>
-                        <small>责任人 {i.responsible_party}</small>
-                      </td>
-                      <td data-label="资源与权限">
-                        {i.resource}
-                        <p className="field-hint">{i.allowed_scopes.join(' · ')}</p>
-                      </td>
-                      <td data-label="状态">
-                        <StatusBadge status={i.status} />
-                      </td>
-                      <td data-label="到期时间">
-                        <time title={String(i.expires_at)}>{when(i.expires_at)}</time>
-                      </td>
-                      <td data-label="操作" className="table-actions">
-                        {canWrite ? (
-                          <>
-                            <Button
-                              size="sm"
-                              onClick={() => setAction({ kind: 'installation', record: i })}
-                            >
-                              {i.status === 'active' ? '停用' : '启用'}
-                            </Button>
-                            {i.allowed_modes.includes('autonomous') ? (
-                              <Button
-                                size="sm"
-                                disabled={i.status !== 'active' || i.expires_at <= now}
-                                onClick={() => setAction({ kind: 'renew', record: i })}
-                              >
-                                更新自主授权
-                              </Button>
-                            ) : null}
-                          </>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))
-                : null}
-              {view === 'grants'
-                ? grants.items.map((g) => (
-                    <tr key={g.id}>
-                      <td data-label="身份与范围">
-                        <button className="table-link mono" onClick={() => setSelected(g)}>
-                          {g.id}
-                        </button>
-                        <p className="field-hint">
-                          {g.mode === 'delegated' ? `代表用户 ${g.user_id}` : '自主运行'} · 租户{' '}
-                          {g.tenant_id || 'App 范围'}
-                        </p>
-                      </td>
-                      <td data-label="资源与权限">
-                        {g.resource}
-                        <p className="field-hint">{g.scopes.join(' · ')}</p>
-                      </td>
-                      <td data-label="状态">
-                        <StatusBadge status={g.status} />
-                        {g.status === 'active' && g.expires_at <= now ? (
-                          <small>已到期</small>
-                        ) : null}
-                      </td>
-                      <td data-label="到期时间">
-                        <time title={String(g.expires_at)}>{when(g.expires_at)}</time>
-                      </td>
-                      <td data-label="操作">
-                        {canWrite ? (
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            disabled={g.status !== 'active' || g.expires_at <= now}
-                            onClick={() => setAction({ kind: 'grant', record: g })}
-                          >
-                            撤销授权
-                          </Button>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))
-                : null}
-            </tbody>
-          </table>
-        </div>
+        <AgentTable
+          canWrite={canWrite}
+          view={view}
+          now={now}
+          agents={agents}
+          installations={installations}
+          grants={grants}
+          setSelected={setSelected}
+          setInstall={setInstall}
+          setAction={setAction}
+        />
       ) : null}
       {list.loadMoreError ? <ErrorNotice error={list.loadMoreError} /> : null}
       <LoadMore

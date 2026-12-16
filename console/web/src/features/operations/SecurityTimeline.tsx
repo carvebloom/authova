@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { apiFetch } from '../../api/client'
+import { timeline, type Device } from '../../api/accountQueries'
 import { useAsync } from '../../shared/hooks/useAsync'
 import { Button } from '../../shared/components/Button'
 import { Loading } from '../../shared/components/States'
@@ -7,26 +7,6 @@ import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { formatTime } from '../../shared/utils/format'
 import { auditActionLabel } from '../audit/auditLabels'
 
-type EventRow = {
-  id: string
-  action: string
-  subject_id: string
-  created_at: string
-  reason?: string
-}
-type Device = {
-  id: string
-  device: string
-  created: string
-  expires: string
-  methods: string[]
-  status: string
-  valid: boolean
-  network?: string
-  client?: string
-  ended?: string
-  last_grant?: string
-}
 type Props = { endpoint: string; user: string; tab: string; revoke?: (id: string) => void }
 const kinds = {
   auth: '全部登录与退出',
@@ -104,8 +84,8 @@ export function SecurityTimeline({ endpoint, user, tab, revoke }: Props) {
     ...(devices ? {} : { kind, days }),
     cursor: pages.at(-1),
   }
-  const state = useAsync(JSON.stringify([endpoint, query]), () =>
-    apiFetch<{ items: (Device | EventRow)[]; next: string }>(endpoint, { query }),
+  const state = useAsync(JSON.stringify([endpoint, query]), (signal) =>
+    timeline(endpoint, query, signal),
   )
   const data = state.data
   const reset = () => setPages([''])

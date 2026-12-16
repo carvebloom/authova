@@ -66,7 +66,7 @@ func recoveryCredentialFrom(t *testing.T, f *fixture, out map[string]any) recove
 func acceptanceAgent(t *testing.T, f *fixture) (application.CreatedAgent, domain.AgentInstallation) {
 	t.Helper()
 	ctx := context.Background()
-	a, err := f.service.CreateAgent(ctx, f.operatorToken, f.scope1, application.AgentCreate{
+	a, err := f.service.Agents().CreateAgent(ctx, f.operatorToken, f.scope1, application.AgentCreate{
 		Name: "Acceptance Agent", Kind: "confidential", Modes: []string{domain.AgentAutonomous, domain.AgentDelegated},
 		Scopes: []string{"api.read"}, Resources: []string{"urn:authova:integration"},
 		RedirectURIs: []string{f.server.URL + "/test-callback"}, TokenTTL: 120, GrantTTL: 86400,
@@ -74,7 +74,7 @@ func acceptanceAgent(t *testing.T, f *fixture) (application.CreatedAgent, domain
 	if err != nil {
 		t.Fatal(err)
 	}
-	i, err := f.service.CreateAgentInstallation(ctx, f.operatorToken, f.scope1, application.AgentInstallationCreate{
+	i, err := f.service.Agents().CreateAgentInstallation(ctx, f.operatorToken, f.scope1, application.AgentInstallationCreate{
 		AgentID: a.Agent.ID, TenantID: "shared-tenant-name", UserID: f.user1.ID, ResponsibleParty: "trusted acceptance provisioner",
 		Resource: "urn:authova:integration", Scopes: []string{"api.read"}, Modes: a.Agent.Modes,
 		Expires: time.Now().Add(48 * time.Hour).Unix(), Reason: "explicit synthetic fixture approval",
@@ -340,7 +340,7 @@ func TestAgentRevokeAfterBackup(t *testing.T) {
 				if e != nil || g.Status == "revoked" {
 					return e // Rehearsal can be resumed without repeating the mutation.
 				}
-				_, e = f.service.RevokeAgentGrant(tx, saved.User.ID, g.ID, application.AgentVersionedReason{Version: g.Version, Reason: "revoked AFTER immutable backup snapshot"}, saved.User.ID)
+				_, e = f.service.Agents().RevokeAgentGrant(tx, saved.User.ID, g.ID, application.AgentVersionedReason{Version: g.Version, Reason: "revoked AFTER immutable backup snapshot"}, saved.User.ID)
 				return e
 			}); err != nil {
 				t.Fatal(err)

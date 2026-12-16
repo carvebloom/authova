@@ -220,7 +220,7 @@ func TestAgentTenantAndUserGrantIsolation(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		second, err := f.service.CreateAgentInstallation(ctx, f.operatorToken, f.scope1, application.AgentInstallationCreate{AgentID: a.Agent.ID, TenantID: "customer-b", UserID: other.ID, ResponsibleParty: "trusted tenant provisioner", Resource: first.Resource, Modes: first.Modes, Scopes: first.Scopes, Expires: first.Expires, Reason: "separate explicit tenant approval"}, "review-"+application.ID())
+		second, err := f.service.Agents().CreateAgentInstallation(ctx, f.operatorToken, f.scope1, application.AgentInstallationCreate{AgentID: a.Agent.ID, TenantID: "customer-b", UserID: other.ID, ResponsibleParty: "trusted tenant provisioner", Resource: first.Resource, Modes: first.Modes, Scopes: first.Scopes, Expires: first.Expires, Reason: "separate explicit tenant approval"}, "review-"+application.ID())
 		if err != nil {
 			t.Fatal(err)
 		}

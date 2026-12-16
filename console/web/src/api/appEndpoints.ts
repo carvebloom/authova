@@ -15,8 +15,9 @@ import { unknownAcknowledgement, type ListOptions } from './endpointShared'
 
 // ---- 应用 ----
 
-export function listApps(options: ListOptions = {}) {
+export function listApps(options: ListOptions = {}, signal?: AbortSignal) {
   return apiFetch<ListResponse<App>>('/apps', {
+    ...(signal ? { signal } : {}),
     query: { cursor: options.cursor, limit: options.limit },
   })
 }

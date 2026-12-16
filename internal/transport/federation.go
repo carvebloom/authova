@@ -208,7 +208,7 @@ func (s *Server) federationCallback(w http.ResponseWriter, r *http.Request, app 
 			if e != nil {
 				return e
 			}
-			if u.Status != "active" || session.ExpiresAt.Unix() <= time.Now().Unix() || session.Status != "active" || session.Epoch != u.Epoch || f.AuthEpoch != u.Epoch || session.UserID != u.ID || session.AuthTime < time.Now().Add(-10*time.Minute).Unix() || f.AuthTime < time.Now().Add(-10*time.Minute).Unix() {
+			if u.Status != "active" || session.ExpiresAt.Unix() <= s.Service.Now().Unix() || session.Status != "active" || session.Epoch != u.Epoch || f.AuthEpoch != u.Epoch || session.UserID != u.ID || session.AuthTime < s.Service.Now().Add(-10*time.Minute).Unix() || f.AuthTime < s.Service.Now().Add(-10*time.Minute).Unix() {
 				return domain.ErrUnauthenticated
 			}
 			if e = checkConfig(); e != nil {
@@ -236,7 +236,7 @@ func (s *Server) federationCallback(w http.ResponseWriter, r *http.Request, app 
 		digest := s.Service.Digest(app.ID, "external:"+c.ID, c.Issuer+"\x00"+identity.Subject)
 		user, e := t.ExternalUser(c.ID, digest)
 		if errors.Is(e, domain.ErrNotFound) {
-			u := domain.User{ID: application.ID(), AppID: app.ID, DisplayName: identity.Name, Status: "active", Epoch: 1, CreatedAt: time.Now().UTC()}
+			u := domain.User{ID: application.ID(), AppID: app.ID, DisplayName: identity.Name, Status: "active", Epoch: 1, CreatedAt: s.Service.Now().UTC()}
 			if identity.EmailVerified {
 				if v, e := secure.Normalize("email", identity.Email); e == nil {
 					u.Email = v
@@ -271,7 +271,7 @@ func (s *Server) federationCallback(w http.ResponseWriter, r *http.Request, app 
 		}
 		f.UserID = u.ID
 		f.AuthEpoch = u.Epoch
-		f.AuthTime = time.Now().Unix()
+		f.AuthTime = s.Service.Now().Unix()
 		f.AMR = []string{"federated"}
 		f.PrimaryMethod = "federated"
 		f.Step = domain.StepConsent

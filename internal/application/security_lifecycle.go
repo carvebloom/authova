@@ -5,13 +5,13 @@ import (
 	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
+
 	"github.com/carvebloom/authova/internal/secure"
 )
 
 func ValidReason(reason string) bool { return strings.TrimSpace(reason) != "" && len(reason) <= 500 }
 
-func (s *Service) EnableUser(t ports.AppTx, actor, app, id string, epoch int64, reason string) (domain.User, error) {
+func (s AccountsService) EnableUser(t userChange, actor, app, id string, epoch int64, reason string) (domain.User, error) {
 	if !ValidReason(reason) {
 		return domain.User{}, domain.ErrInvalid
 	}
@@ -22,13 +22,9 @@ func (s *Service) EnableUser(t ports.AppTx, actor, app, id string, epoch int64, 
 	if e != nil {
 		return u, e
 	}
-	if u.Status != "disabled" || u.Epoch != epoch {
-		return u, domain.ErrConflict
+	if e = u.ChangeBan(false, 0, epoch); e != nil {
+		return u, e
 	}
-	u.Status = "active"
-	u.BanUntil = 0
-	u.Appeal = ""
-	u.Epoch++
 	if e = t.PutUser(u); e != nil {
 		return u, e
 	}
@@ -49,7 +45,7 @@ func (s *Service) ClientSecretMatches(app string, c domain.Client, secret string
 	previous := secure.Equal(c.PreviousSecretDigest, digest)
 	return current || (previous && c.PreviousSecretDigest != "" && c.PreviousSecretExpires > s.Now().Unix())
 }
-func (s *Service) RotateClientSecret(t ports.AppTx, actor domain.Operator, app, id string, version, grace int64, reason string) (domain.Client, string, error) {
+func (s *Service) RotateClientSecret(t clientSecretTx, actor domain.Operator, app, id string, version, grace int64, reason string) (domain.Client, string, error) {
 	if !ValidReason(reason) || grace < 0 || grace > 86400 {
 		return domain.Client{}, "", domain.ErrInvalid
 	}
@@ -83,7 +79,7 @@ func (s *Service) RotateClientSecret(t ports.AppTx, actor domain.Operator, app, 
 	}
 	return c, secret, nil
 }
-func (s *Service) RevokePreviousClientSecret(t ports.AppTx, actor domain.Operator, app, id string, version int64, reason string) (domain.Client, error) {
+func (s *Service) RevokePreviousClientSecret(t clientSecretTx, actor domain.Operator, app, id string, version int64, reason string) (domain.Client, error) {
 	if !ValidReason(reason) {
 		return domain.Client{}, domain.ErrInvalid
 	}
@@ -112,7 +108,7 @@ func (s *Service) RevokePreviousClientSecret(t ports.AppTx, actor domain.Operato
 // RevokeSigningKey changes the verification generation in the same transaction.
 // Cached verifiers use a generation from the primary liveness statement, never
 // an App routing cache; other replicas observe revocation without a pub/sub race.
-func (s *Service) RevokeSigningKey(t ports.AppTx, actor, app, id string, version int64, replacement domain.SigningKey, reason string) (string, int64, error) {
+func (s *Service) RevokeSigningKey(t signingTx, actor, app, id string, version int64, replacement domain.SigningKey, reason string) (string, int64, error) {
 	if !ValidReason(reason) {
 		return "", 0, domain.ErrInvalid
 	}
@@ -177,7 +173,7 @@ func (s *Service) RevokeSigningKey(t ports.AppTx, actor, app, id string, version
 
 // CheckAuthenticationPolicy is evaluated against current transactional App
 // state at proof acceptance and completion, including already-started flows.
-func CheckAuthenticationPolicy(t ports.AppTx, f domain.Flow, method, purpose string) error {
+func CheckAuthenticationPolicy(t policyReader, f domain.Flow, method, purpose string) error {
 	a, e := t.App()
 	if e != nil {
 		return e
@@ -228,7 +224,7 @@ func CheckAuthenticationPolicy(t ports.AppTx, f domain.Flow, method, purpose str
 	}
 	return nil
 }
-func challengePolicy(t ports.AppTx, f domain.Flow, kind, purpose string) error {
+func challengePolicy(t policyReader, f domain.Flow, kind, purpose string) error {
 	method := "password"
 	if purpose == "login" {
 		method = kind + "_otp"
@@ -242,8 +238,8 @@ func challengePolicy(t ports.AppTx, f domain.Flow, kind, purpose string) error {
 // registrationMethod preserves password enrollment and permits no-password
 // enrollment only for an enabled, verified OTP method. System clients always
 // retain password enrollment; this creates no administrator role or authority.
-func (s *Service) registrationMethod(t ports.AppTx, f domain.Flow, password string) (string, error) {
-	if err := s.LiveFlow(f); err != nil {
+func (s AuthenticationService) registrationMethod(t policyReader, f domain.Flow, password string) (string, error) {
+	if err := s.deps.LiveFlow(f); err != nil {
 		return "", err
 	}
 	if f.Purpose != "register" || f.Step != domain.StepSetPassword || f.VerifiedValue == "" || (f.VerifiedKind != "email" && f.VerifiedKind != "phone") {

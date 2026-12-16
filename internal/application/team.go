@@ -19,7 +19,7 @@ type teamManager struct {
 	Epoch, ClientVersion int64
 }
 
-func managerProof(t ports.AppTx, user, client string) (teamManager, error) {
+func managerProof(t orgProofReader, user, client string) (teamManager, error) {
 	var m teamManager
 	proof, err := OrganizationProof(t, user, client)
 	if err != nil {
@@ -46,8 +46,8 @@ func managerProof(t ports.AppTx, user, client string) (teamManager, error) {
 	return teamManager{*proof, u.Epoch, c.Version}, nil
 }
 
-func (s *Service) currentManager(t ports.AppTx, scope domain.Scope, handle string) (teamManager, error) {
-	session, u, err := s.LockedSession(t, scope, handle, true)
+func (s *Service) currentManager(t teamSessionReader, scope domain.Scope, handle string) (teamManager, error) {
+	session, u, err := s.Sessions().LockedSession(t, scope, handle, true)
 	if err != nil {
 		return teamManager{}, err
 	}
@@ -123,7 +123,7 @@ func (s *Service) ChangeProjectAccess(ctx context.Context, scope domain.Scope, h
 		if e != nil {
 			return e
 		}
-		_, e = s.setAdmission(t, m.Proof.UserID, o, user, m.Proof.ClientID, status, grantVersion, reason)
+		_, e = s.Organizations().setAdmission(t, m.Proof.UserID, o, user, m.Proof.ClientID, status, grantVersion, reason)
 		return e
 	})
 }
@@ -155,7 +155,7 @@ func (s *Service) InviteMember(ctx context.Context, scope domain.Scope, handle, 
 		if err != nil {
 			return err
 		}
-		if err = s.admitChallenge(ctx, scope.ID(), "email", email, limits); err != nil {
+		if err = s.Authentication().admitChallenge(ctx, scope.ID(), "email", email, limits); err != nil {
 			return err
 		}
 	}
@@ -213,7 +213,7 @@ func (s *Service) AcceptInvitation(ctx context.Context, scope domain.Scope, flow
 	if len(code) != 24 {
 		return "", domain.ErrForbidden
 	}
-	return s.complete(ctx, scope, flow, func(t ports.AppTx, f *domain.Flow) error {
+	return s.Sessions().complete(ctx, scope, flow, func(t ports.AppTx, f *domain.Flow) error {
 		if f.Step != domain.StepConsent || f.Purpose != domain.PurposeAuthorize {
 			return domain.ErrForbidden
 		}
@@ -256,10 +256,10 @@ func (s *Service) AcceptInvitation(ctx context.Context, scope domain.Scope, flow
 			return e
 		}
 		actor := sender.Proof.UserID
-		if _, e = s.setMember(t, actor, o, user.ID, "member", "active", 0, "accepted project invitation"); e != nil {
+		if _, e = s.Organizations().setMember(t, actor, o, user.ID, "member", "active", 0, "accepted project invitation"); e != nil {
 			return e
 		}
-		if _, e = s.setAdmission(t, actor, o, user.ID, f.ClientID, "active", 0, "accepted project invitation"); e != nil {
+		if _, e = s.Organizations().setAdmission(t, actor, o, user.ID, f.ClientID, "active", 0, "accepted project invitation"); e != nil {
 			return e
 		}
 		invite.Completed = true

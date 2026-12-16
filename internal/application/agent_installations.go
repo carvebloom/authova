@@ -12,8 +12,8 @@ import (
 	"github.com/carvebloom/authova/internal/ports"
 )
 
-func (s *Service) CreateAgentInstallation(ctx context.Context, token string, scope domain.Scope, in AgentInstallationCreate, key string) (out domain.AgentInstallation, err error) {
-	if !ValidAgentOperationKey(key) || !validAgentReason(in.Reason) || !validAgentModes(in.Modes) || !validAgentScopes(in.Scopes) || !validAgentIdentifier(in.TenantID) || strings.TrimSpace(in.ResponsibleParty) == "" || len(in.ResponsibleParty) > 200 || in.Expires < s.Now().Add(5*time.Minute).Unix() || in.Expires > s.Now().Add(365*24*time.Hour).Unix() {
+func (s AgentsService) CreateAgentInstallation(ctx context.Context, token string, scope domain.Scope, in AgentInstallationCreate, key string) (out domain.AgentInstallation, err error) {
+	if !ValidAgentOperationKey(key) || !validAgentReason(in.Reason) || !validAgentModes(in.Modes) || !validAgentScopes(in.Scopes) || !validAgentIdentifier(in.TenantID) || strings.TrimSpace(in.ResponsibleParty) == "" || len(in.ResponsibleParty) > 200 || in.Expires < s.deps.Now().Add(5*time.Minute).Unix() || in.Expires > s.deps.Now().Add(365*24*time.Hour).Unix() {
 		return out, domain.ErrInvalid
 	}
 	// No self-reported membership: the trusted provisioner pins a user for each
@@ -21,12 +21,12 @@ func (s *Service) CreateAgentInstallation(ctx context.Context, token string, sco
 	if in.TenantID != "" && slices.Contains(in.Modes, domain.AgentDelegated) && in.UserID == "" {
 		return out, domain.ErrInvalid
 	}
-	fp := s.Digest(scope.ID(), "idem-agent-installation", mustJSON(in))
-	err = s.AppManage(ctx, token, scope, true, true, func(t ports.AppTx, o domain.Operator) error {
+	fp := s.deps.Digest(scope.ID(), "idem-agent-installation", mustJSON(in))
+	err = s.deps.AppManage(ctx, token, scope, true, true, func(t ports.AppTx, o domain.Operator) error {
 		if e := agentOwner(o); e != nil {
 			return e
 		}
-		idem := s.Digest(scope.ID(), "idempotency-actor", o.ID+":"+key)
+		idem := s.deps.Digest(scope.ID(), "idempotency-actor", o.ID+":"+key)
 		raw, e := t.Idempotency(idem, fp)
 		if e == nil {
 			return json.Unmarshal(raw, &out)
@@ -61,7 +61,7 @@ func (s *Service) CreateAgentInstallation(ctx context.Context, token string, sco
 				return domain.ErrForbidden
 			}
 		}
-		out = domain.AgentInstallation{ID: ID(), AppID: scope.ID(), AgentID: a.ID, TenantID: in.TenantID, UserID: in.UserID, ResponsibleParty: in.ResponsibleParty, Resource: in.Resource, Scopes: in.Scopes, Modes: in.Modes, Status: "active", Version: 1, CreatedAt: s.Now().UTC(), Expires: in.Expires}
+		out = domain.AgentInstallation{ID: ID(), AppID: scope.ID(), AgentID: a.ID, TenantID: in.TenantID, UserID: in.UserID, ResponsibleParty: in.ResponsibleParty, Resource: in.Resource, Scopes: in.Scopes, Modes: in.Modes, Status: "active", Version: 1, CreatedAt: s.deps.Now().UTC(), Expires: in.Expires}
 		if slices.Contains(in.Modes, domain.AgentAutonomous) {
 			out.AutonomousGrantID = ID()
 		}
@@ -84,12 +84,12 @@ func (s *Service) CreateAgentInstallation(ctx context.Context, token string, sco
 		if e != nil {
 			return e
 		}
-		return t.PutIdempotency(idem, fp, raw, s.Now().Add(10*time.Minute).Unix())
+		return t.PutIdempotency(idem, fp, raw, s.deps.Now().Add(10*time.Minute).Unix())
 	})
 	return
 }
-func (s *Service) newAgentGrant(a domain.Agent, i domain.AgentInstallation, mode, user, session, id string) domain.AgentGrant {
-	return domain.AgentGrant{ID: id, AppID: i.AppID, AgentID: a.ID, InstallationID: i.ID, ClientID: a.ClientID, UserID: user, TenantID: i.TenantID, Mode: mode, Resource: i.Resource, Scopes: append([]string{}, i.Scopes...), Status: "active", Version: 1, CreatedAt: s.Now().UTC(), Expires: min(i.Expires, s.Now().Unix()+a.GrantTTL), SessionID: session}
+func (s AgentsService) newAgentGrant(a domain.Agent, i domain.AgentInstallation, mode, user, session, id string) domain.AgentGrant {
+	return domain.AgentGrant{ID: id, AppID: i.AppID, AgentID: a.ID, InstallationID: i.ID, ClientID: a.ClientID, UserID: user, TenantID: i.TenantID, Mode: mode, Resource: i.Resource, Scopes: append([]string{}, i.Scopes...), Status: "active", Version: 1, CreatedAt: s.deps.Now().UTC(), Expires: min(i.Expires, s.deps.Now().Unix()+a.GrantTTL), SessionID: session}
 }
 func agentGrantAudit(g domain.AgentGrant, actor, action, reason string) domain.Audit {
 	// These are identifiers and consent metadata, never tokens or proof material.
@@ -102,7 +102,7 @@ func agentGrantAudit(g domain.AgentGrant, actor, action, reason string) domain.A
 		Reason         string `json:"reason"`
 	}{g.AgentID, g.InstallationID, g.UserID, g.TenantID, g.Mode, reason}))
 }
-func (s *Service) UpdateAgentInstallation(t ports.AppTx, o domain.Operator, id string, in AgentInstallationPatch) (domain.AgentInstallation, error) {
+func (s AgentsService) UpdateAgentInstallation(t installationTx, o domain.Operator, id string, in AgentInstallationPatch) (domain.AgentInstallation, error) {
 	if e := agentOwner(o); e != nil {
 		return domain.AgentInstallation{}, e
 	}
@@ -130,7 +130,7 @@ func (s *Service) UpdateAgentInstallation(t ports.AppTx, o domain.Operator, id s
 	}
 	return current, t.Audit(audit(current.AppID, o.ID, "agent.installation.update", id, in.Reason))
 }
-func (s *Service) RenewAutonomousAgent(t ports.AppTx, o domain.Operator, id string, in AgentVersionedReason) (domain.AgentInstallation, error) {
+func (s AgentsService) RenewAutonomousAgent(t agentRenewTx, o domain.Operator, id string, in AgentVersionedReason) (domain.AgentInstallation, error) {
 	if e := agentOwner(o); e != nil {
 		return domain.AgentInstallation{}, e
 	}
@@ -152,7 +152,7 @@ func (s *Service) RenewAutonomousAgent(t ports.AppTx, o domain.Operator, id stri
 	if i.Version != in.Version {
 		return i, domain.ErrConflict
 	}
-	if a.Status != "active" || i.Status != "active" || i.Expires <= s.Now().Unix() || !slices.Contains(i.Modes, domain.AgentAutonomous) {
+	if a.Status != "active" || i.Status != "active" || i.Expires <= s.deps.Now().Unix() || !slices.Contains(i.Modes, domain.AgentAutonomous) {
 		return i, domain.ErrForbidden
 	}
 	if i.AutonomousGrantID != "" {
@@ -162,7 +162,7 @@ func (s *Service) RenewAutonomousAgent(t ports.AppTx, o domain.Operator, id stri
 		}
 		if g.Status == "active" {
 			g.Status = "revoked"
-			g.RevokedAt = s.Now().Unix()
+			g.RevokedAt = s.deps.Now().Unix()
 			g.Version++
 			if e = t.PutAgentGrant(g); e != nil {
 				return i, e
@@ -183,7 +183,7 @@ func (s *Service) RenewAutonomousAgent(t ports.AppTx, o domain.Operator, id stri
 	}
 	return i, t.Audit(agentGrantAudit(g, o.ID, "agent.grant.create", in.Reason))
 }
-func (s *Service) RevokeAgentGrant(t ports.AppTx, actor, id string, in AgentVersionedReason, user string) (domain.AgentGrant, error) {
+func (s AgentsService) RevokeAgentGrant(t grantRevokeTx, actor, id string, in AgentVersionedReason, user string) (domain.AgentGrant, error) {
 	if !validAgentReason(in.Reason) {
 		return domain.AgentGrant{}, domain.ErrInvalid
 	}
@@ -212,7 +212,7 @@ func (s *Service) RevokeAgentGrant(t ports.AppTx, actor, id string, in AgentVers
 	}
 	g.Status = "revoked"
 	g.Version++
-	g.RevokedAt = s.Now().Unix()
+	g.RevokedAt = s.deps.Now().Unix()
 	if e = t.PutAgentGrant(g); e != nil {
 		return g, e
 	}

@@ -34,7 +34,7 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 	var team bool
 	e = s.Service.Store.App(r.Context(), scope, false, func(t ports.AppTx) error {
 		var err error
-		session, user, err = s.Service.AuthenticatedSession(t, scope, cookie.Value, false)
+		session, user, err = s.Service.Sessions().AuthenticatedSession(t, scope, cookie.Value, false)
 		if err != nil {
 			return err
 		}
@@ -97,7 +97,7 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 			return
 		}
 		handle := secure.Random(32)
-		flow, err := s.Service.BeginMFAReplacement(r.Context(), scope, cookie.Value, r.Form.Get("code"), handle)
+		flow, err := s.Service.Authentication().BeginMFAReplacement(r.Context(), scope, cookie.Value, r.Form.Get("code"), handle)
 		if err != nil {
 			problem(w, r, err)
 			return
@@ -110,7 +110,7 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 		if !s.limit(w, r, "mfa-user:"+a.ID+":"+user.ID, 5, time.Minute) {
 			return
 		}
-		codes, err := s.Service.RegenerateRecoveryCodes(r.Context(), scope, cookie.Value, r.Form.Get("code"))
+		codes, err := s.Service.Authentication().RegenerateRecoveryCodes(r.Context(), scope, cookie.Value, r.Form.Get("code"))
 		if err != nil {
 			problem(w, r, err)
 			return
@@ -132,11 +132,11 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 			e = s.Service.EraseSelf(r.Context(), scope, cookie.Value)
 		}
 	case "identifier", "link":
-		if session.AuthTime < time.Now().Add(-10*time.Minute).Unix() || session.ClientID == "" {
+		if session.AuthTime < s.Service.Now().Add(-10*time.Minute).Unix() || session.ClientID == "" {
 			problem(w, r, domain.ErrUnauthenticated)
 			return
 		}
-		flow := domain.Flow{ID: secure.Random(32), ClientID: session.ClientID, SessionID: session.ID, UserID: user.ID, AuthTime: session.AuthTime, AuthEpoch: user.Epoch, MFATime: session.MFATime, AMR: session.AMR, Step: domain.StepChoose, Purpose: "change_identifier", Expires: time.Now().Add(10 * time.Minute).Unix(), CSRF: secure.Random(32)}
+		flow := domain.Flow{ID: secure.Random(32), ClientID: session.ClientID, SessionID: session.ID, UserID: user.ID, AuthTime: session.AuthTime, AuthEpoch: user.Epoch, MFATime: session.MFATime, AMR: session.AMR, Step: domain.StepChoose, Purpose: "change_identifier", Expires: s.Service.Now().Add(10 * time.Minute).Unix(), CSRF: secure.Random(32)}
 		handle := secure.Random(32)
 		flow.CookieDigest = s.Service.Digest(a.ID, "flow-cookie", handle)
 		if action == "link" {
@@ -159,13 +159,13 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 		if kind == "phone" {
 			configured = s.PhoneConfigured
 		}
-		_, e = s.Service.RequestChallenge(r.Context(), scope, flow.ID, "change_identifier", kind, r.Form.Get("destination"), configured)
+		_, e = s.Service.Authentication().RequestChallenge(r.Context(), scope, flow.ID, "change_identifier", kind, r.Form.Get("destination"), configured)
 		if e == nil {
 			http.Redirect(w, r, a.Issuer+"/ui/flows/"+flow.ID, http.StatusSeeOther)
 			return
 		}
 	case "unlink":
-		if session.AuthTime < time.Now().Add(-10*time.Minute).Unix() {
+		if session.AuthTime < s.Service.Now().Add(-10*time.Minute).Unix() {
 			e = domain.ErrUnauthenticated
 			break
 		}

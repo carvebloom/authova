@@ -261,7 +261,7 @@ func TestAccountOperations(t *testing.T) {
 		application.WithClock(func() time.Time { return time.Unix(cmd.Until+1, 0) })(worker)
 		run, cancel := context.WithTimeout(ctx, 5*time.Second)
 		done := make(chan struct{})
-		go func() { defer close(done); worker.RunBanExpiry(run) }()
+		go func() { defer close(done); worker.Accounts().RunBanExpiry(run) }()
 		defer func() { cancel(); <-done }()
 		for {
 			account := call("?view=detail&user="+id, nil, 200)
@@ -288,7 +288,7 @@ func TestAccountOperations(t *testing.T) {
 			if e = tx.PutUser(u); e != nil {
 				return e
 			}
-			if !errors.Is(f.service.DisableUser(tx, "actor", u.AppID, u.ID, "test"), domain.ErrConflict) {
+			if !errors.Is(f.service.Accounts().DisableUser(tx, "actor", u.AppID, u.ID, "test"), domain.ErrConflict) {
 				t.Fatal("deleted account became restorable")
 			}
 			return nil
@@ -323,7 +323,7 @@ func exerciseGovernance(t *testing.T, f *fixture, call func(string, any, int) ma
 	job("pause", exp["id"], 1, 200)
 	job("resume", exp["id"], 1, 409)
 	process := func() {
-		if e := f.service.ProcessReports(ctx, f.scope1); e != nil {
+		if e := f.service.Reporting().ProcessReports(ctx, f.scope1); e != nil {
 			t.Fatal("report worker", e)
 		}
 	}
@@ -390,14 +390,14 @@ func testQueueIsolation(t *testing.T, f *fixture) {
 			}
 		}
 		a := domain.Operator{ID: mine, Role: "admin"}
-		page, err := f.service.Jobs(tx, a, "")
+		page, err := f.service.Accounts().Jobs(tx, a, "")
 		if err != nil {
 			return err
 		}
 		if len(page.Items) != 1 || page.Next != "" || page.Items[0].Maker != mine {
 			return errors.New("maker filtering must precede limit")
 		}
-		if _, err = f.service.CompletedReport(tx, a, "f0000000-0000-4000-8000-000000000002"); !errors.Is(err, domain.ErrNotFound) {
+		if _, err = f.service.Accounts().CompletedReport(tx, a, "f0000000-0000-4000-8000-000000000002"); !errors.Is(err, domain.ErrNotFound) {
 			return errors.New("other manager report visible")
 		}
 		first, err := tx.NextWork(now)
