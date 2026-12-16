@@ -84,6 +84,7 @@ export interface RequestOptions {
   idempotencyKey?: string
   /** 登录/登出类端点的 401 是凭据或会话状态语义，不代表“已有会话失效”，不触发全局登出 */
   skipUnauthorizedHandler?: boolean
+  signal?: AbortSignal
   expectedStatus?: number
 }
 
@@ -136,7 +137,9 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   // 请求启动时的认证 generation：响应期的 401 只能终止“启动时同一代”的会话
   const authGen = authGeneration
 
-  const signal = AbortSignal.timeout(25_000)
+  const timeout = AbortSignal.timeout(25_000)
+  const signal =
+    method === 'GET' && options.signal ? AbortSignal.any([timeout, options.signal]) : timeout
   let res: Response
   try {
     res = await fetch(buildUrl(path, options.query), {

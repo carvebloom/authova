@@ -2,7 +2,15 @@ import { useOutletContext } from 'react-router-dom'
 import type { App } from '../api/types'
 import { useSession } from '../features/session/useSession'
 
+export type DirectoryState = {
+  status: string
+  from: string
+  to: string
+  limit: number
+  pages: string[]
+}
 export interface AppContextValue {
+  directory?: { value: DirectoryState | null; save: (v: DirectoryState | null) => void }
   app: App
   userSearch?: { value: string; save: (value: string) => void }
   reloadApp: () => Promise<boolean>

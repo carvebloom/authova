@@ -2,7 +2,7 @@
 
 Apache-2.0 multi-App identity service: OAuth2/OIDC, password/OTP/MFA/Passkey,
 external identities, Agent identities/delegation, administration and read-only queries.
-The organization directory is a schema-v2 implementation candidate, not yet deployed;
+The organization directory was introduced in schema v2;
 see [scope and qualification](docs/technical-design/15-team-organizations.md).
 No general-purpose business permission engine is included.
 
@@ -48,7 +48,9 @@ issuers, identities and keys are outside this repository migration.
 
 Schema engineering: [Ent → Atlas review planning](docs/migration/SCHEMA-PLANNING.md), including compound constraints, protected-object fingerprints and MySQL upgrade rehearsals.
 
-The v1 baseline (`001_initial.sql`) remains unchanged. This branch adds the
-**v2 candidate** `002_organizations.sql`; production upgrade approval remains separate. Old v1 binaries refuse a v2 database; this is not a same-schema rollout. [Versioning and prior test instances](docs/migration/VERSIONING.md).
+The MySQL catalog preserves v1 and v2 and adds `003_operations.sql` for indexed
+account history, account filters and transactional reporting. Read the
+[upgrade and capacity notes](docs/operations.md) before upgrading. Production
+approval is separate. [Versioning and prior test instances](docs/migration/VERSIONING.md).
 
 Error handling: [organization v1.0.1 mappings and exceptions](docs/go-error-handling.md), [validation](docs/go-errors-validation.md).

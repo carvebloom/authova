@@ -1156,6 +1156,14 @@
       {
         "name": "sessions_user_id_id_idx",
         "ent_index": "sessions_user_id_id_idx"
+      },
+      {
+        "columns": [
+          "app_id",
+          "status",
+          "expires_at"
+        ],
+        "name": "sessions_live_idx"
       }
     ],
     "primary_key": [
@@ -1533,6 +1541,301 @@
     ],
     "primary_key": [
       "id"
+    ]
+  },
+  "ops_accounts": {
+    "checks": {},
+    "columns": {
+      "app_id": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "varchar(36)"
+      },
+      "appeal": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "tinyint"
+      },
+      "created_at": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "bigint"
+      },
+      "last_login": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "bigint"
+      },
+      "mfa": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "tinyint"
+      },
+      "risk": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "tinyint"
+      },
+      "status": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "varchar(16)"
+      },
+      "user_id": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "varchar(36)"
+      },
+      "ban_until": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "bigint"
+      }
+    },
+    "foreign_keys": [
+      {
+        "columns": [
+          "app_id",
+          "user_id"
+        ],
+        "name": "ops_accounts_user_fk",
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "references": [
+          "app_id",
+          "id"
+        ],
+        "table": "users"
+      }
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "app_id",
+          "created_at",
+          "user_id"
+        ],
+        "name": "ops_accounts_created_idx"
+      },
+      {
+        "columns": [
+          "app_id",
+          "status",
+          "created_at",
+          "user_id"
+        ],
+        "name": "ops_accounts_status_idx"
+      },
+      {
+        "columns": [
+          "app_id",
+          "risk",
+          "created_at",
+          "user_id"
+        ],
+        "name": "ops_accounts_risk_idx"
+      },
+      {
+        "columns": [
+          "app_id",
+          "mfa",
+          "created_at",
+          "user_id"
+        ],
+        "name": "ops_accounts_mfa_idx"
+      },
+      {
+        "columns": [
+          "app_id",
+          "appeal",
+          "created_at",
+          "user_id"
+        ],
+        "name": "ops_accounts_appeal_idx"
+      },
+      {
+        "name": "ops_accounts_expiry_idx",
+        "columns": [
+          "app_id",
+          "status",
+          "ban_until",
+          "user_id"
+        ]
+      }
+    ],
+    "primary_key": [
+      "app_id",
+      "user_id"
+    ]
+  },
+  "ops_activity": {
+    "checks": {},
+    "columns": {
+      "app_id": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "varchar(36)"
+      },
+      "bucket": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "bigint"
+      },
+      "failures": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "bigint"
+      },
+      "logins": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "bigint"
+      },
+      "user_id": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "varchar(36)"
+      }
+    },
+    "foreign_keys": [],
+    "indexes": [],
+    "primary_key": [
+      "app_id",
+      "bucket",
+      "user_id"
+    ]
+  },
+  "ops_counts": {
+    "checks": {},
+    "columns": {
+      "amount": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "bigint"
+      },
+      "app_id": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "varchar(36)"
+      },
+      "bucket": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "bigint"
+      },
+      "metric": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "varchar(16)"
+      },
+      "shard": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "int"
+      }
+    },
+    "foreign_keys": [],
+    "indexes": [],
+    "primary_key": [
+      "app_id",
+      "bucket",
+      "shard",
+      "metric"
+    ]
+  },
+  "ops_events": {
+    "checks": {},
+    "columns": {
+      "app_id": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "varchar(36)"
+      },
+      "created_at": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "bigint"
+      },
+      "event_id": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "varchar(36)"
+      },
+      "kind": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "tinyint"
+      },
+      "user_id": {
+        "default": "",
+        "generated": "",
+        "null": false,
+        "type": "varchar(36)"
+      }
+    },
+    "foreign_keys": [
+      {
+        "columns": [
+          "app_id",
+          "event_id"
+        ],
+        "name": "ops_event_fk",
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "references": [
+          "app_id",
+          "id"
+        ],
+        "table": "audit_events"
+      }
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "app_id",
+          "user_id",
+          "kind",
+          "created_at",
+          "event_id"
+        ],
+        "name": "ops_event_kind_idx"
+      },
+      {
+        "columns": [
+          "app_id",
+          "event_id"
+        ],
+        "name": "ops_event_fk_idx"
+      }
+    ],
+    "primary_key": [
+      "app_id",
+      "user_id",
+      "created_at",
+      "event_id"
     ]
   }
 }

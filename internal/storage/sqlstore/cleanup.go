@@ -37,6 +37,9 @@ func (s *Store) Cleanup(ctx context.Context, batch int, auditDays int) (removed 
 	for _, app := range apps {
 		var committed int64
 		err = s.transaction(ctx, app.ID, true, func(t *tx) error {
+			if e := t.exec("DELETE FROM ops_activity WHERE app_id=? AND bucket<? ORDER BY bucket,user_id LIMIT ?", app.ID, bucket(time.Now().AddDate(0, 0, -91)), batch); e != nil {
+				return e
+			}
 			tables := []struct{ table, column, predicate string }{
 				{"access_tokens", "id", "expires_at<?"},
 				{"refresh_tokens", "digest", "expires_at<?"},

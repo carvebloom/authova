@@ -16,7 +16,7 @@ type expiryTx struct {
 	revoked, audited int
 }
 
-func (t *expiryTx) FilterUsers(string, string, int64, int64, int) ([]domain.User, error) {
+func (t *expiryTx) ExpiringBans(int64, string, int64, int) ([]domain.User, error) {
 	return []domain.User{t.listed}, nil
 }
 func (t *expiryTx) User(string, bool) (domain.User, error) { return t.current, nil }

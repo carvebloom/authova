@@ -146,3 +146,60 @@ it('批量封禁仅包含所选目标和版本，切换筛选取消选择', asyn
     targets: [{ id: 'two', epoch: 3, revision: 3 }],
   })
 })
+
+it('翻页替换本页，安全筛选切换时丢弃游标与选择', async () => {
+  const user = userEvent.setup()
+  const { calls } = stubFetch((c) => {
+    const params = new URL(c.url, 'https://example.test').searchParams
+    if (params.get('view') !== 'users') return jsonResponse({ items: [], next_cursor: null })
+    const second = !!params.get('cursor')
+    const id = second ? 'secondary' : 'primary'
+    return jsonResponse({
+      items: [{ id, name: id, status: 'active', created: '2026-12-12T00:00:00Z' }],
+      next: second ? '' : 'synthetic-cursor',
+    })
+  })
+  renderUsers()
+  await user.click(await screen.findByText('筛选与批量管理'))
+  await user.selectOptions(await screen.findByLabelText('每页人数'), '100')
+  await user.click(await screen.findByLabelText('选择 primary'))
+  await user.click(screen.getByRole('button', { name: '下一页' }))
+  expect(await screen.findByLabelText('选择 secondary')).toBeInTheDocument()
+  expect(screen.queryByLabelText('选择 primary')).not.toBeInTheDocument()
+  expect(screen.getByText('已选 0 人')).toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('账号状态'), 'risk')
+  expect(await screen.findByLabelText('选择 primary')).toBeInTheDocument()
+  const query = new URL(calls.at(-1)!.url, 'https://example.test').searchParams
+  expect(query.get('status')).toBe('risk')
+  expect(query.get('limit')).toBe('100')
+  expect(query.get('cursor')).toBeFalsy()
+})
+
+it('汇总导出遇到跨页重复账号时明确中止，不输出残缺文件', async () => {
+  const user = userEvent.setup()
+  const { calls } = stubFetch((c) =>
+    jsonResponse(
+      c.url.includes('operations')
+        ? {
+            items: [
+              {
+                id: 'one',
+                name: 'one',
+                created: '2026-12-12T00:00:00Z',
+                mfa: false,
+                flag: false,
+                appeal: false,
+                status: 'active',
+              },
+            ],
+            next: 'again',
+          }
+        : { items: [], next_cursor: null },
+    ),
+  )
+  renderUsers()
+  await user.click(await screen.findByText('筛选与批量管理'))
+  await user.click(await screen.findByText('导出筛选汇总 CSV'))
+  expect(await screen.findByText(/读取失败或记录重复/)).toBeInTheDocument()
+  expect(calls.filter((c) => c.url.includes('limit=100'))).toHaveLength(2)
+})

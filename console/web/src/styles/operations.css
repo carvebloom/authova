@@ -206,3 +206,38 @@
 .ops-good {
   color: var(--accent);
 }
+
+/* Keep the selection control next to the account on narrow screens. */
+.ops-line .directory-identity {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.directory-identity input {
+  flex-shrink: 0;
+}
+.directory-identity .table-link {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  text-align: start;
+  white-space: normal;
+}
+.directory-identity small {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.directory-filters {
+  align-items: end;
+}
+@media (max-width: 620px) {
+  .directory-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .directory-filters .input {
+    width: 100%;
+  }
+  .ops-line .directory-identity {
+    width: 100%;
+  }
+}

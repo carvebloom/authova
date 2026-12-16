@@ -128,7 +128,9 @@ func DesiredFromTables(ctx context.Context, tx *sql.Tx, dialect, name string, en
 		spec := specs[n]
 		t, exists := s.Table(n)
 		if !exists {
-			if n != "owner_locks" && n != "outbox_dispatch" {
+			switch n {
+			case "owner_locks", "outbox_dispatch", "ops_accounts", "ops_activity", "ops_events", "ops_counts":
+			default:
 				return nil, fmt.Errorf("orphan extension table %s", n)
 			}
 			t = schema.NewTable(n)

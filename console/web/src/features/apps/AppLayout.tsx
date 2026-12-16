@@ -9,7 +9,7 @@ import { IconButton } from '../../shared/components/Button'
 import { Icon } from '../../shared/components/Icon'
 import { AppSwitcher } from '../../layout/AppSwitcher'
 import { useState } from 'react'
-import type { AppContextValue } from '../../app/appContext'
+import type { AppContextValue, DirectoryState } from '../../app/appContext'
 import { APP_TABS, appTabPath } from '../../app/navigation'
 
 /**
@@ -19,6 +19,7 @@ import { APP_TABS, appTabPath } from '../../app/navigation'
 export function AppLayout() {
   const { appId = '' } = useParams<{ appId: string }>()
   const state = useAsync(`app:${appId}`, () => api.getApp(appId))
+  const [directory, remember] = useState<{ id: string; value: DirectoryState | null } | null>(null)
   const [search, setSearch] = useState({ id: '', value: '' })
   const [switcherOpen, setSwitcherOpen] = useState(false)
 
@@ -115,6 +116,10 @@ export function AppLayout() {
           {
             app,
             reloadApp: state.reload,
+            directory: {
+              value: directory?.id === app.id ? directory.value : null,
+              save: (value) => remember({ id: app.id, value }),
+            },
             userSearch: {
               value: search.id === app.id ? search.value : '',
               save: (value) => setSearch({ id: app.id, value }),

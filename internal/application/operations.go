@@ -216,18 +216,20 @@ func (s *Service) expireBans(ctx context.Context) error {
 }
 func (s *Service) expireApp(ctx context.Context, scope domain.Scope) error {
 	after := ""
+	var until int64
+	cutoff := s.Now().Unix()
 	for {
 		var users []domain.User
 		err := s.Store.App(ctx, scope, false, func(t ports.AppTx) error {
 			var e error
-			users, e = t.FilterUsers(after, "disabled", 0, 0, 100)
+			users, e = t.ExpiringBans(until, after, cutoff, 100)
 			return e
 		})
 		if err != nil {
 			return err
 		}
 		for _, u := range users {
-			after = u.ID
+			until, after = u.BanUntil, u.ID
 			if u.BanUntil == 0 || u.BanUntil > s.Now().Unix() {
 				continue
 			}

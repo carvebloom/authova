@@ -38,8 +38,6 @@ type report struct {
 	Recent   []string       `json:"recent"`
 }
 
-const auditLimit = 20000
-
 var reportingZone = time.FixedZone("UTC+8", 8*3600)
 
 func dayStart(now time.Time) time.Time {
@@ -56,110 +54,41 @@ func dashboard(t ports.AppTx, now time.Time, days int) (report, error) {
 	for i := 0; i < days; i++ {
 		out.Days = append(out.Days, dayStats{Date: first.AddDate(0, 0, i).Format(time.DateOnly)})
 	}
-	// Bound per-request work. Refuse partial statistics instead of presenting a
-	// truncated scan as an exact count. Never combine subjects across issuers.
-	cursor := ""
-	for {
-		users, e := t.Users(cursor, 250)
-		if e != nil {
-			return out, e
-		}
-		if out.Total+len(users) > 10000 {
-			return out, domain.ErrUnavailable
-		}
-		for _, u := range users {
-			cursor = u.ID
-			out.Total++
-			if u.Status == "active" {
-				out.Active++
-				if u.TOTPSecret != "" {
-					out.MFA++
-				}
-			}
-			if u.Status == "disabled" {
-				out.Disabled++
-			}
-			if u.Risk {
-				out.Flagged++
-			}
-			if u.Appeal != "" {
-				out.Appeals++
-			}
-			ch := u.Channel
-			if ch == "" {
-				ch = "unknown"
-			}
-			out.Channels[ch]++
-			if !u.CreatedAt.Before(first) && !u.CreatedAt.After(now) {
-				out.Days[int(u.CreatedAt.Sub(first)/(24*time.Hour))].New++
-			}
-		}
-		if len(users) < 250 {
-			break
+	counters, e := t.Counters(today.AddDate(0, 0, 1-max(days, 30)).Unix(), today.Unix())
+	if e != nil {
+		return out, e
+	}
+	totals := counters[0]
+	out.Total, out.Active, out.Disabled = totals["total"], totals["active"], totals["disabled"]
+	out.MFA, out.Flagged, out.Appeals = totals["mfa"], totals["flagged"], totals["appeals"]
+	for _, ch := range []string{"email", "phone", "other", "unknown"} {
+		out.Channels[ch] = totals[ch]
+	}
+	for i := range out.Days {
+		d := counters[first.AddDate(0, 0, i).Unix()]
+		row := &out.Days[i]
+		row.New, row.Active, row.Logins, row.Verified, row.Failed = d["new"], d["unique"], d["logins"], d["verified"], d["failed"]
+	}
+	for i := 0; i < 30; i++ {
+		n := counters[today.AddDate(0, 0, -i).Unix()]["latest"]
+		out.MAU += n
+		if i < 7 {
+			out.WAU += n
 		}
 	}
-	var e error
+	out.DAU = out.Days[days-1].Active
+	out.Alerts = counters[today.Unix()]["alerts"]
 	out.Sessions, e = t.LiveSessionCount(now.Unix())
 	if e != nil {
 		return out, e
 	}
-	events, e := t.RecentAudits(today.AddDate(0, 0, 1-max(days, 30)).Unix(), auditLimit+1)
+	events, e := t.RecentAudits(first.Unix(), 6)
 	if e != nil {
 		return out, e
 	}
-	if len(events) > auditLimit {
-		return out, domain.ErrUnavailable
-	}
-	seen := map[struct {
-		day int
-		id  string
-	}]bool{}
-	week, month, failed := map[string]bool{}, map[string]bool{}, map[string]int{}
 	for _, a := range events {
-		if a.CreatedAt.After(now) {
-			continue
-		}
-		if len(out.Recent) < 6 && !a.CreatedAt.Before(first) {
-			out.Recent = append(out.Recent, a.CreatedAt.In(reportingZone).Format("2006-01-02 15:04")+" "+a.Action)
-		}
-		if a.Action == "session.create" && a.ActorID != "" {
-			if !a.CreatedAt.Before(today.AddDate(0, 0, -6)) {
-				week[a.ActorID] = true
-			}
-			if !a.CreatedAt.Before(today.AddDate(0, 0, -29)) {
-				month[a.ActorID] = true
-			}
-		}
-		if a.CreatedAt.Before(first) {
-			continue
-		}
-		i := int(a.CreatedAt.Sub(first) / (24 * time.Hour))
-		switch a.Action {
-		case "session.create":
-			out.Days[i].Logins++
-			k := struct {
-				day int
-				id  string
-			}{i, a.ActorID}
-			if a.ActorID != "" && !seen[k] {
-				out.Days[i].Active++
-				seen[k] = true
-			}
-		case "login.password_ok":
-			out.Days[i].Verified++
-		case "login.password_failed":
-			out.Days[i].Failed++
-			if a.ActorID != "" && !a.CreatedAt.Before(today) {
-				failed[a.ActorID]++
-			}
-		}
+		out.Recent = append(out.Recent, a.CreatedAt.In(reportingZone).Format("2006-01-02 15:04")+" "+a.Action)
 	}
-	for _, n := range failed {
-		if n >= 5 {
-			out.Alerts++
-		}
-	}
-	out.DAU, out.WAU, out.MAU = out.Days[days-1].Active, len(week), len(month)
 	return out, nil
 }
 
@@ -196,30 +125,13 @@ func userRecord(t ports.AppTx, u domain.User, now time.Time) (any, error) {
 	out["changed_device"] = len(sessions) > 1 && sessions[0].Device != "" && sessions[1].Device != "" && sessions[0].Device != sessions[1].Device
 	out["changed_network"] = len(sessions) > 1 && sessions[0].Network != "" && sessions[1].Network != "" && sessions[0].Network != sessions[1].Network
 	out["more_devices"] = len(sessions) > 100
-	events, e := t.RecentAudits(dayStart(now).AddDate(0, 0, -89).Unix(), auditLimit+1)
+	last, failures, e := t.UserSignals(u.ID, dayStart(now).Unix())
 	if e != nil {
 		return nil, e
 	}
-	trail := []domain.Audit{}
-	out["more_events"] = len(events) > auditLimit
-	failures := 0
-	for _, event := range events {
-		if event.ActorID != u.ID && event.SubjectID != u.ID && event.RelatedUser != u.ID {
-			continue
-		}
-		if event.Action == "login.password_failed" && !event.CreatedAt.Before(dayStart(now)) {
-			failures++
-		}
-		if event.Action == "session.create" && out["last"] == nil {
-			out["last"] = event.CreatedAt
-		}
-		if len(trail) >= 100 {
-			out["more_events"] = true
-			continue
-		}
-		trail = append(trail, event)
+	if last > 0 && last >= dayStart(now).AddDate(0, 0, -89).Unix() {
+		out["last"] = time.Unix(last, 0).UTC()
 	}
-	out["events"] = trail
 	out["failures"] = failures
 	m, e := t.OrganizationMember(u.ID)
 	if e == nil {
@@ -297,8 +209,17 @@ func (s *Server) operations(w http.ResponseWriter, r *http.Request, call *manage
 			output, e = userRecord(t, u, now)
 		case "users":
 			status := q.Get("status")
-			if !slices.Contains([]string{"", "active", "disabled", "deleted", "quarantined"}, status) {
-				return domain.ErrInvalid
+			limit := 50
+			if raw := q.Get("limit"); raw != "" {
+				n, err := strconv.Atoi(raw)
+				if err != nil || !slices.Contains([]int{20, 50, 100}, n) {
+					return domain.ErrInvalid
+				}
+				limit = n
+			}
+			before, id, err := pagePosition(q.Get("cursor"))
+			if err != nil {
+				return err
 			}
 			var dates [2]int64
 			for i, key := range []string{"from", "to"} {
@@ -313,17 +234,18 @@ func (s *Server) operations(w http.ResponseWriter, r *http.Request, call *manage
 			if dates[1] != 0 && dates[0] >= dates[1] {
 				return domain.ErrInvalid
 			}
-			users, err := t.FilterUsers(q.Get("cursor"), status, dates[0], dates[1], 51)
+			users, err := t.Directory(ports.DirectoryFilter{Filter: status, From: dates[0], To: dates[1], Before: before, ID: id, Limit: limit + 1})
 			if err != nil {
 				return err
 			}
 			items := []map[string]any{}
-			for _, u := range users[:min(50, len(users))] {
+			for _, u := range users[:min(limit, len(users))] {
 				items = append(items, operationRow(u))
 			}
 			next := ""
-			if len(users) > 50 {
-				next = users[49].ID
+			if len(users) > limit {
+				last := users[limit-1]
+				next = strconv.FormatInt(last.CreatedAt.Unix(), 10) + "." + last.ID
 			}
 			output = map[string]any{"items": items, "next": next}
 		default:

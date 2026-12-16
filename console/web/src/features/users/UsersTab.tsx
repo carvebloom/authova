@@ -1,13 +1,13 @@
 import { UserDirectory } from '../operations/UserTools'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { usePagedList } from '../../shared/hooks/usePagedList'
+import { useAsync } from '../../shared/hooks/useAsync'
 import { useAppContext } from '../../app/appContext'
 import { Button, IconButton } from '../../shared/components/Button'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { EmptyState, Loading } from '../../shared/components/States'
 import { StatusBadge } from '../../shared/components/StatusBadge'
-import { LoadMore } from '../../shared/components/LoadMore'
+
 import { PageHeader } from '../../shared/components/PageHeader'
 import { formatTime } from '../../shared/utils/format'
 
@@ -17,12 +17,16 @@ import { validUserQuery, lookupUsers } from './userLookup'
  * 禁止全量加载后客户端过滤。格式不符的输入在本地拦截并说明原因。
  */
 export function UsersTab() {
-  const { app, userSearch } = useAppContext()
-  const [advanced, toggle] = useState(false)
+  const { app, userSearch, directory } = useAppContext()
+  const [advanced, toggle] = useState(!!directory?.value)
   const [input, setInput] = useState(userSearch?.value ?? '')
   const [q, setQ] = useState(userSearch?.value ?? '')
   const [inputError, setInputError] = useState<string | null>(null)
-  const list = usePagedList(`users:${app.id}:${q}`, (cursor) => lookupUsers(app.id, q, cursor))
+  const [pages, setPages] = useState([''])
+  const cursor = pages.at(-1) || undefined
+  const list = useAsync(JSON.stringify([app.id, q, cursor]), () => lookupUsers(app.id, q, cursor))
+  const items = list.data?.items ?? []
+  const next = list.data?.next_cursor
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault()
@@ -33,6 +37,7 @@ export function UsersTab() {
     }
     setInputError(null)
     userSearch?.save(trimmed)
+    setPages([''])
     setQ(trimmed)
   }
 
@@ -41,10 +46,20 @@ export function UsersTab() {
       <PageHeader
         level={2}
         title="用户"
-        sub="按用户 ID、完整邮箱或 E.164 手机号精确查询（服务端匹配）；邮箱与手机号已脱敏展示。"
+        sub={
+          advanced
+            ? '筛选风险账号、申诉与多因素认证状态，核对后再批量操作。'
+            : '按用户 ID、完整邮箱或 E.164 手机号精确查询；邮箱与手机号已脱敏展示。'
+        }
         actions={
           <>
-            <Button aria-pressed={advanced} onClick={() => toggle(!advanced)}>
+            <Button
+              aria-pressed={advanced}
+              onClick={() => {
+                directory?.save(null)
+                toggle(!advanced)
+              }}
+            >
               {advanced ? '返回精确查询' : '筛选与批量管理'}
             </Button>
             {!advanced && <IconButton icon="refresh" label="刷新列表" onClick={list.reload} />}
@@ -52,7 +67,7 @@ export function UsersTab() {
         }
       />
       {advanced ? (
-        <UserDirectory changed={list.reload} />
+        <UserDirectory key={app.id} changed={list.reload} />
       ) : (
         <>
           <form className="search-bar" onSubmit={handleSearch} role="search">
@@ -82,6 +97,7 @@ export function UsersTab() {
                   setInput('')
                   setInputError(null)
                   setQ('')
+                  setPages([''])
                   userSearch?.save('')
                 }}
               >
@@ -99,7 +115,7 @@ export function UsersTab() {
             <Loading />
           ) : list.error ? (
             <ErrorNotice error={list.error} onRetry={list.reload} />
-          ) : list.items.length === 0 ? (
+          ) : items.length === 0 ? (
             <EmptyState
               title={q ? '未找到匹配的用户' : '暂无用户'}
               hint={
@@ -125,7 +141,7 @@ export function UsersTab() {
                     </tr>
                   </thead>
                   <tbody>
-                    {list.items.map((user) => (
+                    {items.map((user) => (
                       <tr key={user.id}>
                         <td data-label="显示名">{user.display_name || '—'}</td>
                         <td data-label="邮箱">{user.email || '—'}</td>
@@ -149,12 +165,27 @@ export function UsersTab() {
                   </tbody>
                 </table>
               </div>
-              {list.loadMoreError ? <ErrorNotice error={list.loadMoreError} /> : null}
-              <LoadMore
-                nextCursor={list.nextCursor}
-                loading={list.loadingMore}
-                onLoadMore={list.loadMore}
-              />
+              {(next || pages.length > 1) && (
+                <nav className="ops-controls" aria-label="用户列表分页">
+                  <Button
+                    disabled={pages.length === 1}
+                    onClick={() => setPages(pages.slice(0, -1))}
+                  >
+                    上一页
+                  </Button>
+                  <span role="status">
+                    第 {pages.length} 页 · {items.length} 人
+                  </span>
+                  <Button
+                    disabled={!next}
+                    onClick={() => {
+                      if (next) setPages([...pages, next])
+                    }}
+                  >
+                    下一页
+                  </Button>
+                </nav>
+              )}
             </>
           )}
         </>

@@ -35,7 +35,7 @@ function toApiError(err: unknown): ApiError {
  * - reload() 同步推进 generation，进行中的响应立即作废，并保留旧数据展示 refreshing；
  * - effect cleanup 推进 generation + 取消标记：换 key / unmount 后迟到的响应一律忽略。
  */
-export function useAsync<T>(key: string, fn: () => Promise<T>): AsyncState<T> {
+export function useAsync<T>(key: string, fn: (signal: AbortSignal) => Promise<T>): AsyncState<T> {
   const [slot, setSlot] = useState<Slot<T>>(() => ({
     key,
     data: null,
@@ -92,7 +92,8 @@ export function useAsync<T>(key: string, fn: () => Promise<T>): AsyncState<T> {
         ? { ...prev, error: null, refreshing: true, loading: false }
         : { ...prev, error: null, loading: true, refreshing: false }
     })
-    fn()
+    const controller = new AbortController()
+    fn(controller.signal)
       .then((result) => {
         if (cancelled || gen.current !== current) return
         setSlot({ key, data: result, error: null, loading: false, refreshing: false })
@@ -109,6 +110,7 @@ export function useAsync<T>(key: string, fn: () => Promise<T>): AsyncState<T> {
       })
     return () => {
       cancelled = true
+      controller.abort()
       // 换 key / 重新 reload / unmount：本 run 立即作废
       if (gen.current === current) gen.current += 1
       settleWaiters(current, false)

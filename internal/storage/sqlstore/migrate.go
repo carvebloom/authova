@@ -134,6 +134,11 @@ func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 		if e = executor.Apply(ctx, name); e != nil {
 			return fmt.Errorf("migration %d failed (dirty marker retained): %w", next, e)
 		}
+		if name == "003_operations.sql" {
+			if e = s.backfillOperations(ctx, c); e != nil {
+				return fmt.Errorf("operations projection failed (dirty marker retained): %w", e)
+			}
+		}
 		if _, e = c.ExecContext(ctx, "INSERT INTO authova_migration_history(version,checksum) VALUES (?,?)", next, want); e != nil {
 			return e
 		}

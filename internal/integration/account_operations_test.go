@@ -58,6 +58,62 @@ func TestAccountOperations(t *testing.T) {
 				t.Fatal("aggregate mismatch")
 			}
 		}
+		{
+			// Equal timestamps must not skip accounts at page boundaries. A second
+			// app is already populated with the same email by the fixture.
+			stamp := time.Now().UTC().Truncate(time.Second)
+			seed := func(tx ports.AppTx) error {
+				for i := 0; i < 45; i++ {
+					u := domain.User{ID: application.ID(), AppID: f.app1.ID, CreatedAt: stamp, Status: "active", Epoch: 1, Risk: true}
+					if err := tx.CreateUser(u, "", ""); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+			sentinel := errors.New("abort projection")
+			if err := f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error {
+				if err := seed(tx); err != nil {
+					return err
+				}
+				return sentinel
+			}); !errors.Is(err, sentinel) {
+				t.Fatal("rollback fixture", err)
+			}
+			if call("?view=summary&days=7", nil, 200)["total"] != float64(1) {
+				t.Fatal("rolled back totals leaked")
+			}
+			if err := f.store.App(ctx, f.scope1, true, seed); err != nil {
+				t.Fatal(err)
+			}
+			path := "?view=users&status=risk&limit=20"
+			var cursor, prev string
+			for _, n := range []int{20, 20, 5} {
+				page := call(path+"&cursor="+url.QueryEscape(cursor), nil, 200)
+				rows := page["items"].([]any)
+				if len(rows) != n {
+					t.Fatal("missing users")
+				}
+				for _, row := range rows {
+					id := row.(map[string]any)["id"].(string)
+					if prev != "" && prev <= id {
+						t.Fatal("unordered or duplicate account")
+					}
+					prev = id
+				}
+				cursor = page["next"].(string)
+			}
+			if cursor != "" || len(call("?view=users&status=appeal", nil, 200)["items"].([]any)) != 0 {
+				t.Fatal("invalid empty range")
+			}
+			for _, bad := range []string{"limit=101", "limit=0", "status=other", "cursor=bad", "from=2030-01-01&to=2020-01-01"} {
+				call("?view=users&"+bad, nil, 400)
+			}
+			totals := call("?view=summary&days=90", nil, 200)
+			if totals["total"] != float64(46) || totals["flagged"] != float64(45) || totals["mau"] != float64(1) {
+				t.Fatal("counter isolation")
+			}
+		}
 		policyURL := "?view=sessions"
 		settings := call(policyURL, nil, 200)
 		limit := map[string]any{"reason": "test concurrent sign-in", "limit": 1, "overflow": "oldest", "hours": 2, "version": settings["version"]}

@@ -93,8 +93,6 @@ func devicePage(t ports.AppTx, u domain.User, before string, now time.Time) (any
 	return map[string]any{"items": items, "next": next}, nil
 }
 
-var authEvents = []string{"session.create", "login.password_failed", "session.logout", "session.logout_all", "session.revoke", "session.limit", "user.signout"}
-
 func historyPage(t ports.AppTx, u domain.User, q url.Values, now time.Time) (any, error) {
 	filter := q.Get("kind")
 	if !slices.Contains([]string{"all", "auth", "success", "failed", "exit", "moderation"}, filter) {
@@ -105,52 +103,34 @@ func historyPage(t ports.AppTx, u domain.User, q url.Values, now time.Time) (any
 		return nil, domain.ErrInvalid
 	}
 	since := dayStart(now).AddDate(0, 0, 1-days).Unix()
-	var before int64
-	var id string
-	if cursor := q.Get("cursor"); cursor != "" {
-		stamp, key, ok := strings.Cut(cursor, ".")
-		before, err = strconv.ParseInt(stamp, 10, 64)
-		if !ok || err != nil || before < 0 || len(key) != 36 || uuid.Validate(key) != nil {
-			return nil, domain.ErrInvalid
-		}
-		id = key
-	}
-	// Actor and subject are encrypted. Bound the per-request scan even for
-	// sparse accounts, returning a continuation on empty windows too.
-	const window = 512
-	rows, err := t.AuditWindow(since, before, id, window+1)
+	before, id, err := pagePosition(q.Get("cursor"))
 	if err != nil {
 		return nil, err
 	}
-	items := []domain.Audit{}
+	items, err := t.UserEvents(u.ID, filter, since, before, id, 21)
+	if err != nil {
+		return nil, err
+	}
 	next := ""
-	for i, a := range rows {
-		if i == window || len(items) == 20 {
-			prev := rows[i-1]
-			next = strconv.FormatInt(prev.CreatedAt.Unix(), 10) + "." + prev.ID
-			break
-		}
-		if a.ActorID != u.ID && a.SubjectID != u.ID && a.RelatedUser != u.ID {
-			continue
-		}
-		match := false
-		switch filter {
-		case "auth":
-			match = slices.Contains(authEvents, a.Action)
-		case "success":
-			match = a.Action == "session.create"
-		case "failed":
-			match = a.Action == "login.password_failed"
-		case "exit":
-			match = slices.Contains(authEvents[2:], a.Action)
-		case "moderation":
-			match = slices.Contains([]string{"user.enable", "user.disable", "user.appeal", "user.reject_appeal"}, a.Action)
-		case "all":
-			match = true
-		}
-		if match {
-			items = append(items, a)
-		}
+	if len(items) > 20 {
+		prev := items[19]
+		next = strconv.FormatInt(prev.CreatedAt.Unix(), 10) + "." + prev.ID
+		items = items[:20]
 	}
 	return map[string]any{"items": items, "next": next}, nil
+}
+
+func pagePosition(cursor string) (int64, string, error) {
+	var before int64
+	var id string
+	var err error
+	if cursor != "" {
+		stamp, key, ok := strings.Cut(cursor, ".")
+		before, err = strconv.ParseInt(stamp, 10, 64)
+		if !ok || err != nil || before < 0 || len(key) != 36 || uuid.Validate(key) != nil {
+			return 0, "", domain.ErrInvalid
+		}
+		id = key
+	}
+	return before, id, nil
 }

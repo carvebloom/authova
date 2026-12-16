@@ -48,24 +48,35 @@ async function directory() {
   if (new Set(apps.map((a) => a.id)).size !== apps.length) throw Error('应用目录异常')
   return apps
 }
-async function reports(apps: App[], days: number) {
+async function reports(apps: App[], days: number, signal: AbortSignal) {
   const rows: Row[] = []
   const unavailable: string[] = []
-  for (const app of apps) {
-    try {
-      const report = await apiFetch<Report>('/apps/' + encodeURIComponent(app.id) + '/operations', {
-        query: { view: 'summary', days },
-      })
-      if (
-        report.days.length !== days ||
-        report.days.some((d, i) => rows.length && rows[0]!.report.days[i]!.date !== d.date)
-      )
-        throw Error('统计日期不一致')
-      rows.push({ app, report })
-    } catch {
-      unavailable.push(app.name)
+  const remaining = apps.values()
+  async function worker() {
+    for (const app of remaining) {
+      if (signal.aborted) return
+      try {
+        const report = await apiFetch<Report>(
+          '/apps/' + encodeURIComponent(app.id) + '/operations',
+          {
+            signal,
+            query: { view: 'summary', days },
+          },
+        )
+        if (
+          report.days.length !== days ||
+          report.days.some((d, i) => rows.length && rows[0]!.report.days[i]!.date !== d.date)
+        )
+          throw Error('统计日期不一致')
+        rows.push({ app, report })
+      } catch {
+        unavailable.push(app.name)
+      }
     }
   }
+  await Promise.all(Array.from({ length: Math.min(3, apps.length) }, worker))
+  const order = new Map(apps.map((a, i) => [a.id, i]))
+  rows.sort((a, b) => order.get(a.app.id)! - order.get(b.app.id)!)
   return { rows, unavailable }
 }
 export function Dashboard() {
@@ -73,8 +84,8 @@ export function Dashboard() {
   const [id, select] = useState('')
   const [days, range] = useState(7)
   const apps = (list.data ?? []).filter((a) => !id || id === a.id)
-  const data = useAsync(JSON.stringify([days, id, ...apps.map((a) => a.id)]), () =>
-    reports(apps, days),
+  const data = useAsync(JSON.stringify([days, id, ...apps.map((a) => a.id)]), (signal) =>
+    reports(apps, days, signal),
   )
   const rows = data.data?.rows ?? []
   return (
@@ -125,8 +136,7 @@ export function Dashboard() {
         <>
           {!!data.data?.unavailable.length && (
             <p className="ops-warning" role="alert">
-              统计不完整，以下应用未计入（权限、数据量或服务异常） ·{' '}
-              {data.data.unavailable.join('、')}
+              统计不完整，以下应用未计入（权限不足或服务异常） · {data.data.unavailable.join('、')}
             </p>
           )}
           {rows.length ? (

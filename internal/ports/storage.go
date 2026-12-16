@@ -89,13 +89,22 @@ type ClientTx interface {
 	PutClient(domain.Client) error
 }
 
+type DirectoryFilter struct {
+	Filter, ID       string
+	From, To, Before int64
+	Limit            int
+}
+
 // UserTx is a capability of the same App-bound transaction.
 type UserTx interface {
 	User(string, bool) (domain.User, error)
 	FindUser(string, string) (domain.User, error)
 	Users(string, int) ([]domain.User, error)
-	FilterUsers(string, string, int64, int64, int) ([]domain.User, error)
-	AuditWindow(since, before int64, id string, limit int) ([]domain.Audit, error)
+	Directory(DirectoryFilter) ([]domain.User, error)
+	ExpiringBans(int64, string, int64, int) ([]domain.User, error)
+	UserEvents(user, kind string, since, before int64, id string, limit int) ([]domain.Audit, error)
+	UserSignals(id string, today int64) (int64, int, error)
+	Counters(int64, int64) (map[int64]map[string]int, error)
 	RecentAudits(int64, int) ([]domain.Audit, error)
 	LiveSessionCount(int64) (int, error)
 	CreateUser(domain.User, string, string) error

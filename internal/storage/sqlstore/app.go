@@ -164,6 +164,9 @@ func (t *tx) CreateUser(u domain.User, kind, digest string) error {
 		return classify(e)
 	}
 
+	if e = t.projectAccount(u, true); e != nil {
+		return e
+	}
 	if kind != "" {
 		_, e = t.entities().Identifier.Create().SetAppID(t.app).SetKind(kind).SetID(digest).SetUserID(u.ID).Save(t.ctx)
 		return classify(e)
@@ -182,7 +185,10 @@ func (t *tx) PutUser(u domain.User) error {
 		return domain.ErrForbidden
 	}
 	_, e = t.entities().User.Update().Where(user.AppIDEQ(t.app), user.IDEQ(u.ID)).SetStatus(u.Status).SetSessionEpoch(u.Epoch).SetPayload(b).Save(t.ctx)
-	return classify(e)
+	if e != nil {
+		return classify(e)
+	}
+	return t.projectAccount(u, false)
 }
 func (t *tx) ReplaceIdentifier(user, kind, old, new string) error {
 	if !t.write {
@@ -637,7 +643,10 @@ func (t *tx) Audit(a domain.Audit) error {
 		return e
 	}
 	_, e = t.entities().AuditEvent.Create().SetAppID(t.app).SetID(a.ID).SetCreatedAt(a.CreatedAt.Unix()).SetPayload(data).Save(t.ctx)
-	return classify(e)
+	if e != nil {
+		return classify(e)
+	}
+	return t.projectEvent(a)
 }
 
 func (t *tx) Audits(after string, n int) ([]domain.Audit, error) {
@@ -689,30 +698,6 @@ func (t *tx) PutIdempotency(key, fingerprint string, payload []byte, expires int
 
 // Operations queries share the caller's app transaction. Push filters and
 // pagination down to SQL before opening any encrypted payloads.
-func (t *tx) FilterUsers(after, status string, from, to int64, n int) ([]domain.User, error) {
-	q := t.entities().User.Query().Where(user.AppIDEQ(t.app), user.IDGT(after))
-	if status != "" {
-		q = q.Where(user.StatusEQ(status))
-	}
-	if from != 0 {
-		q = q.Where(user.CreatedAtGTE(from))
-	}
-	if to != 0 {
-		q = q.Where(user.CreatedAtLT(to))
-	}
-	rows, e := q.Order(ent.Asc(user.FieldID)).Limit(n).All(t.ctx)
-	if e != nil {
-		return nil, classify(e)
-	}
-	out := make([]domain.User, len(rows))
-	for i, row := range rows {
-		if e = t.open("user", row.Payload, &out[i]); e != nil {
-			return nil, e
-		}
-		out[i].Epoch, out[i].Status = row.SessionEpoch, row.Status
-	}
-	return out, nil
-}
 func (t *tx) RecentAudits(since int64, n int) ([]domain.Audit, error) {
 	return t.AuditWindow(since, 0, "", n)
 }
