@@ -102,7 +102,7 @@ func historyPage(t ports.AppTx, u domain.User, q url.Values, now time.Time) (any
 	if err != nil || !slices.Contains([]int{1, 7, 30, 90}, days) {
 		return nil, domain.ErrInvalid
 	}
-	since := dayStart(now).AddDate(0, 0, 1-days).Unix()
+	since := application.DayStart(now).AddDate(0, 0, 1-days).Unix()
 	before, id, err := pagePosition(q.Get("cursor"))
 	if err != nil {
 		return nil, err

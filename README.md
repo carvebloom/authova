@@ -6,7 +6,7 @@ The organization directory was introduced in schema v2;
 see [scope and qualification](docs/technical-design/15-team-organizations.md).
 No general-purpose business permission engine is included.
 
-- [数据概览、封禁、申诉和在线会话检查](docs/operations.md)
+- [数据概览、双人复核、后台报表与审计检索](docs/operations.md)
 - [团队管理、项目准入、邀请和退出](docs/team-access.md)
 - [Go BFF sign-in example](docs/oidc-consumers.md#go-bff)
 
@@ -48,8 +48,8 @@ issuers, identities and keys are outside this repository migration.
 
 Schema engineering: [Ent → Atlas review planning](docs/migration/SCHEMA-PLANNING.md), including compound constraints, protected-object fingerprints and MySQL upgrade rehearsals.
 
-The MySQL catalog preserves v1 and v2 and adds `003_operations.sql` for indexed
-account history, account filters and transactional reporting. Read the
+The MySQL catalog retains v1–v3. Schema 4 adds indexed audit search, encrypted
+review and reporting jobs, and per-app operation policies. Read the
 [upgrade and capacity notes](docs/operations.md) before upgrading. Production
 approval is separate. [Versioning and prior test instances](docs/migration/VERSIONING.md).
 

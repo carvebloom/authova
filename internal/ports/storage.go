@@ -41,6 +41,7 @@ type PoolStats struct {
 // All AppTx methods use the bound App; identifiers cannot select another App.
 // Transactions and repositories must not escape the callback.
 type AppTx interface {
+	GovernanceTx
 	OrganizationTx
 	RecoveryKeys(string, int) ([]domain.SigningKey, error)
 	RecoveryBatch(domain.RecoveryFact, string, int) (domain.RecoveryBatch, error)
@@ -171,8 +172,14 @@ type SigningTx interface {
 	PutKey(domain.SigningKey) error
 }
 
+type AuditFilter struct {
+	Action, Actor, Subject, ID string
+	From, To, Before           int64
+}
+
 // AuditTx is a capability of the same App-bound transaction.
 type AuditTx interface {
+	SearchAudit(AuditFilter) ([]domain.Audit, error)
 	Audit(domain.Audit) error
 	Audits(string, int) ([]domain.Audit, error)
 	Enqueue(domain.Message) error
@@ -185,6 +192,7 @@ type IdempotencyTx interface {
 }
 
 type PlatformTx interface {
+	ReportApps(string, int64) ([]string, error)
 	OrganizationPlatformTx
 	RecoveryManagementSessions(string, int) (domain.RecoveryBatch, error)
 	Idempotency(string, string, string) ([]byte, error)

@@ -18,6 +18,7 @@ type rewrapTable struct {
 }
 
 var rewrapTables = []rewrapTable{
+	{"operation_work", "operation-work", []string{"id"}, false, true},
 	{"agents", "agent", []string{"id"}, false, true},
 	{"agent_installations", "agent-installation", []string{"id"}, false, true},
 	{"agent_grants", "agent-grant", []string{"id"}, false, true},
@@ -133,7 +134,7 @@ func (s *Store) RewrapPage(ctx context.Context, app, table string, after []strin
 		}
 		for _, item := range batch {
 			purpose := app + ":" + spec.kind
-			if spec.name == "passkeys" || spec.name == "passkey_ceremonies" || strings.HasPrefix(spec.kind, "agent") {
+			if spec.name == "operation_work" || spec.name == "passkeys" || spec.name == "passkey_ceremonies" || strings.HasPrefix(spec.kind, "agent") {
 				purpose += ":" + item.keys[0]
 			}
 			if spec.name == "platform_idempotency" {
@@ -151,6 +152,15 @@ func (s *Store) RewrapPage(ctx context.Context, app, table string, after []strin
 			plain, e := s.vault.Open(purpose, item.data)
 			if e != nil {
 				return errors.New("rewrap authentication failed")
+			}
+			if spec.name == "operation_work" {
+				var envelope struct {
+					ID       string `json:"id"`
+					Revision int64  `json:"revision"`
+				}
+				if json.Unmarshal(plain, &envelope) != nil || envelope.ID != item.keys[0] || envelope.Revision < 1 {
+					return errors.New("rewrap work codec failed")
+				}
 			}
 			if spec.name == "passkeys" || spec.name == "passkey_ceremonies" {
 				if validatePasskeyEnvelope(spec.kind, item.keys[0], plain) != nil {

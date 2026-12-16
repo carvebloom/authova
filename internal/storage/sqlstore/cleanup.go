@@ -37,6 +37,9 @@ func (s *Store) Cleanup(ctx context.Context, batch int, auditDays int) (removed 
 	for _, app := range apps {
 		var committed int64
 		err = s.transaction(ctx, app.ID, true, func(t *tx) error {
+			if e := t.exec("DELETE FROM operation_work WHERE app_id=? AND expires_at<=? ORDER BY expires_at,id LIMIT ?", app.ID, time.Now().Unix(), batch); e != nil {
+				return e
+			}
 			if e := t.exec("DELETE FROM ops_activity WHERE app_id=? AND bucket<? ORDER BY bucket,user_id LIMIT ?", app.ID, bucket(time.Now().AddDate(0, 0, -91)), batch); e != nil {
 				return e
 			}

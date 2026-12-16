@@ -1,3 +1,4 @@
+import { useOperationAccess } from '../operations/useOperationAccess'
 import { UserHistory } from '../operations/UserTools'
 import { useRef, useState, type FormEvent } from 'react'
 import { useProtection } from '../../app/protectionState'
@@ -24,6 +25,7 @@ export function UserDetailPage() {
 }
 function UserDetail({ appId, userId }: { appId: string; userId: string }) {
   const { canMutate, canManageAdministrators } = useAppCapabilities()
+  const access = useOperationAccess(appId, canMutate)
   const user = useAsync(`user:${appId}:${userId}`, () => api.getUser(appId, userId))
   const sessions = usePagedList(`sessions:${appId}:${userId}`, (cursor) =>
     api.listUserSessions(appId, userId, { cursor, limit: 20 }),
@@ -76,7 +78,7 @@ function UserDetail({ appId, userId }: { appId: string; userId: string }) {
               {u.admin_role ? '变更管理员角色' : '设为管理员'}
             </Button>
           ) : null}
-          {canMutate && disabled && !user.refreshing ? (
+          {access.data?.direct && disabled && !user.refreshing ? (
             <Button
               variant="primary"
               onClick={() => {
@@ -87,7 +89,7 @@ function UserDetail({ appId, userId }: { appId: string; userId: string }) {
               恢复用户
             </Button>
           ) : null}
-          {canMutate && u.status === 'active' && !user.refreshing ? (
+          {access.data?.direct && u.status === 'active' && !user.refreshing ? (
             <Button
               variant="danger"
               onClick={() => {
@@ -101,6 +103,16 @@ function UserDetail({ appId, userId }: { appId: string; userId: string }) {
         </div>
       </div>
 
+      {canMutate && access.error && <ErrorNotice error={access.error} onRetry={access.reload} />}
+      {canMutate && access.data && !access.data.direct && !quarantined && (
+        <div className="notice" role="status">
+          {access.data.actions.length === 0
+            ? '当前仅可读取账号。'
+            : access.data.review
+              ? '已开启双人复核。请在「安全与历史」提交申请，由另一位所有者在「复核与报表」审批。'
+              : '当前管理员权限受限，请在「安全与历史」查看可用操作。'}
+        </div>
+      )}
       {quarantined ? (
         <div className="notice notice-warn" role="status">
           该身份处于恢复隔离，请由部署管理员核验并执行本地恢复流程。
@@ -117,9 +129,14 @@ function UserDetail({ appId, userId }: { appId: string; userId: string }) {
 
       {history && (
         <UserHistory
+          access={access}
           key={u.session_epoch}
           generation={generation}
-          revoke={canMutate && u.status === 'active' ? (id) => setRevoking({ id }) : undefined}
+          revoke={
+            access.data?.actions.includes('signout') && u.status === 'active'
+              ? (id) => setRevoking({ id })
+              : undefined
+          }
           id={u.id}
           changed={refreshIdentity}
         />

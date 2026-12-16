@@ -47,13 +47,13 @@ type UserCommand struct {
 	Until   int64        `json:"until"`
 }
 
-// ApplyUsers runs inside one management write transaction. A stale or
+// applyUsers runs inside one management write transaction. A stale or
 // ineligible target prevents the entire set (including its audits) committing.
-func (s *Service) ApplyUsers(t ports.AppTx, actor domain.Operator, app string, c UserCommand) error {
+func (s *Service) applyUsers(t ports.AppTx, actor domain.Operator, app string, c UserCommand) error {
 	if actor.Role != "owner" && actor.Role != "admin" {
 		return domain.ErrForbidden
 	}
-	if len(c.Targets) < 1 || len(c.Targets) > 50 || !ValidReason(c.Reason) || c.Until != 0 && (c.Action != "disable" || c.Until <= s.Now().Unix() || c.Until > s.Now().AddDate(1, 0, 0).Unix()) {
+	if validateCommand(c, s.Now()) != nil {
 		return domain.ErrInvalid
 	}
 	slices.SortFunc(c.Targets, func(a, b UserTarget) int { return strings.Compare(a.ID, b.ID) })

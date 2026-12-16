@@ -74,14 +74,14 @@ func TestModerationRejectsUnsafeTargets(t *testing.T) {
 	s := Service{}
 	tx := &expiryTx{current: domain.User{ID: "user", Epoch: 1, Status: "active"}}
 	cmd := UserCommand{Targets: []UserTarget{{ID: "user", Epoch: 1}}, Action: "flag", Reason: "test"}
-	if !errors.Is(s.ApplyUsers(tx, domain.Operator{Role: "auditor"}, "app", cmd), domain.ErrForbidden) {
+	if !errors.Is(s.applyUsers(tx, domain.Operator{Role: "auditor"}, "app", cmd), domain.ErrForbidden) {
 		t.Fatal("auditor write")
 	}
-	if !errors.Is(s.ApplyUsers(tx, domain.Operator{ID: "user", Role: "admin"}, "app", cmd), domain.ErrConflict) {
+	if !errors.Is(s.applyUsers(tx, domain.Operator{ID: "user", Role: "admin"}, "app", cmd), domain.ErrConflict) {
 		t.Fatal("self moderation")
 	}
 	cmd.Until = 1
-	if !errors.Is(s.ApplyUsers(tx, domain.Operator{Role: "owner"}, "app", cmd), domain.ErrInvalid) {
+	if !errors.Is(s.applyUsers(tx, domain.Operator{Role: "owner"}, "app", cmd), domain.ErrInvalid) {
 		t.Fatal("unexpected expiry")
 	}
 }

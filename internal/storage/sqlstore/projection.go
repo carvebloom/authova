@@ -168,8 +168,11 @@ func (t *tx) projectEvent(a domain.Audit) error {
 // Run only under the migration lock with all writers stopped. No key material
 // or plaintext is persisted in the derived tables. A failed batch leaves the
 // schema dirty; restore the pre-upgrade backup rather than replaying deltas.
-func (s *Store) backfillOperations(ctx context.Context, c *sql.Conn) error {
+func (s *Store) backfillOperations(ctx context.Context, c *sql.Conn, searchOnly bool) error {
 	for _, kind := range []string{"user", "audit"} {
+		if searchOnly && kind == "user" {
+			continue
+		}
 		table := "users"
 		if kind == "audit" {
 			table = "audit_events"
@@ -222,7 +225,11 @@ func (s *Store) backfillOperations(ctx context.Context, c *sql.Conn) error {
 							if a.ID != id || a.AppID != app {
 								err = domain.ErrUnavailable
 							} else {
-								err = t.projectEvent(a)
+								if searchOnly {
+									err = t.indexAudit(a)
+								} else {
+									err = t.projectEvent(a)
+								}
 							}
 						}
 					}

@@ -1,17 +1,46 @@
 #!/usr/bin/env python3
-"""Enforce module boundaries without requiring sibling repositories."""
+"""Check repository-local dependencies without resolving other modules."""
 from pathlib import Path
 import re
-root=Path(__file__).resolve().parents[2]
-violations=[]
-for folder in ['internal/domain','internal/application','internal/ports','contracts/sdk','contracts/mcpquery','console']:
- for path in (root/folder).rglob('*.go'):
-  for imp in re.findall(r'"(github.com/carvebloom/authova/[^"\n]+)"',path.read_text()):
-   if folder.startswith('internal/'):
-    invalid='/internal/ent' in imp or '/internal/storage/' in imp
-   elif folder=='console':
-    invalid=('/internal/' in imp and '/console/internal/' not in imp and imp!='github.com/carvebloom/authova/internal/runtimehttp')
-   else: invalid='/internal/' in imp
-   if invalid:violations.append(str(path.relative_to(root))+': '+imp)
-if violations:raise SystemExit('\n'.join(violations))
-print('Domain/Ent, public SDK and Console process boundaries verified.')
+
+
+ROOT = Path(__file__).resolve().parents[2]
+MODULE = 'github.com/carvebloom/authova/'
+IMPORT = re.compile(r'["`]' + re.escape(MODULE) + r'([^"`\n]+)["`]')
+PERSISTENCE = ('internal/ent', 'internal/storage')
+FORBIDDEN = {
+    'internal/domain': PERSISTENCE + ('internal/ports', 'internal/application', 'internal/transport'),
+    'internal/ports': PERSISTENCE + ('internal/application', 'internal/transport'),
+    'internal/application': PERSISTENCE + ('internal/transport',),
+    'internal/transport': PERSISTENCE,
+    'contracts/sdk': ('internal',),
+    'contracts/mcpquery': ('internal',),
+    'console': ('internal',),
+}
+
+
+def crosses_boundary(folder, target):
+    if folder == 'console' and target == 'internal/runtimehttp':
+        return False
+    if folder in ('contracts/sdk', 'contracts/mcpquery', 'console'):
+        if folder == 'console' and target.startswith('console/internal/'):
+            return False
+        if '/internal/' in target:
+            return True
+    return any(target == layer or target.startswith(layer + '/') for layer in FORBIDDEN[folder])
+
+
+def main():
+    violations = []
+    for folder in FORBIDDEN:
+        for path in sorted((ROOT / folder).rglob('*.go')):
+            for target in IMPORT.findall(path.read_text(encoding='utf-8')):
+                if crosses_boundary(folder, target):
+                    violations.append(f'{path.relative_to(ROOT)}: {MODULE}{target}')
+    if violations:
+        raise SystemExit('\n'.join(violations))
+    print('Domain, ports, application, transport, public SDK and Console boundaries verified.')
+
+
+if __name__ == '__main__':
+    main()

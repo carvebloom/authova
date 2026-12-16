@@ -118,6 +118,9 @@ func (m *managementService) EnableUser(ctx context.Context, in *v1.EnableUserReq
 		return nil, domain.ErrInvalid
 	}
 	return appOutput(c, new(v1.User), true, func(tx ports.AppTx, actor domain.Operator) (any, error) {
+		if e := application.DirectBanAllowed(tx); e != nil {
+			return nil, e
+		}
 		user, err := m.server.Service.EnableUser(tx, actor.ID, c.scope.ID(), in.GetUserId(), b.GetSessionEpoch(), b.GetReason())
 		maskUser(&user)
 		return user, err

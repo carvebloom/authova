@@ -120,13 +120,15 @@ it('批量封禁仅包含所选目标和版本，切换筛选取消选择', asyn
     status: 'active',
   }))
   const { calls } = stubFetch((c) =>
-    c.method === 'POST'
-      ? jsonResponse({ changed: 1 })
-      : jsonResponse({
-          items: c.url.includes('operations') ? rows : [],
-          next: '',
-          next_cursor: null,
-        }),
+    c.url.includes('view=access')
+      ? jsonResponse({ direct: true, review: false, actions: ['disable'] })
+      : c.method === 'POST'
+        ? jsonResponse({ changed: 1 })
+        : jsonResponse({
+            items: c.url.includes('operations') ? rows : [],
+            next: '',
+            next_cursor: null,
+          }),
   )
   renderUsers()
   await user.click(await screen.findByText('筛选与批量管理'))
@@ -151,6 +153,8 @@ it('翻页替换本页，安全筛选切换时丢弃游标与选择', async () =
   const user = userEvent.setup()
   const { calls } = stubFetch((c) => {
     const params = new URL(c.url, 'https://example.test').searchParams
+    if (params.get('view') === 'access')
+      return jsonResponse({ direct: true, review: false, actions: ['disable'] })
     if (params.get('view') !== 'users') return jsonResponse({ items: [], next_cursor: null })
     const second = !!params.get('cursor')
     const id = second ? 'secondary' : 'primary'

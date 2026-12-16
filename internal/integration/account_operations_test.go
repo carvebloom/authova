@@ -16,6 +16,7 @@ import (
 	"github.com/carvebloom/authova/internal/application"
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
+	"github.com/carvebloom/authova/internal/secure"
 )
 
 func TestAccountOperations(t *testing.T) {
@@ -113,6 +114,10 @@ func TestAccountOperations(t *testing.T) {
 			if totals["total"] != float64(46) || totals["flagged"] != float64(45) || totals["mau"] != float64(1) {
 				t.Fatal("counter isolation")
 			}
+		}
+		exerciseGovernance(t, f, call)
+		if e := f.store.VerifyOperations(ctx, f.app1.ID); e != nil {
+			t.Fatal("projection consistency", e)
 		}
 		policyURL := "?view=sessions"
 		settings := call(policyURL, nil, 200)
@@ -290,4 +295,70 @@ func TestAccountOperations(t *testing.T) {
 			t.Fatal("lifecycle")
 		}
 	})
+}
+
+func exerciseGovernance(t *testing.T, f *fixture, call func(string, any, int) map[string]any) {
+	ctx := context.Background()
+	search := "?view=audit&action=session.create&actor="
+	if len(call(search+f.user1.ID, nil, 200)["items"].([]any)) != 1 || len(call(search+f.user2.ID, nil, 200)["items"].([]any)) != 0 {
+		t.Fatal("audit isolation")
+	}
+	call("?view=audit&action=*bad", nil, 400)
+	call("?view=audit&from=2025-02-30", nil, 400)
+	rule := "?view=rule"
+	change := func(profile string, revision int, want int) {
+		call(rule, map[string]any{"profile": profile, "revision": revision, "reason": "test settings"}, want)
+	}
+	change("strict", 0, 200)
+	change("default", 0, 409)
+	if call("?view=access", nil, 200)["direct"] != false || call(rule, nil, 200)["profile"] != "strict" {
+		t.Fatal("policy lost")
+	}
+	work := "?view=work"
+	job := func(action string, id any, revision, want int) map[string]any {
+		return call(work, map[string]any{"action": action, "id": id, "revision": revision, "reason": "test job", "days": 7}, want)
+	}
+	exp := job("export", "", 0, 200)
+	job("pause", exp["id"], 1, 200)
+	job("resume", exp["id"], 1, 409)
+	process := func() {
+		if e := f.service.ProcessReports(ctx, f.scope1); e != nil {
+			t.Fatal("report worker", e)
+		}
+	}
+	process()
+	job("resume", exp["id"], 2, 200)
+	process()
+	process()
+	report := call(work, nil, 200)["items"].([]any)[0].(map[string]any)
+	if report["state"] != "completed" || report["rows"] != float64(46) {
+		t.Fatal("report counts")
+	}
+	id := call("?view=users&status=risk", nil, 200)["items"].([]any)[0].(map[string]any)["id"].(string)
+	c := application.UserCommand{Action: "disable", Reason: "test review", Targets: []application.UserTarget{{ID: id, Epoch: 1}}}
+	first := call("", c, 200)
+	if first["changed"] != float64(0) || first["pending"] == nil {
+		t.Fatal("review not pending")
+	}
+	job("approve", first["pending"], 1, 403)
+	job("cancel", first["pending"], 1, 200)
+	pending := call("", c, 200)["pending"]
+	reviewer := domain.Operator{ID: application.ID(), Email: application.ID() + "@example.test", Status: "active", Role: "owner", Password: f.user1.PasswordHash, TOTP: secure.NewTOTP()}
+	if e := f.store.Platform(ctx, true, func(p ports.PlatformTx) error { return p.PutOperator(reviewer) }); e != nil {
+		t.Fatal("add second reviewer")
+	}
+	token, _, _, e := f.service.LoginOperator(ctx, reviewer.Email, password, secure.TOTP(reviewer.TOTP, time.Now().Unix()/30))
+	if e != nil {
+		t.Fatal("reviewer login")
+	}
+	firstToken := f.operatorToken
+	f.operatorToken = token
+	job("approve", pending, 1, 200)
+	job("approve", pending, 1, 409)
+	if len(call("?view=audit&action=user.disable&subject="+id, nil, 200)["items"].([]any)) != 1 {
+		t.Fatal("approval effect count")
+	}
+	f.operatorToken = firstToken
+	change("default", 1, 200)
+	call("", application.UserCommand{Action: "enable", Reason: "restore synthetic target", Targets: []application.UserTarget{{ID: id, Epoch: 2}}}, 200)
 }

@@ -129,7 +129,7 @@ func DesiredFromTables(ctx context.Context, tx *sql.Tx, dialect, name string, en
 		t, exists := s.Table(n)
 		if !exists {
 			switch n {
-			case "owner_locks", "outbox_dispatch", "ops_accounts", "ops_activity", "ops_events", "ops_counts":
+			case "owner_locks", "outbox_dispatch", "ops_accounts", "ops_activity", "ops_events", "ops_counts", "operation_work", "operation_rules", "audit_search":
 			default:
 				return nil, fmt.Errorf("orphan extension table %s", n)
 			}

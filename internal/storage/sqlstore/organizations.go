@@ -7,6 +7,7 @@ import (
 	"github.com/carvebloom/authova/internal/ent/organizationclientadmission"
 	"github.com/carvebloom/authova/internal/ent/organizationmember"
 	"github.com/carvebloom/authova/internal/ent/user"
+	"github.com/carvebloom/authova/internal/ports"
 )
 
 func organizationDomain(r *ent.Organization) domain.Organization {
@@ -184,4 +185,37 @@ func (t *tx) BindOrganizationToken(id string, p domain.OrganizationAdmission) er
 	}
 	_, e := t.entities().OrganizationToken.Create().SetID(id).SetAppID(t.app).SetOrganizationID(p.OrganizationID).SetMemberID(p.MemberID).SetAdmissionID(p.AdmissionID).SetOrganizationVersion(p.OrganizationVersion).SetMemberVersion(p.MemberVersion).SetAdmissionVersion(p.AdmissionVersion).Save(t.ctx)
 	return classify(e)
+}
+
+// Drive the join from the member index. Pagination must apply to assigned
+// projects, not the first N clients in the entire application.
+func (t *tx) MemberProjects(member string, limit int) ([]ports.MemberProject, error) {
+	if member == "" || limit < 1 || limit > 101 {
+		return nil, domain.ErrInvalid
+	}
+	rows, err := t.rows("SELECT g.client_id,g.status,c.payload FROM organization_client_admissions g JOIN clients c ON c.app_id=g.app_id AND c.client_id=g.client_id WHERE g.app_id=? AND g.member_id=? ORDER BY g.client_id LIMIT ?", t.app, member, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []ports.MemberProject{}
+	for rows.Next() {
+		var r ports.MemberProject
+		var payload []byte
+		if err = rows.Scan(&r.ID, &r.Status, &payload); err != nil {
+			return nil, classify(err)
+		}
+		var c domain.Client
+		if err = t.open("client", payload, &c); err != nil {
+			return nil, err
+		}
+		if c.AppID != t.app || c.ClientID != r.ID {
+			return nil, domain.ErrUnavailable
+		}
+		if !c.System {
+			r.Name = c.Name
+			out = append(out, r)
+		}
+	}
+	return out, classify(rows.Err())
 }

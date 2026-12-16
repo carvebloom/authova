@@ -54,6 +54,12 @@ function renderDetail(session = makeSession()) {
 
 function stubUserApi(user: User, putHandler?: () => Response) {
   return stubFetch((call) => {
+    if (call.url.includes('view=access'))
+      return jsonResponse({
+        actions: ['disable', 'enable', 'signout'],
+        direct: true,
+        review: false,
+      })
     if (call.method === 'PUT')
       return putHandler
         ? putHandler()
@@ -72,6 +78,12 @@ describe('UserDetailPage 固定管理员角色', () => {
     let disabled = false
     let sessionReads = 0
     stubFetch((call) => {
+      if (call.url.includes('view=access'))
+        return jsonResponse({
+          actions: ['disable', 'enable', 'signout'],
+          direct: true,
+          review: false,
+        })
       if (call.method === 'POST' && call.url.endsWith('/disable')) {
         disabled = true
         return jsonResponse({ disabled })
@@ -187,6 +199,12 @@ describe('UserDetailPage 固定管理员角色', () => {
     const user = userEvent.setup()
     let reads = 0
     const { calls } = stubFetch((call) => {
+      if (call.url.includes('view=access'))
+        return jsonResponse({
+          actions: ['disable', 'enable', 'signout'],
+          direct: true,
+          review: false,
+        })
       if (call.method === 'PUT') return errorResponse(503, { code: 'outcome_unknown' })
       if (call.url === '/bff/apps/app-1/users/user-1') {
         reads++
@@ -235,6 +253,12 @@ describe('UserDetailPage 恢复用户（enable）', () => {
     const user = userEvent.setup()
     let userReads = 0
     const { calls } = stubFetch((call) => {
+      if (call.url.includes('view=access'))
+        return jsonResponse({
+          actions: ['disable', 'enable', 'signout'],
+          direct: true,
+          review: false,
+        })
       if (call.method === 'POST' && call.url.endsWith('/enable')) {
         return jsonResponse({ ...disabledUser, status: 'active', session_epoch: 3 })
       }
@@ -273,6 +297,12 @@ describe('UserDetailPage 恢复用户（enable）', () => {
     const user = userEvent.setup()
     let posts = 0
     const { calls } = stubFetch((call) => {
+      if (call.url.includes('view=access'))
+        return jsonResponse({
+          actions: ['disable', 'enable', 'signout'],
+          direct: true,
+          review: false,
+        })
       if (call.method === 'POST' && call.url.endsWith('/enable')) {
         posts += 1
         return posts === 1
@@ -341,6 +371,12 @@ it('安全记录分别过滤退出、翻页，失效设备不提供下线操作'
   const u = userEvent.setup()
   stubFetch((c) => {
     const q = new URL(c.url, 'http://localhost').searchParams
+    if (q.get('view') === 'access')
+      return jsonResponse({
+        actions: ['disable', 'enable', 'signout'],
+        direct: true,
+        review: false,
+      })
     if (q.get('view') === 'detail')
       return jsonResponse({
         id: baseUser.id,
@@ -394,4 +430,17 @@ it('安全记录分别过滤退出、翻页，失效设备不提供下线操作'
   await u.click(screen.getByText('设备'))
   await screen.findByText('Android')
   expect(screen.getAllByText('下线此会话')).toHaveLength(1)
+})
+
+it('双人复核模式不提供直接禁用入口', async () => {
+  stubFetch((c) =>
+    c.url.includes('view=access')
+      ? jsonResponse({ actions: ['disable'], review: true, direct: false })
+      : c.url.includes('/sessions')
+        ? jsonResponse({ items: [], next_cursor: null })
+        : jsonResponse(baseUser),
+  )
+  renderDetail(makeSession())
+  expect(await screen.findByText(/已开启双人复核/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '禁用用户' })).toBeNull()
 })

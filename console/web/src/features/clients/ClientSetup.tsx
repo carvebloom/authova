@@ -1,3 +1,4 @@
+import { IntegrationCheck } from './IntegrationCheck'
 import { useState } from 'react'
 import type { App, Client } from '../../api/types'
 import { Button } from '../../shared/components/Button'
@@ -101,6 +102,9 @@ function Guide({ issuer, client, close }: { issuer: string; client: Client; clos
           state，换码后验证 ID Token 签名、签发方、客户端 ID、有效期和 nonce。
         </p>
         <p>团队接入还需在「组织 → 成员与准入」为成员开放此客户端。业务角色由接入项目单独管理。</p>
+        {redirect && (
+          <IntegrationCheck key={redirect} issuer={issuer} client={client} redirect={redirect} />
+        )}
       </section>
     </Dialog>
   )

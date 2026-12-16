@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -41,7 +42,9 @@ func (s *Service) PasswordLogin(ctx context.Context, scope domain.Scope, flow, k
 	if e2 := s.CheckPassword(ctx, password, u.PasswordHash); e2 != nil {
 		if errors.Is(e2, domain.ErrUnauthenticated) {
 			// Never persist the submitted identifier or credentials. Audit failure cannot allow a login.
-			_ = s.Store.App(ctx, scope, true, func(tx ports.AppTx) error { return tx.Audit(audit(scope.ID(), u.ID, "login.password_failed", u.ID)) })
+			if err := s.Store.App(ctx, scope, true, func(tx ports.AppTx) error { return tx.Audit(audit(scope.ID(), u.ID, "login.password_failed", u.ID)) }); err != nil {
+				slog.WarnContext(ctx, "password failure audit not recorded", "event", "audit.write_failed")
+			}
 		}
 		return e2
 	}
@@ -491,6 +494,15 @@ func (s *Service) complete(ctx context.Context, scope domain.Scope, flow string,
 		u, e := authenticatedFlowUser(t, f, true)
 		if e != nil {
 			return e
+		}
+		if u.Risk && f.MFATime == 0 {
+			rule, e := t.Rule("", false)
+			if e != nil {
+				return e
+			}
+			if rule.Profile != "default" {
+				return domain.ErrForbidden
+			}
 		}
 		if (a.RequireMFA || client.System || u.TOTPSecret != "") && f.MFATime == 0 {
 			return domain.ErrUnauthenticated

@@ -1,8 +1,9 @@
-import { UserDirectory } from '../operations/UserTools'
+import { UserDirectory } from '../operations/UserDirectory'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAsync } from '../../shared/hooks/useAsync'
-import { useAppContext } from '../../app/appContext'
+import { JobCenter } from '../operations/JobCenter'
+import { useAppCapabilities, useAppContext } from '../../app/appContext'
 import { Button, IconButton } from '../../shared/components/Button'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { EmptyState, Loading } from '../../shared/components/States'
@@ -17,6 +18,8 @@ import { validUserQuery, lookupUsers } from './userLookup'
  * 禁止全量加载后客户端过滤。格式不符的输入在本地拦截并说明原因。
  */
 export function UsersTab() {
+  const { canMutate } = useAppCapabilities()
+  const [jobs, showJobs] = useState(false)
   const { app, userSearch, directory } = useAppContext()
   const [advanced, toggle] = useState(!!directory?.value)
   const [input, setInput] = useState(userSearch?.value ?? '')
@@ -47,26 +50,38 @@ export function UsersTab() {
         level={2}
         title="用户"
         sub={
-          advanced
-            ? '筛选风险账号、申诉与多因素认证状态，核对后再批量操作。'
-            : '按用户 ID、完整邮箱或 E.164 手机号精确查询；邮箱与手机号已脱敏展示。'
+          jobs
+            ? '复核高风险变更，管理后台统计任务。'
+            : advanced
+              ? '筛选风险账号、申诉与多因素认证状态，核对后再批量操作。'
+              : '按用户 ID、完整邮箱或 E.164 手机号精确查询；邮箱与手机号已脱敏展示。'
         }
         actions={
           <>
             <Button
-              aria-pressed={advanced}
+              aria-pressed={advanced && !jobs}
               onClick={() => {
                 directory?.save(null)
-                toggle(!advanced)
+                showJobs(false)
+                toggle(jobs || !advanced)
               }}
             >
-              {advanced ? '返回精确查询' : '筛选与批量管理'}
+              {advanced && !jobs ? '返回精确查询' : '筛选与批量管理'}
             </Button>
-            {!advanced && <IconButton icon="refresh" label="刷新列表" onClick={list.reload} />}
+            {canMutate && (
+              <Button aria-pressed={jobs} onClick={() => showJobs(!jobs)}>
+                {jobs ? '返回用户' : '复核与报表'}
+              </Button>
+            )}
+            {!jobs && !advanced && (
+              <IconButton icon="refresh" label="刷新列表" onClick={list.reload} />
+            )}
           </>
         }
       />
-      {advanced ? (
+      {jobs && canMutate ? (
+        <JobCenter key={app.id} />
+      ) : advanced ? (
         <UserDirectory key={app.id} changed={list.reload} />
       ) : (
         <>

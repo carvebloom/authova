@@ -1,27 +1,34 @@
 import { useState } from 'react'
-import * as api from '../../api/endpoints'
+import { apiFetch } from '../../api/client'
+import { endpoint } from '../operations/accountTypes'
 import type { AuditEvent } from '../../api/types'
-import { usePagedList } from '../../shared/hooks/usePagedList'
+import { useAsync } from '../../shared/hooks/useAsync'
 import { useAppContext } from '../../app/appContext'
 import { Button, IconButton } from '../../shared/components/Button'
 import { Dialog } from '../../shared/components/Dialog'
 import { CopyButton } from '../../shared/components/CopyButton'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { EmptyState, Loading } from '../../shared/components/States'
-import { LoadMore } from '../../shared/components/LoadMore'
+
 import { PageHeader } from '../../shared/components/PageHeader'
 import { formatTime, shortenId } from '../../shared/utils/format'
 import { auditActionLabel } from './auditLabels'
 
-/**
- * 审计日志：中文动作说明（附原 action），详情对话框含 reason/actor/subject 与复制。
- * 游标分页浏览；契约无服务端过滤，不做“当前页过滤冒充全量检索”。
- */
+const empty = { actor: '', subject: '', action: '', from: '', to: '' }
 export function AuditTab() {
   const { app } = useAppContext()
-  const list = usePagedList(`audit:${app.id}`, (cursor) =>
-    api.listAudit(app.id, { cursor, limit: 20 }),
+  const [filters, filter] = useState(empty)
+  const [draft, edit] = useState(empty)
+  const [pages, go] = useState<string[]>([])
+  const cursor = pages.at(-1) ?? ''
+  const state = useAsync(JSON.stringify([app.id, filters, cursor]), (signal) =>
+    apiFetch<{ items: AuditEvent[]; next_cursor: string }>(endpoint(app.id), {
+      signal,
+      query: { ...filters, view: 'audit', cursor },
+    }),
   )
+  const list = { ...state, items: state.data?.items ?? [] }
+  const next = state.data?.next_cursor
   const [detail, setDetail] = useState<AuditEvent | null>(null)
 
   return (
@@ -29,10 +36,56 @@ export function AuditTab() {
       <PageHeader
         level={2}
         title="审计日志"
-        sub="该应用上的管理操作记录；倒序游标浏览。"
+        sub="按操作或完整 ID 检索，按北京时间筛选日期，最新记录在前。"
         actions={<IconButton icon="refresh" label="刷新列表" onClick={list.reload} />}
       />
 
+      <form
+        className="panel ops-controls directory-filters audit-filters"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault()
+          go([])
+          filter(draft)
+          if (draft === filters) void list.reload()
+        }}
+      >
+        {(
+          [
+            ['action', '操作代码'],
+            ['actor', '操作者 ID'],
+            ['subject', '对象 ID'],
+            ['from', '开始日期'],
+            ['to', '结束日期'],
+          ] as const
+        ).map(([key, label]) => (
+          <label key={key}>
+            {label}
+            <input
+              className="input"
+              maxLength={128}
+              type={key === 'from' || key === 'to' ? 'date' : 'text'}
+              min={key === 'to' ? draft.from : undefined}
+              placeholder={key === 'action' ? '例如 session.create' : '精确匹配'}
+              value={draft[key]}
+              onChange={(e) => edit({ ...draft, [key]: e.target.value.trim() })}
+            />
+          </label>
+        ))}
+        <Button type="submit" variant="primary">
+          检索日志
+        </Button>
+        <Button
+          type="button"
+          onClick={() => {
+            edit(empty)
+            filter(empty)
+            go([])
+          }}
+        >
+          重置
+        </Button>
+      </form>
       {list.loading ? (
         <Loading />
       ) : list.error ? (
@@ -87,15 +140,17 @@ export function AuditTab() {
               </tbody>
             </table>
           </div>
-          {list.loadMoreError ? <ErrorNotice error={list.loadMoreError} /> : null}
-          <LoadMore
-            nextCursor={list.nextCursor}
-            loading={list.loadingMore}
-            onLoadMore={list.loadMore}
-          />
         </>
       )}
 
+      <div className="ops-controls">
+        {pages.length > 0 && <Button onClick={() => go(pages.slice(0, -1))}>上一页</Button>}
+        {next && (
+          <Button disabled={list.refreshing} onClick={() => go([...pages, next])}>
+            下一页
+          </Button>
+        )}
+      </div>
       <AuditDetailDialog event={detail} onClose={() => setDetail(null)} />
 
       <p className="field-hint section-gap">

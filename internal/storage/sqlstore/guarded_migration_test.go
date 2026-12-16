@@ -62,8 +62,9 @@ func (r *migrationAdmissionRows) Next(dest []driver.Value) error {
 }
 
 func TestGuardedMigrationApprovesOnlyExactSourceBeforeWrites(t *testing.T) {
+	const checksum = "e921cb53e87ff6afd71a8fcc2e664d7c24349f0bdfc299b846703cca20087050"
 	const previous = "92fffe90e6cbcfe93dd11b93beaa2d4c60289e25f9270318d1c38917dc0348c3"
-	const checksum = "3c0298657565ba7109fbc3b09d6731dacc2186dc53ba2a77d785990dcd0ea6dd"
+	const second = "3c0298657565ba7109fbc3b09d6731dacc2186dc53ba2a77d785990dcd0ea6dd"
 	for _, tc := range []struct {
 		name      string
 		target    int
@@ -75,26 +76,27 @@ func TestGuardedMigrationApprovesOnlyExactSourceBeforeWrites(t *testing.T) {
 		wantErr   string
 		wantWrite bool
 	}{
-		{name: "exact", target: 3, source: 2, current: checksum, count: 2, history: checksum, wantWrite: true},
-		{name: "wrong compiled target", target: 4, wantErr: "target must be"},
-		{name: "already applied", target: 3, source: 3, wantErr: "source version mismatch"},
-		{name: "dirty", target: 3, source: 2, dirty: 1, wantErr: "dirty migration"},
-		{name: "incomplete history", target: 3, source: 2, current: checksum, wantErr: "history count mismatch"},
-		{name: "history tampered", target: 3, source: 2, current: checksum, count: 2, history: "other", wantErr: "checksum mismatch"},
-		{name: "wrong current checksum", target: 3, source: 2, current: "other", count: 2, history: checksum, wantErr: "checksum mismatch"},
+		{name: "exact", target: 4, source: 3, current: checksum, count: 3, history: checksum, wantWrite: true},
+		{name: "wrong compiled target", target: 5, wantErr: "target must be"},
+		{name: "already applied", target: 4, source: 4, wantErr: "source version mismatch"},
+		{name: "dirty", target: 4, source: 3, dirty: 1, wantErr: "dirty migration"},
+		{name: "incomplete history", target: 4, source: 3, current: checksum, wantErr: "history count mismatch"},
+		{name: "history tampered", target: 4, source: 3, current: checksum, count: 3, history: "other", wantErr: "checksum mismatch"},
+		{name: "wrong current checksum", target: 4, source: 3, current: "other", count: 3, history: checksum, wantErr: "checksum mismatch"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &migrationAdmissionFixture{}
-			if tc.target == 3 {
+			if tc.target == 4 {
 				f.want = []migrationRead{
 					{"SELECT GET_LOCK(", []driver.Value{int64(1)}},
 					{"SELECT COUNT(*) FROM information_schema.tables", []driver.Value{int64(1)}},
 					{"SELECT version,dirty,checksum FROM authova_schema", []driver.Value{tc.source, tc.dirty, tc.current}},
 				}
-				if tc.source == 2 && tc.dirty == 0 {
+				if tc.source == 3 && tc.dirty == 0 {
 					f.want = append(f.want, migrationRead{"SELECT COUNT(*) FROM authova_migration_history", []driver.Value{tc.count}})
-					if tc.count == 2 {
+					if tc.count == 3 {
 						f.want = append(f.want, migrationRead{"SELECT checksum FROM authova_migration_history WHERE version=?", []driver.Value{previous}})
+						f.want = append(f.want, migrationRead{"SELECT checksum FROM authova_migration_history WHERE version=?", []driver.Value{second}})
 						f.want = append(f.want, migrationRead{"SELECT checksum FROM authova_migration_history WHERE version=?", []driver.Value{tc.history}})
 					}
 				}
@@ -106,7 +108,7 @@ func TestGuardedMigrationApprovesOnlyExactSourceBeforeWrites(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer db.Close()
-			err = (&Store{db: db, dialect: "mysql"}).MigrateFrom(context.Background(), 2, tc.target)
+			err = (&Store{db: db, dialect: "mysql"}).MigrateFrom(context.Background(), 3, tc.target)
 			if f.lock || f.reads != len(f.want) {
 				t.Fatalf("query count or lock state wrong: read %d of %d, locked %t", f.reads, len(f.want), f.lock)
 			}

@@ -96,6 +96,16 @@ func run() error {
 	if e != nil {
 		return e
 	}
+	if command == "check-operations" {
+		if len(os.Args) != 3 {
+			return errors.New("expected one app ID")
+		}
+		if err := store.VerifyOperations(ctx, os.Args[2]); err != nil {
+			return err
+		}
+		_, err := fmt.Fprintln(os.Stdout, `{"schema":"authova-operation-check/v1","result":"PASS"}`)
+		return err
+	}
 	if command == "schema-check" {
 		_, e = fmt.Fprintln(os.Stdout, "{\"schema\":\"authova-runtime-schema/v1\",\"result\":\"PASS\"}")
 		return e
@@ -198,7 +208,9 @@ func run() error {
 		runCtx, cancel := context.WithCancel(ctx)
 		done := make(chan struct{})
 		go func() { defer close(done); service.RunBanExpiry(runCtx) }()
-		defer func() { cancel(); <-done }()
+		reports := make(chan struct{})
+		go func() { defer close(reports); service.RunReports(runCtx) }()
+		defer func() { cancel(); <-done; <-reports }()
 	}
 	if command == "worker" {
 		stopPoll := metrics.PollOutbox(ctx, store.OutboxStats)
@@ -217,7 +229,7 @@ func run() error {
 		return worker.Run(ctx)
 	}
 	if command != "serve" && command != "all" {
-		return errors.New("command must be serve, all, worker, migrate, bootstrap, recover-operator-password, recover-operator, quarantine-agents, quarantine-identities, recover-user, release-recovered-app, cleanup, rewrap, or version")
+		return errors.New("command must be serve, all, worker, migrate, bootstrap, recover-operator-password, recover-operator, quarantine-agents, quarantine-identities, recover-user, release-recovered-app, cleanup, rewrap, schema-check, check-operations, or version")
 	}
 	var limiter transport.Limiter
 	if c.Valkey.Address != "" {

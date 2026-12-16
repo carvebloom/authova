@@ -1837,5 +1837,206 @@
       "created_at",
       "event_id"
     ]
+  },
+  "audit_search": {
+    "columns": {
+      "action_key": {
+        "type": "varchar(36)",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "actor_key": {
+        "type": "varchar(36)",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "app_id": {
+        "type": "varchar(36)",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "created_at": {
+        "type": "bigint",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "event_id": {
+        "type": "varchar(36)",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "subject_key": {
+        "type": "varchar(36)",
+        "default": "",
+        "generated": "",
+        "null": false
+      }
+    },
+    "primary_key": [
+      "app_id",
+      "event_id"
+    ],
+    "checks": {},
+    "indexes": [
+      {
+        "name": "audit_search_actor_idx",
+        "columns": [
+          "app_id",
+          "actor_key",
+          "created_at",
+          "event_id"
+        ]
+      },
+      {
+        "name": "audit_search_subject_idx",
+        "columns": [
+          "app_id",
+          "subject_key",
+          "created_at",
+          "event_id"
+        ]
+      },
+      {
+        "name": "audit_search_action_idx",
+        "columns": [
+          "app_id",
+          "action_key",
+          "created_at",
+          "event_id"
+        ]
+      }
+    ],
+    "foreign_keys": [
+      {
+        "name": "audit_search_event_fk",
+        "columns": [
+          "app_id",
+          "event_id"
+        ],
+        "table": "audit_events",
+        "references": [
+          "app_id",
+          "id"
+        ],
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION"
+      }
+    ]
+  },
+  "operation_work": {
+    "columns": {
+      "app_id": {
+        "type": "varchar(36)",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "expires_at": {
+        "type": "bigint",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "id": {
+        "type": "varchar(36)",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "kind": {
+        "type": "varchar(24)",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "payload": {
+        "type": "longblob",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "revision": {
+        "type": "bigint",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "state": {
+        "type": "varchar(16)",
+        "default": "",
+        "generated": "",
+        "null": false
+      }
+    },
+    "primary_key": [
+      "app_id",
+      "id"
+    ],
+    "checks": {},
+    "indexes": [
+      {
+        "name": "work_pending_idx",
+        "columns": [
+          "state",
+          "app_id",
+          "id"
+        ]
+      },
+      {
+        "name": "work_expiry_idx",
+        "columns": [
+          "app_id",
+          "expires_at",
+          "id"
+        ]
+      }
+    ],
+    "foreign_keys": []
+  },
+  "operation_rules": {
+    "columns": {
+      "app_id": {
+        "type": "varchar(36)",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "expires_at": {
+        "type": "bigint",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "principal": {
+        "type": "varchar(36)",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "profile": {
+        "type": "varchar(24)",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "revision": {
+        "type": "bigint",
+        "default": "",
+        "generated": "",
+        "null": false
+      }
+    },
+    "primary_key": [
+      "app_id",
+      "principal"
+    ],
+    "checks": {},
+    "indexes": [],
+    "foreign_keys": []
   }
 }

@@ -241,3 +241,33 @@
     width: 100%;
   }
 }
+
+.audit-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+.audit-filters .input {
+  width: 100%;
+  min-width: 0;
+}
+.audit-filters label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.work-review {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.ops summary {
+  cursor: pointer;
+  line-height: 1.6;
+}
+.ops details[open] > summary {
+  margin-bottom: 10px;
+}
+.ops .work-review details[open] {
+  max-height: 220px;
+  overflow: auto;
+}

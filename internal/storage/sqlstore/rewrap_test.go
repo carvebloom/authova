@@ -128,6 +128,9 @@ func TestKeyRotationRehearsal(t *testing.T) {
 				if e := tx.Consent("user1", "client", []string{"openid"}); e != nil {
 					return e
 				}
+				if e := tx.SaveWork(ports.Work{ID: "test-work", Kind: "export", State: "queued", Expires: time.Now().Add(time.Hour).Unix(), Payload: []byte(`{"id":"test-work","revision":1}`)}); e != nil {
+					return e
+				}
 				if e := tx.Audit(domain.Audit{ID: "audit", AppID: "app", ActorID: "user1", Action: "fixture", CreatedAt: time.Now()}); e != nil {
 					return e
 				}
@@ -182,7 +185,7 @@ func TestKeyRotationRehearsal(t *testing.T) {
 						}
 						for _, v := range items {
 							purpose := app + ":" + spec.kind
-							if table == "passkeys" || table == "passkey_ceremonies" || strings.HasPrefix(spec.kind, "agent") {
+							if table == "operation_work" || table == "passkeys" || table == "passkey_ceremonies" || strings.HasPrefix(spec.kind, "agent") {
 								purpose += ":" + v.keys[0]
 							}
 							if table == "platform_idempotency" {
