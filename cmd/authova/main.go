@@ -130,7 +130,7 @@ func run() error {
 		if e = privateInput(&input); e != nil || input.Confirm != "disable_all_agents" {
 			return errors.New("quarantine-agents requires JSON reason and confirm=disable_all_agents; stop all writers and isolate ingress first")
 		}
-		report, err := service.QuarantineRecoveredAgents(ctx, input.Reason)
+		report, err := service.Recovery().QuarantineRecoveredAgents(ctx, input.Reason)
 		if err != nil {
 			slog.Error("Agent quarantine incomplete; keep ingress isolated and rerun after reconciliation", "completed", report)
 			return err
@@ -149,7 +149,7 @@ func run() error {
 		if len(os.Args) != 2 || privateInput(&input) != nil || input.Confirm != "reset_password_keep_mfa" {
 			return errors.New("password recovery requires confirmed private input on stdin")
 		}
-		return service.RecoverOperatorPassword(ctx, input.ID, input.Email, input.Password, input.Code, input.Reason)
+		return service.Recovery().RecoverOperatorPassword(ctx, input.ID, input.Email, input.Password, input.Code, input.Reason)
 	}
 	if command == "bootstrap" || command == "recover-operator" {
 		var input struct {
@@ -163,14 +163,14 @@ func run() error {
 			return errors.New("bootstrap requires JSON from stdin")
 		}
 		if command == "bootstrap" {
-			e = service.Bootstrap(ctx, input.Email, input.Password, input.TOTPSecret)
+			e = service.Platform().Bootstrap(ctx, input.Email, input.Password, input.TOTPSecret)
 		} else if input.Role != "" || input.Reason != "" || input.Confirm != "" {
 			if input.Confirm != "operator_identity_and_role_verified" {
 				return errors.New("operator recovery requires explicit identity and role approval")
 			}
-			e = service.RecoverApprovedOperator(ctx, input.Email, input.Password, input.TOTPSecret, application.OperatorRecoveryApproval{Role: input.Role, Reason: input.Reason})
+			e = service.Recovery().RecoverApprovedOperator(ctx, input.Email, input.Password, input.TOTPSecret, application.OperatorRecoveryApproval{Role: input.Role, Reason: input.Reason})
 		} else {
-			e = service.RecoverOperator(ctx, input.Email, input.Password, input.TOTPSecret)
+			e = service.Recovery().RecoverOperator(ctx, input.Email, input.Password, input.TOTPSecret)
 		}
 		if e != nil {
 			return e

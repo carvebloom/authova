@@ -22,3 +22,23 @@ unknown-write outcomes and include secret-canary plus useful-diagnostic regressi
 
 New server deployments follow the organization MySQL-first v1 decision; see
 [database defaults, compatibility and acceptance](docs/mysql-first.md).
+
+## Application boundaries
+
+Wire dependencies in `internal/application/modules.go` and keep use cases on the
+smallest service that owns the operation. A module may use a narrow capability
+from the current transaction. Only the transaction owner opens or completes it.
+Do not pass an entire `Service` to a new use case just to access one dependency.
+
+| Operation | Entry point | Invariant |
+| --- | --- | --- |
+| Platform administrator login and changes | `Platform()` | Keep platform sessions separate from application user sessions. |
+| Offline recovery | `Recovery()` via `cmd/authova` | Count only confirmed pages. An unknown commit stops the operation without advancing the cursor. |
+| Passkey registration and login | `Passkeys()` | Read the snapshot first, verify outside the transaction, then lock and revalidate before consuming the ceremony. |
+| External identity callbacks | `Authentication().FinishFederation` | Consume state once before upstream I/O. Recheck current policy and the connection version before binding. |
+| Account security pages | `Sessions()` | The transport projects only public fields from the internal read model. |
+
+Keep request parsing, HTTP error mapping and rendering in `internal/transport`.
+Route access mode and method restrictions for OIDC live together in
+`internal/protocol/provider.go`. Test changes to these policies alongside
+their rejection paths. Run the [quality and MySQL gates](TESTING.md).

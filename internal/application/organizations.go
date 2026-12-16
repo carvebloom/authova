@@ -18,7 +18,7 @@ type OrganizationResult struct {
 }
 
 func (s OrganizationsService) CreateOrganization(ctx context.Context, token, name, slug, key, reason string) (result OrganizationResult, err error) {
-	actor, e := s.deps.Operator(ctx, token, true)
+	actor, e := s.platform.Operator(ctx, token, true)
 	if e != nil {
 		return result, e
 	}
@@ -82,7 +82,7 @@ func (s OrganizationsService) ManageOrganization(ctx context.Context, token, id 
 	if strings.Count(token, ".") == 2 {
 		return domain.ErrForbidden
 	}
-	actor, e := s.deps.Operator(ctx, token, write)
+	actor, e := s.platform.Operator(ctx, token, write)
 	if e != nil {
 		return e
 	}

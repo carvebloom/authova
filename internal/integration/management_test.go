@@ -91,7 +91,7 @@ func (f *fixture) managementTokenWithScopes(scopes string) string {
 func (f *fixture) managementChecks(t *testing.T) {
 	ctx := context.Background()
 	token := f.managementToken()
-	operator, e := f.service.Operator(ctx, token, false)
+	operator, e := f.service.Platform().Operator(ctx, token, false)
 	if e != nil || operator.AppID != f.app1.ID || operator.Role != "owner" {
 		t.Fatal("App management principal invalid", e)
 	}
@@ -115,7 +115,7 @@ func (f *fixture) managementChecks(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e = f.service.Operator(ctx, token, false); e == nil {
+	if _, e = f.service.Platform().Operator(ctx, token, false); e == nil {
 		t.Fatal("removed admin grant remains authorized")
 	}
 }

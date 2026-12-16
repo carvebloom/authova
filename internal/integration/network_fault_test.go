@@ -115,7 +115,7 @@ func TestRealDatabaseNetworkFailure(t *testing.T) {
 			if status != 503 || strings.Contains(string(body), `"active":true`) {
 				t.Fatal("network outage produced a reliable authorization decision", status)
 			}
-			if _, err := f.service.Operator(context.Background(), f.operatorToken, false); err == nil {
+			if _, err := f.service.Platform().Operator(context.Background(), f.operatorToken, false); err == nil {
 				t.Fatal("management authorized during a network outage")
 			}
 			proxy.cut(false)

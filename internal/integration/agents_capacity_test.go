@@ -78,7 +78,7 @@ func TestAgentCapacityHTTP(t *testing.T) {
 	if err = f.store.Platform(ctx, true, func(tx ports.PlatformTx) error { return tx.PutOperator(owner) }); err != nil {
 		t.Fatal(err)
 	}
-	f.operatorToken, _, _, err = f.service.LoginOperator(ctx, owner.Email, password, secure.TOTP(secret, time.Now().Unix()/30))
+	f.operatorToken, _, _, err = f.service.Platform().LoginOperator(ctx, owner.Email, password, secure.TOTP(secret, time.Now().Unix()/30))
 	if err != nil {
 		t.Fatal(err)
 	}

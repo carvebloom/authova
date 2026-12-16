@@ -172,19 +172,19 @@ func (f *fixture) setPasskeyPolicy(t *testing.T, fn func(*domain.App)) {
 func (f *fixture) enroll(t *testing.T, handle string, a *signedAuthenticator) domain.Passkey {
 	t.Helper()
 	ctx := context.Background()
-	id, options, e := f.service.BeginPasskeyRegistration(ctx, f.scope1, handle, "", "My device", "")
+	id, options, e := f.service.Passkeys().BeginPasskeyRegistration(ctx, f.scope1, handle, "", "My device", "")
 	if e != nil {
 		t.Fatal(e)
 	}
 	bad := a.register(t, options, "https://attacker.invalid")
-	if e = f.service.FinishPasskeyRegistration(ctx, f.scope1, handle, "", id, bad); e == nil {
+	if e = f.service.Passkeys().FinishPasskeyRegistration(ctx, f.scope1, handle, "", id, bad); e == nil {
 		t.Fatal("foreign origin accepted")
 	}
 	proof := a.register(t, options, a.origin)
-	if e = f.service.FinishPasskeyRegistration(ctx, f.scope1, handle, "", id, proof); e != nil {
+	if e = f.service.Passkeys().FinishPasskeyRegistration(ctx, f.scope1, handle, "", id, proof); e != nil {
 		t.Fatal(e)
 	}
-	if e = f.service.FinishPasskeyRegistration(ctx, f.scope1, handle, "", id, proof); e == nil {
+	if e = f.service.Passkeys().FinishPasskeyRegistration(ctx, f.scope1, handle, "", id, proof); e == nil {
 		t.Fatal("registration replay accepted")
 	}
 	var keys []domain.Passkey
@@ -209,12 +209,12 @@ func TestPasskeyLifecycle(t *testing.T) {
 				auth := newAuthenticator(t, f.service.BaseURL)
 				key := f.enroll(t, handle, auth)
 				flow := f.securityFlow(t, "authorize")
-				id, options, e := f.service.BeginPasskeyLogin(ctx, f.scope1, flow.ID)
+				id, options, e := f.service.Passkeys().BeginPasskeyLogin(ctx, f.scope1, flow.ID)
 				if e != nil {
 					t.Fatal(e)
 				}
 				for _, proof := range [][]byte{auth.assert(t, options, 1, false, auth.origin, auth.handle), auth.assert(t, options, 1, true, "https://evil.invalid", auth.handle), auth.assert(t, options, 1, true, auth.origin, []byte("foreign-user"))} {
-					if e = f.service.FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, proof); e == nil {
+					if e = f.service.Passkeys().FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, proof); e == nil {
 						t.Fatal("invalid assertion accepted")
 					}
 				}
@@ -232,15 +232,15 @@ func TestPasskeyLifecycle(t *testing.T) {
 				response["signature"] = b64(signature)
 				badSignature, _ := json.Marshal(damaged)
 				for _, invalid := range [][]byte{auth.assert(t, map[string]any{"publicKey": wrongChallenge}, 1, true, auth.origin, auth.handle), auth.assert(t, map[string]any{"publicKey": wrongRP}, 1, true, auth.origin, auth.handle), badSignature} {
-					if e = f.service.FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, invalid); e == nil {
+					if e = f.service.Passkeys().FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, invalid); e == nil {
 						t.Fatal("challenge/RP/signature mismatch accepted")
 					}
 				}
 				proof := auth.assert(t, options, 1, true, auth.origin, auth.handle)
-				if e = f.service.FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, proof); e != nil {
+				if e = f.service.Passkeys().FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, proof); e != nil {
 					t.Fatal(e)
 				}
-				if e = f.service.FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, proof); e == nil {
+				if e = f.service.Passkeys().FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, proof); e == nil {
 					t.Fatal("login replay accepted")
 				}
 				if _, e = f.service.Sessions().Complete(ctx, f.scope1, flow.ID); e != nil {
@@ -250,7 +250,7 @@ func TestPasskeyLifecycle(t *testing.T) {
 					t.Fatal("cross App key lookup", e)
 				}
 				// A valid App 1 assertion cannot complete any ceremony in App 2.
-				if e = f.service.FinishPasskeyLogin(ctx, f.scope2, flow.ID, id, proof); e == nil {
+				if e = f.service.Passkeys().FinishPasskeyLogin(ctx, f.scope2, flow.ID, id, proof); e == nil {
 					t.Fatal("cross App assertion accepted")
 				}
 
@@ -262,24 +262,24 @@ func TestPasskeyLifecycle(t *testing.T) {
 				if e = f.store.App(ctx, f.scope2, true, func(tx ports.AppTx) error { return tx.PutFlow(foreign) }); e != nil {
 					t.Fatal(e)
 				}
-				fid, fopts, e := f.service.BeginPasskeyLogin(ctx, f.scope2, foreign.ID)
+				fid, fopts, e := f.service.Passkeys().BeginPasskeyLogin(ctx, f.scope2, foreign.ID)
 				if e != nil {
 					t.Fatal(e)
 				}
-				if e = f.service.FinishPasskeyLogin(ctx, f.scope2, foreign.ID, fid, auth.assert(t, fopts, 2, true, auth.origin, auth.handle)); e == nil {
+				if e = f.service.Passkeys().FinishPasskeyLogin(ctx, f.scope2, foreign.ID, fid, auth.assert(t, fopts, 2, true, auth.origin, auth.handle)); e == nil {
 					t.Fatal("App1 credential resolved inside valid App2 ceremony")
 				}
 				clone := f.securityFlow(t, "authorize")
-				cid, copts, e := f.service.BeginPasskeyLogin(ctx, f.scope1, clone.ID)
+				cid, copts, e := f.service.Passkeys().BeginPasskeyLogin(ctx, f.scope1, clone.ID)
 				if e != nil {
 					t.Fatal(e)
 				}
-				if e = f.service.FinishPasskeyLogin(ctx, f.scope1, clone.ID, cid, auth.assert(t, copts, 1, true, auth.origin, auth.handle)); e == nil {
+				if e = f.service.Passkeys().FinishPasskeyLogin(ctx, f.scope1, clone.ID, cid, auth.assert(t, copts, 1, true, auth.origin, auth.handle)); e == nil {
 					t.Fatal("non-increasing counter accepted")
 				}
 				// Concurrent completion is single-use even when cryptographic checks race.
 				concurrent := f.securityFlow(t, "authorize")
-				rid, ropts, e := f.service.BeginPasskeyLogin(ctx, f.scope1, concurrent.ID)
+				rid, ropts, e := f.service.Passkeys().BeginPasskeyLogin(ctx, f.scope1, concurrent.ID)
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -287,7 +287,7 @@ func TestPasskeyLifecycle(t *testing.T) {
 				var wg sync.WaitGroup
 				results := make(chan error, 2)
 				for range 2 {
-					wg.Go(func() { results <- f.service.FinishPasskeyLogin(ctx, f.scope1, concurrent.ID, rid, signed) })
+					wg.Go(func() { results <- f.service.Passkeys().FinishPasskeyLogin(ctx, f.scope1, concurrent.ID, rid, signed) })
 				}
 				wg.Wait()
 				close(results)
@@ -324,13 +324,13 @@ func TestPasskeyLifecycle(t *testing.T) {
 				auth := newAuthenticator(t, f.service.BaseURL)
 				key := f.enroll(t, handle, auth)
 				flow := f.securityFlow(t, "authorize")
-				id, opts, e := f.service.BeginPasskeyLogin(ctx, f.scope1, flow.ID)
+				id, opts, e := f.service.Passkeys().BeginPasskeyLogin(ctx, f.scope1, flow.ID)
 				if e != nil {
 					t.Fatal(e)
 				}
 				proof := auth.assert(t, opts, 1, true, auth.origin, auth.handle)
 				f.setPasskeyPolicy(t, func(a *domain.App) { p := a.AuthenticationPolicy(); p.PasskeyEnabled = false; a.Policy = &p })
-				if e = f.service.FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, proof); e == nil {
+				if e = f.service.Passkeys().FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, proof); e == nil {
 					t.Fatal("disabled policy accepted")
 				}
 				f.setPasskeyPolicy(t, func(a *domain.App) {
@@ -339,7 +339,7 @@ func TestPasskeyLifecycle(t *testing.T) {
 					a.Policy = &p
 					a.RequireMFA = true
 				})
-				if e = f.service.FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, proof); e != nil {
+				if e = f.service.Passkeys().FinishPasskeyLogin(ctx, f.scope1, flow.ID, id, proof); e != nil {
 					t.Fatal(e)
 				}
 				if _, e = f.service.Sessions().Complete(ctx, f.scope1, flow.ID); e == nil {
@@ -354,24 +354,24 @@ func TestPasskeyLifecycle(t *testing.T) {
 					p.FederationEnabled = false
 					a.Policy = &p
 				})
-				if e = f.service.DeletePasskey(ctx, f.scope1, handle, key.ID, 2, true, true); !errors.Is(e, domain.ErrConflict) {
+				if e = f.service.Passkeys().DeletePasskey(ctx, f.scope1, handle, key.ID, 2, true, true); !errors.Is(e, domain.ErrConflict) {
 					t.Fatal("last method deleted", e)
 				}
 				f.setPasskeyPolicy(t, func(a *domain.App) { p := a.AuthenticationPolicy(); p.PasswordLoginEnabled = true; a.Policy = &p })
-				if e = f.service.DeletePasskey(ctx, f.scope1, handle, key.ID, 1, true, true); !errors.Is(e, domain.ErrConflict) {
+				if e = f.service.Passkeys().DeletePasskey(ctx, f.scope1, handle, key.ID, 1, true, true); !errors.Is(e, domain.ErrConflict) {
 					t.Fatal("stale deletion", e)
 				}
 
-				pendingID, pendingOptions, e := f.service.BeginPasskeyRegistration(ctx, f.scope1, handle, "", "Pending device", "")
+				pendingID, pendingOptions, e := f.service.Passkeys().BeginPasskeyRegistration(ctx, f.scope1, handle, "", "Pending device", "")
 				if e != nil {
 					t.Fatal(e)
 				}
-				if e = f.service.DeletePasskey(ctx, f.scope1, handle, key.ID, 2, true, true); e != nil {
+				if e = f.service.Passkeys().DeletePasskey(ctx, f.scope1, handle, key.ID, 2, true, true); e != nil {
 					t.Fatal(e)
 				}
 
 				another := newAuthenticator(t, auth.origin)
-				if e = f.service.FinishPasskeyRegistration(ctx, f.scope1, handle, "", pendingID, another.register(t, pendingOptions, auth.origin)); e == nil {
+				if e = f.service.Passkeys().FinishPasskeyRegistration(ctx, f.scope1, handle, "", pendingID, another.register(t, pendingOptions, auth.origin)); e == nil {
 					t.Fatal("outstanding registration survived epoch revocation")
 				}
 				if e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
@@ -399,11 +399,11 @@ func TestPasskeyLifecycle(t *testing.T) {
 					t.Fatal(e)
 				}
 				auth := newAuthenticator(t, f.service.BaseURL)
-				id, options, e := f.service.BeginPasskeyRegistration(ctx, f.scope1, "", flow.ID, "My device", "New user")
+				id, options, e := f.service.Passkeys().BeginPasskeyRegistration(ctx, f.scope1, "", flow.ID, "My device", "New user")
 				if e != nil {
 					t.Fatal(e)
 				}
-				if e = f.service.FinishPasskeyRegistration(ctx, f.scope1, "", flow.ID, id, auth.register(t, options, auth.origin)); e != nil {
+				if e = f.service.Passkeys().FinishPasskeyRegistration(ctx, f.scope1, "", flow.ID, id, auth.register(t, options, auth.origin)); e != nil {
 					t.Fatal(e)
 				}
 				handle, e := f.service.Sessions().Complete(ctx, f.scope1, flow.ID)

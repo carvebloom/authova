@@ -30,10 +30,10 @@ func TestAgentRecoveryQuarantine(t *testing.T) {
 		other := *f
 		other.app1, other.scope1, other.user1 = f.app2, f.scope2, f.user2
 		otherAgent, _ := acceptanceAgent(t, &other)
-		if _, err := f.service.QuarantineRecoveredAgents(context.Background(), ""); !errors.Is(err, domain.ErrInvalid) {
+		if _, err := f.service.Recovery().QuarantineRecoveredAgents(context.Background(), ""); !errors.Is(err, domain.ErrInvalid) {
 			t.Fatal("missing recovery reason accepted", err)
 		}
-		report, err := f.service.QuarantineAppAgents(context.Background(), f.scope1, "actual local restore rehearsal")
+		report, err := f.service.Recovery().QuarantineAppAgents(context.Background(), f.scope1, "actual local restore rehearsal")
 		if err != nil || report.AgentsDisabled != 1 || report.InstallationsClosed != 1 || report.CredentialsCleared != 1 || report.GrantsRevoked != 2 {
 			t.Fatal("incomplete quarantine", report, err)
 		}
@@ -46,7 +46,7 @@ func TestAgentRecoveryQuarantine(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.service.QuarantineAppAgents(context.Background(), f.scope2, "independently quarantine the second App"); err != nil {
+		if _, err := f.service.Recovery().QuarantineAppAgents(context.Background(), f.scope2, "independently quarantine the second App"); err != nil {
 			t.Fatal(err)
 		}
 		requireActive(t, f, delegated.Access, false)
@@ -78,7 +78,7 @@ func TestAgentRecoveryQuarantine(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		repeated, err := f.service.QuarantineAppAgents(context.Background(), f.scope1, "repeat completed local restore quarantine")
+		repeated, err := f.service.Recovery().QuarantineAppAgents(context.Background(), f.scope1, "repeat completed local restore quarantine")
 		if err != nil || repeated.AgentsDisabled+repeated.InstallationsClosed+repeated.GrantsRevoked+repeated.CredentialsCleared != 0 {
 			t.Fatal("quarantine was not idempotent", repeated, err)
 		}
@@ -152,7 +152,7 @@ func TestAgentRecoveryQuarantineAtomicity(t *testing.T) {
 		a, i := acceptanceAgent(t, f)
 		out := recoveryCredentialFrom(t, f, issueDelegated(t, f, a, i))
 		f.service.Store = quarantineAuditFailureStore{Store: f.store}
-		report, err := f.service.QuarantineAppAgents(context.Background(), f.scope1, "forced audit failure")
+		report, err := f.service.Recovery().QuarantineAppAgents(context.Background(), f.scope1, "forced audit failure")
 		f.service.Store = f.store
 		if !errors.Is(err, domain.ErrUnavailable) || report.AgentsDisabled != 0 {
 			t.Fatal("failed quarantine reported success", report, err)
@@ -170,7 +170,7 @@ func TestAgentRecoveryQuarantineInterruptedDrain(t *testing.T) {
 		a, i := acceptanceAgent(t, f)
 		before := recoveryCredentialFrom(t, f, issueDelegated(t, f, a, i))
 		f.service.Store = quarantineAuditFailureStore{Store: f.store, action: "agent.installation.update"}
-		partial, err := f.service.QuarantineAppAgents(context.Background(), f.scope1, "interrupt after committed fence")
+		partial, err := f.service.Recovery().QuarantineAppAgents(context.Background(), f.scope1, "interrupt after committed fence")
 		f.service.Store = f.store
 		if !errors.Is(err, domain.ErrUnavailable) || partial.AgentsDisabled != 1 || partial.CredentialsCleared != 1 || partial.InstallationsClosed != 0 || partial.GrantsRevoked != 0 {
 			t.Fatal("interrupted drain did not preserve its committed fence", partial, err)
@@ -180,7 +180,7 @@ func TestAgentRecoveryQuarantineInterruptedDrain(t *testing.T) {
 		if status != 401 {
 			t.Fatal("interrupted drain left old credential usable", status)
 		}
-		finished, err := f.service.QuarantineAppAgents(context.Background(), f.scope1, "resume bounded drain after reconciliation")
+		finished, err := f.service.Recovery().QuarantineAppAgents(context.Background(), f.scope1, "resume bounded drain after reconciliation")
 		if err != nil || finished.AgentsDisabled != 0 || finished.CredentialsCleared != 0 || finished.InstallationsClosed != 1 || finished.GrantsRevoked != 2 {
 			t.Fatal("fenced drain could not resume", finished, err)
 		}
@@ -199,7 +199,7 @@ func TestAgentRecoveryQuarantinePagination(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		report, err := f.service.QuarantineAppAgents(context.Background(), f.scope1, "complete more than one installation/grant page")
+		report, err := f.service.Recovery().QuarantineAppAgents(context.Background(), f.scope1, "complete more than one installation/grant page")
 		if err != nil || report.InstallationsClosed != 102 || report.GrantsRevoked != 102 {
 			t.Fatal("quarantine missed a page", report, err)
 		}

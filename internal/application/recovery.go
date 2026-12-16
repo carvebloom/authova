@@ -16,29 +16,29 @@ type OperatorRecoveryApproval struct {
 	Reason string
 }
 
-func (s *Service) RecoverOperator(ctx context.Context, email, password, secret string) error {
+func (s RecoveryService) RecoverOperator(ctx context.Context, email, password, secret string) error {
 	return s.recoverOperator(ctx, email, password, secret, nil)
 }
 
 // RecoverApprovedOperator requires explicit approval of identity AND authority.
 // A restored operator role is not used as proof of its current authorization.
-func (s *Service) RecoverApprovedOperator(ctx context.Context, email, password, secret string, approval OperatorRecoveryApproval) error {
+func (s RecoveryService) RecoverApprovedOperator(ctx context.Context, email, password, secret string, approval OperatorRecoveryApproval) error {
 	if !ValidReason(approval.Reason) || !slices.Contains([]string{"owner", "admin", "auditor"}, approval.Role) {
 		return domain.ErrInvalid
 	}
 	return s.recoverOperator(ctx, email, password, secret, &approval)
 }
 
-func (s *Service) recoverOperator(ctx context.Context, email, password, secret string, approval *OperatorRecoveryApproval) error {
+func (s RecoveryService) recoverOperator(ctx context.Context, email, password, secret string, approval *OperatorRecoveryApproval) error {
 	email, e := secure.Normalize("email", email)
 	if e != nil || !secure.ValidTOTPSecret(secret) {
 		return domain.ErrInvalid
 	}
-	hash, e := s.HashPassword(ctx, password)
+	hash, e := s.deps.HashPassword(ctx, password)
 	if e != nil {
 		return e
 	}
-	return s.Store.Platform(ctx, true, func(t ports.PlatformTx) error {
+	return s.store.Platform(ctx, true, func(t ports.PlatformTx) error {
 		operator, e := t.OperatorByEmail(email)
 		if e != nil {
 			return e
@@ -71,16 +71,16 @@ func (s *Service) recoverOperator(ctx context.Context, email, password, secret s
 
 // RecoverOperatorPassword is local-only. It cannot select a new authenticator,
 // reactivate a disabled identity, change a role, or reset the replay counter.
-func (s *Service) RecoverOperatorPassword(ctx context.Context, id, email, password, code, reason string) error {
+func (s RecoveryService) RecoverOperatorPassword(ctx context.Context, id, email, password, code, reason string) error {
 	email, err := secure.Normalize("email", email)
 	if err != nil || id == "" || !ValidReason(reason) || len(code) != 6 {
 		return domain.ErrInvalid
 	}
-	hash, err := s.HashPassword(ctx, password)
+	hash, err := s.deps.HashPassword(ctx, password)
 	if err != nil {
 		return err
 	}
-	return s.Store.Platform(ctx, true, func(t ports.PlatformTx) error {
+	return s.store.Platform(ctx, true, func(t ports.PlatformTx) error {
 		operator, e := t.Operator(id, true)
 		if e != nil {
 			return e
@@ -88,7 +88,7 @@ func (s *Service) RecoverOperatorPassword(ctx context.Context, id, email, passwo
 		if operator.Email != email || operator.AppID != "" || operator.Status != "active" || !secure.ValidTOTPSecret(operator.TOTP) {
 			return domain.ErrForbidden
 		}
-		step, ok := secure.VerifyTOTP(operator.TOTP, code, operator.TOTPLast, s.Now())
+		step, ok := secure.VerifyTOTP(operator.TOTP, code, operator.TOTPLast, s.deps.Now())
 		if !ok {
 			return domain.ErrUnauthenticated
 		}

@@ -15,7 +15,7 @@ type appStore interface {
 }
 type tenantStore interface {
 	appStore
-	Platform(context.Context, bool, func(ports.PlatformTx) error) error
+	platformStore
 }
 type clock interface{ Now() time.Time }
 type proofTools interface {
@@ -80,19 +80,19 @@ func (s *Service) Reporting() ReportingService {
 
 type organizationTools interface {
 	clock
-	Operator(context.Context, string, bool) (domain.Operator, error)
 	ManagementClient(domain.App) domain.Client
 	NewSigningKey(string) (domain.SigningKey, error)
 }
 type OrganizationsService struct {
-	deps    organizationTools
-	store   tenantStore
-	vault   interface{ Digest(string, string) string }
-	baseURL string
+	platform PlatformService
+	deps     organizationTools
+	store    tenantStore
+	vault    interface{ Digest(string, string) string }
+	baseURL  string
 }
 
 func (s *Service) Organizations() OrganizationsService {
-	return OrganizationsService{deps: s, store: s.Store, vault: s.Vault, baseURL: s.BaseURL}
+	return OrganizationsService{platform: s.Platform(), deps: s, store: s.Store, vault: s.Vault, baseURL: s.BaseURL}
 }
 
 type agentTools interface {
@@ -105,3 +105,53 @@ type AgentsService struct {
 }
 
 func (s *Service) Agents() AgentsService { return AgentsService{deps: s, insecure: s.Insecure} }
+
+type platformStore interface {
+	Platform(context.Context, bool, func(ports.PlatformTx) error) error
+}
+type platformTools interface {
+	clock
+	CheckPassword(context.Context, string, string) error
+	HashPassword(context.Context, string) (string, error)
+	JWTManager(context.Context, string, bool) (domain.Operator, error)
+}
+type PlatformService struct {
+	store platformStore
+	deps  platformTools
+	vault interface{ Digest(string, string) string }
+}
+
+func (s *Service) Platform() PlatformService {
+	return PlatformService{store: s.Store, deps: s, vault: s.Vault}
+}
+
+type recoveryTools interface {
+	proofTools
+	HashPassword(context.Context, string) (string, error)
+	NewSigningKey(string) (domain.SigningKey, error)
+}
+
+// RecoveryService is for offline maintenance only. It has no HTTP entry point.
+type RecoveryService struct {
+	store tenantStore
+	deps  recoveryTools
+}
+
+func (s *Service) Recovery() RecoveryService {
+	return RecoveryService{store: s.Store, deps: s}
+}
+
+type passkeyTools interface {
+	loginTools
+	hasUsableLogin(loginReader, domain.Scope, domain.App, domain.User, loginExclusion, bool, bool) (bool, error)
+}
+type PasskeysService struct {
+	store    appStore
+	deps     passkeyTools
+	sessions SessionsService
+	baseURL  string
+}
+
+func (s *Service) Passkeys() PasskeysService {
+	return PasskeysService{store: s.Store, deps: s, sessions: s.Sessions(), baseURL: s.BaseURL}
+}

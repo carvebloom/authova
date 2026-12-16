@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
 	"github.com/carvebloom/authova/internal/secure"
 )
 
@@ -28,41 +27,15 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 		s.team(w, r, a, scope, cookie.Value)
 		return
 	}
-	var session domain.Session
-	var user domain.User
-	var connections []accountConnection
-	var team bool
-	e = s.Service.Store.App(r.Context(), scope, false, func(t ports.AppTx) error {
-		var err error
-		session, user, err = s.Service.Sessions().AuthenticatedSession(t, scope, cookie.Value, false)
-		if err != nil {
-			return err
-		}
-		if r.Method == http.MethodGet && r.URL.Path == base {
-			if member, lookup := t.OrganizationMember(user.ID); lookup == nil {
-				team = member.Status == "active" && (member.Role == "owner" || member.Role == "admin")
-			}
-		}
-		configured, err := t.Connections()
-		if err != nil {
-			return err
-		}
-		bindings, err := t.ExternalBindings(user.ID)
-		if err != nil {
-			return err
-		}
-		counts := map[string]int{}
-		for _, b := range bindings {
-			counts[b.ConnectionID] = b.Count
-		}
-		for _, c := range configured {
-			connections = append(connections, accountConnection{presentConnection(c), counts[c.ID]})
-		}
-		return nil
-	})
+	state, e := s.Service.Sessions().AccountOverview(r.Context(), scope, cookie.Value, r.Method == http.MethodGet && r.URL.Path == base)
 	if e != nil {
 		problem(w, r, e)
 		return
+	}
+	session, user := state.Session, state.User
+	var connections []accountConnection
+	for _, c := range state.Connections {
+		connections = append(connections, accountConnection{presentConnection(c), state.Bindings[c.ID]})
 	}
 	csrf := s.Service.Digest(a.ID, "account-csrf", cookie.Value)
 	if s.accountAgents(w, r, a, scope, cookie.Value, csrf) {
@@ -73,7 +46,7 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 	}
 	if r.Method == "GET" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		accountTemplate.Execute(w, accountPresentation{Team: team, PasskeyEnabled: a.AuthenticationPolicy().PasskeyEnabled, PasskeyAvailable: s.Service.PasskeyAvailable(a), App: a, User: presentUser(user), Connections: connections, Base: base, CSRF: csrf, AssetVersion: loginAssetVersion})
+		accountTemplate.Execute(w, accountPresentation{Team: state.Team, PasskeyEnabled: a.AuthenticationPolicy().PasskeyEnabled, PasskeyAvailable: s.Service.Passkeys().PasskeyAvailable(a), App: a, User: presentUser(user), Connections: connections, Base: base, CSRF: csrf, AssetVersion: loginAssetVersion})
 		return
 	}
 	if r.Method != "POST" || !s.sameOrigin(r) || r.ParseForm() != nil || !secure.Equal(csrf, r.Form.Get("_csrf")) {
@@ -132,17 +105,8 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 			e = s.Service.EraseSelf(r.Context(), scope, cookie.Value)
 		}
 	case "identifier", "link":
-		if session.AuthTime < s.Service.Now().Add(-10*time.Minute).Unix() || session.ClientID == "" {
-			problem(w, r, domain.ErrUnauthenticated)
-			return
-		}
-		flow := domain.Flow{ID: secure.Random(32), ClientID: session.ClientID, SessionID: session.ID, UserID: user.ID, AuthTime: session.AuthTime, AuthEpoch: user.Epoch, MFATime: session.MFATime, AMR: session.AMR, Step: domain.StepChoose, Purpose: "change_identifier", Expires: s.Service.Now().Add(10 * time.Minute).Unix(), CSRF: secure.Random(32)}
-		handle := secure.Random(32)
-		flow.CookieDigest = s.Service.Digest(a.ID, "flow-cookie", handle)
-		if action == "link" {
-			flow.Purpose = "link"
-		}
-		e = s.Service.Store.App(r.Context(), scope, true, func(t ports.AppTx) error { return t.PutFlow(flow) })
+		flow, handle, err := s.Service.Sessions().BeginAccountFlow(r.Context(), scope, session, user, action == "link")
+		e = err
 		if e != nil {
 			break
 		}

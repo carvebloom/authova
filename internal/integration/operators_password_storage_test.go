@@ -132,7 +132,7 @@ func TestPlatformPasswordStorage(t *testing.T) {
 			svc := *f.service
 			svc.Store = passwordStorageProbe{Store: f.store, fail: fault}
 			newPassword := "replacement password for owned release fixture"
-			err = svc.SetOperatorPassword(ctx, token, id, password, newPassword, "owned release storage gate")
+			err = svc.Platform().SetOperatorPassword(ctx, token, id, password, newPassword, "owned release storage gate")
 			if fault == "success" && err != nil || fault != "success" && !errors.Is(err, domain.ErrUnavailable) {
 				t.Fatal("unexpected mutation outcome")
 			}
@@ -169,13 +169,13 @@ func TestPlatformPasswordStorage(t *testing.T) {
 				t.Fatal("audit escaped rollback or missing on commit")
 			}
 			if fault == "success" {
-				if _, err := f.service.Operator(ctx, token, false); err == nil {
+				if _, err := f.service.Platform().Operator(ctx, token, false); err == nil {
 					t.Fatal("revoked self-session accepted")
 				}
-				if _, _, _, err := f.service.LoginOperator(ctx, actor.Email, password, secure.TOTP(otp, time.Now().Unix()/30)); err == nil {
+				if _, _, _, err := f.service.Platform().LoginOperator(ctx, actor.Email, password, secure.TOTP(otp, time.Now().Unix()/30)); err == nil {
 					t.Fatal("old password accepted")
 				}
-				if _, _, _, err := f.service.LoginOperator(ctx, actor.Email, newPassword, secure.TOTP(otp, time.Now().Unix()/30)); err != nil {
+				if _, _, _, err := f.service.Platform().LoginOperator(ctx, actor.Email, newPassword, secure.TOTP(otp, time.Now().Unix()/30)); err != nil {
 					t.Fatal("new password plus original TOTP cannot re-login")
 				}
 			}
@@ -195,13 +195,13 @@ func TestPlatformPasswordStorage(t *testing.T) {
 				return ctx.Err()
 			}
 		}}
-		actor, err := f.service.Operator(ctx, f.operatorToken, true)
+		actor, err := f.service.Platform().Operator(ctx, f.operatorToken, true)
 		if err != nil {
 			t.Fatal("fixture actor missing")
 		}
 		done := make(chan error, 1)
 		go func() {
-			done <- svc.SetOperatorPassword(ctx, f.operatorToken, actor.ID, password, "stale attempted replacement password", "owned race gate")
+			done <- svc.Platform().SetOperatorPassword(ctx, f.operatorToken, actor.ID, password, "stale attempted replacement password", "owned race gate")
 		}()
 		select {
 		case <-reached:
@@ -258,7 +258,7 @@ func TestPlatformPasswordReproofStorage(t *testing.T) {
 			f, _ := passwordStorageFixture(t)
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			actor, err := f.service.Operator(ctx, f.operatorToken, true)
+			actor, err := f.service.Platform().Operator(ctx, f.operatorToken, true)
 			if err != nil {
 				t.Fatal("fixture actor unavailable")
 			}
@@ -277,7 +277,7 @@ func TestPlatformPasswordReproofStorage(t *testing.T) {
 			}}
 			done := make(chan error, 1)
 			go func() {
-				done <- service.SetOperatorPassword(ctx, f.operatorToken, actor.ID, password, "reproof attempted replacement password", "owned reproof gate")
+				done <- service.Platform().SetOperatorPassword(ctx, f.operatorToken, actor.ID, password, "reproof attempted replacement password", "owned reproof gate")
 			}()
 			select {
 			case <-reached:

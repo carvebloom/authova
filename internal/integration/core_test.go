@@ -180,7 +180,7 @@ func setupChannelsHostname(t *testing.T, dialect, dsn string, production, phone 
 	if e = store.Platform(ctx, true, func(p ports.PlatformTx) error { return p.PutOperator(operator) }); e != nil {
 		t.Fatal(fixtureFailure("OPERATOR_INSERT", e))
 	}
-	token, _, _, e := service.LoginOperator(ctx, email, password, secure.TOTP(secret, time.Now().Unix()/30))
+	token, _, _, e := service.Platform().LoginOperator(ctx, email, password, secure.TOTP(secret, time.Now().Unix()/30))
 	if e != nil {
 		t.Fatal(fixtureFailure("OPERATOR_LOGIN", e))
 	}

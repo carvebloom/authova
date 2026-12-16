@@ -53,7 +53,7 @@ func main() {
 	if json.Unmarshal(data, &operator) != nil {
 		panic("invalid operator input")
 	}
-	token, _, _, e := service.LoginOperator(ctx, operator.Email, operator.Password, secure.TOTP(operator.Secret, time.Now().Unix()/30))
+	token, _, _, e := service.Platform().LoginOperator(ctx, operator.Email, operator.Password, secure.TOTP(operator.Secret, time.Now().Unix()/30))
 	if e != nil {
 		panic("operator authentication failed")
 	}

@@ -260,137 +260,93 @@ func decodePayload(kind string, data []byte, target any) error {
 		}
 		data = data[offset+n:]
 	}
-	decode := func(v any) error {
-		reader := bytes.NewReader(data)
-		d := gob.NewDecoder(reader)
-		if err := d.Decode(v); err != nil {
-			return err
+	decode := func(expected string, v any) error {
+		if kind != expected {
+			return errors.New("payload kind mismatch")
 		}
-		return nil
+		return gob.NewDecoder(bytes.NewReader(data)).Decode(v)
 	}
 	switch v := target.(type) {
 	case *domain.SigningKey:
-		if kind != "key" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot signingKeyV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("key", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.SigningKey(snapshot)
 	case *domain.Client:
-		if kind != "client" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot clientV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("client", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.Client(snapshot)
 	case *domain.User:
-		if kind != "user" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot userV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("user", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.User(snapshot)
 	case *domain.Session:
-		if kind != "session" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot sessionV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("session", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.Session(snapshot)
 	case *domain.Flow:
-		if kind != "flow" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot flowV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("flow", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.Flow{LoginProofVersion: snapshot.LoginProofVersion, PrimaryMethod: snapshot.PrimaryMethod, Registered: snapshot.Registered, MFAProofDigest: snapshot.MFAProofDigest, MFAProofStep: snapshot.MFAProofStep, MFAOperation: snapshot.MFAOperation, ChallengeID: snapshot.ChallengeID, Federation: snapshot.Federation, PendingTOTP: snapshot.PendingTOTP, ID: snapshot.ID, ClientID: snapshot.ClientID, UserID: snapshot.UserID, SessionID: snapshot.SessionID, CookieDigest: snapshot.CookieDigest, CSRF: snapshot.CSRF, Step: domain.FlowStep(snapshot.Step), Purpose: domain.FlowPurpose(snapshot.Purpose), VerifiedKind: snapshot.VerifiedKind, VerifiedValue: snapshot.VerifiedValue, Data: snapshot.Data, Expires: snapshot.Expires, Completed: snapshot.Completed, AuthTime: snapshot.AuthTime, MFATime: snapshot.MFATime, AuthEpoch: snapshot.AuthEpoch, AMR: snapshot.AMR}
 	case *domain.Token:
-		if kind != "token" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot tokenV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("token", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.Token(snapshot)
 	case *domain.Refresh:
-		if kind != "refresh" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot refreshV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("refresh", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.Refresh(snapshot)
 	case *domain.Challenge:
-		if kind != "challenge" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot challengeV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("challenge", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.Challenge(snapshot)
 	case *domain.Connection:
-		if kind != "connection" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot connectionV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("connection", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.Connection(snapshot)
 	case *domain.Operator:
-		if kind != "operator" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot operatorV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("operator", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.Operator(snapshot)
 	case *domain.ManagementSession:
-		if kind != "management-session" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot managementSessionV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("management-session", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.ManagementSession(snapshot)
 	case *domain.Audit:
-		if kind != "audit" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot auditV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("audit", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.Audit(snapshot)
 	case *domain.Message:
-		if kind != "message" {
-			return errors.New("payload kind mismatch")
-		}
 		var snapshot messageV1
-		if err := decode(&snapshot); err != nil {
+		if err := decode("message", &snapshot); err != nil {
 			return err
 		}
 		*v = domain.Message(snapshot)
 	case *consentV1:
-		if kind != "consent" {
-			return errors.New("payload kind mismatch")
-		}
-		return decode(v)
+		return decode("consent", v)
 	default:
 		return errors.New("unsupported persistence target")
 	}

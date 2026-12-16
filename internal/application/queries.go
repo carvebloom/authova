@@ -38,26 +38,8 @@ type QueryAudit struct {
 // ReadQuery exposes reviewed projections, never a raw repository or SQL escape
 // hatch. Call only inside Provider.ReadQuery's authenticated read transaction.
 func (s *Service) ReadQuery(t queryReader, p domain.QueryPrincipal, q QueryRequest) (any, error) {
-	required, tenantAllowed := domain.QueryCapability(q.Kind)
-	if p.AppID == "" || required == "" || !slices.Contains(p.Scopes, required) || (p.TenantID != "" && !tenantAllowed) {
-		return nil, domain.ErrForbidden
-	}
-	if q.Limit < 1 || q.Limit > 100 {
-		return nil, domain.ErrInvalid
-	}
-	for _, value := range []string{q.ID, q.UserID, q.Cursor, q.AgentID, q.InstallationID} {
-		if len(value) > 128 || strings.ContainsAny(value, "/\\\r\n\x00") {
-			return nil, domain.ErrInvalid
-		}
-	}
-	if !validAgentIdentifier(q.TenantID) {
-		return nil, domain.ErrInvalid
-	}
-	if p.TenantID != "" {
-		if q.TenantID != "" && q.TenantID != p.TenantID {
-			return nil, domain.ErrForbidden
-		}
-		q.TenantID = p.TenantID
+	if err := validateQueryScope(p, &q); err != nil {
+		return nil, err
 	}
 	a, err := t.App()
 	if err != nil {
@@ -87,7 +69,7 @@ func (s *Service) ReadQuery(t queryReader, p domain.QueryPrincipal, q QueryReque
 			items = append(items, connection{c.ID, c.Name, c.ProviderType, c.Status, c.Version})
 		}
 		page := queryPage(items, q.Limit, func(c connection) string { return c.ID })
-		out := map[string]any{"app": a, "policy": a.AuthenticationPolicy(), "resource_limits": a.ResourceLimits(), "passkey_available": s.PasskeyAvailable(a), "connections": page.Items}
+		out := map[string]any{"app": a, "policy": a.AuthenticationPolicy(), "resource_limits": a.ResourceLimits(), "passkey_available": s.Passkeys().PasskeyAvailable(a), "connections": page.Items}
 		if page.NextCursor != nil {
 			out["connections_next_cursor"] = *page.NextCursor
 		}
@@ -175,4 +157,29 @@ func queryPage[T any](items []T, limit int, id func(T) string) domain.Page[T] {
 		p.NextCursor = &cursor
 	}
 	return p
+}
+
+func validateQueryScope(p domain.QueryPrincipal, q *QueryRequest) error {
+	required, tenantAllowed := domain.QueryCapability(q.Kind)
+	if p.AppID == "" || required == "" || !slices.Contains(p.Scopes, required) || (p.TenantID != "" && !tenantAllowed) {
+		return domain.ErrForbidden
+	}
+	if q.Limit < 1 || q.Limit > 100 {
+		return domain.ErrInvalid
+	}
+	for _, value := range []string{q.ID, q.UserID, q.Cursor, q.AgentID, q.InstallationID} {
+		if len(value) > 128 || strings.ContainsAny(value, "/\\\r\n\x00") {
+			return domain.ErrInvalid
+		}
+	}
+	if !validAgentIdentifier(q.TenantID) {
+		return domain.ErrInvalid
+	}
+	if p.TenantID != "" {
+		if q.TenantID != "" && q.TenantID != p.TenantID {
+			return domain.ErrForbidden
+		}
+		q.TenantID = p.TenantID
+	}
+	return nil
 }

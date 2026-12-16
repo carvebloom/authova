@@ -7,9 +7,9 @@ import (
 	"github.com/carvebloom/authova/internal/ports"
 )
 
-func (s *Service) DeletePasskey(ctx context.Context, scope domain.Scope, handle, id string, version int64, emailReady, phoneReady bool) error {
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
-		session, user, e := s.Sessions().LockedSession(t, scope, handle, true)
+func (s PasskeysService) DeletePasskey(ctx context.Context, scope domain.Scope, handle, id string, version int64, emailReady, phoneReady bool) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
+		session, user, e := s.sessions.LockedSession(t, scope, handle, true)
 		if e != nil {
 			return e
 		}
@@ -30,7 +30,7 @@ func (s *Service) DeletePasskey(ctx context.Context, scope domain.Scope, handle,
 		if a.Status != "active" {
 			return domain.ErrForbidden
 		}
-		usable, e := s.hasUsableLogin(t, scope, a, user, loginExclusion{passkeyID: id}, emailReady, phoneReady)
+		usable, e := s.deps.hasUsableLogin(t, scope, a, user, loginExclusion{passkeyID: id}, emailReady, phoneReady)
 		if e != nil {
 			return e
 		}

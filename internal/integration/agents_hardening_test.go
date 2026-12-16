@@ -118,7 +118,7 @@ func TestAgentPublicClientAndManagementRoleBoundary(t *testing.T) {
 			if e = f.store.Platform(ctx, true, func(tx ports.PlatformTx) error { return tx.PutOperator(op) }); e != nil {
 				t.Fatal(e)
 			}
-			f.operatorToken, _, _, e = f.service.LoginOperator(ctx, op.Email, password, secure.TOTP(secret, time.Now().Unix()/30))
+			f.operatorToken, _, _, e = f.service.Platform().LoginOperator(ctx, op.Email, password, secure.TOTP(secret, time.Now().Unix()/30))
 			if e != nil {
 				t.Fatal(e)
 			}

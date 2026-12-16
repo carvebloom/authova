@@ -43,16 +43,16 @@ type ceremonyRecordV1 struct {
 	FlowProof, Name string
 }
 
-func (s *Service) passkeyEngine(a domain.App) (*wa.WebAuthn, error) {
-	u, err := url.Parse(s.BaseURL)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && !(u.Scheme == "http" && u.Hostname() == "localhost")) || net.ParseIP(u.Hostname()) != nil || a.Issuer != s.BaseURL+"/a/"+a.Key {
+func (s PasskeysService) passkeyEngine(a domain.App) (*wa.WebAuthn, error) {
+	u, err := url.Parse(s.baseURL)
+	if err != nil || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && !(u.Scheme == "http" && u.Hostname() == "localhost")) || net.ParseIP(u.Hostname()) != nil || a.Issuer != s.baseURL+"/a/"+a.Key {
 		return nil, domain.ErrUnavailable
 	}
 	timeout := wa.TimeoutConfig{Enforce: true, Timeout: 2 * time.Minute, TimeoutUVD: 2 * time.Minute}
-	return wa.New(&wa.Config{RPID: u.Hostname(), RPOrigins: []string{s.BaseURL}, RPDisplayName: a.Name, AttestationPreference: wp.PreferNoAttestation, AuthenticatorSelection: wp.AuthenticatorSelection{ResidentKey: wp.ResidentKeyRequirementRequired, UserVerification: wp.VerificationRequired}, Timeouts: wa.TimeoutsConfig{Login: timeout, Registration: timeout}})
+	return wa.New(&wa.Config{RPID: u.Hostname(), RPOrigins: []string{s.baseURL}, RPDisplayName: a.Name, AttestationPreference: wp.PreferNoAttestation, AuthenticatorSelection: wp.AuthenticatorSelection{ResidentKey: wp.ResidentKeyRequirementRequired, UserVerification: wp.VerificationRequired}, Timeouts: wa.TimeoutsConfig{Login: timeout, Registration: timeout}})
 }
-func (s *Service) webUser(a domain.App, u domain.User, keys []domain.Passkey) (passkeyUser, error) {
-	handle, err := hex.DecodeString(s.Digest(a.ID, "passkey-user", u.ID))
+func (s PasskeysService) webUser(a domain.App, u domain.User, keys []domain.Passkey) (passkeyUser, error) {
+	handle, err := hex.DecodeString(s.deps.Digest(a.ID, "passkey-user", u.ID))
 	if err != nil {
 		return passkeyUser{}, domain.ErrUnavailable
 	}
@@ -66,11 +66,11 @@ func (s *Service) webUser(a domain.App, u domain.User, keys []domain.Passkey) (p
 	}
 	return v, nil
 }
-func (s *Service) credentialHash(app string, id []byte) string {
-	return s.Digest(app, "passkey-credential", base64.RawURLEncoding.EncodeToString(id))
+func (s PasskeysService) credentialHash(app string, id []byte) string {
+	return s.deps.Digest(app, "passkey-credential", base64.RawURLEncoding.EncodeToString(id))
 }
-func (s *Service) flowPasskeyProof(app string, f domain.Flow) string {
-	return s.Digest(app, "passkey-flow", f.ID+":"+f.VerifiedKind+":"+f.VerifiedValue)
+func (s PasskeysService) flowPasskeyProof(app string, f domain.Flow) string {
+	return s.deps.Digest(app, "passkey-flow", f.ID+":"+f.VerifiedKind+":"+f.VerifiedValue)
 }
 func ceremonyRecord(c domain.PasskeyCeremony) (ceremonyRecordV1, error) {
 	var record ceremonyRecordV1
@@ -79,16 +79,16 @@ func ceremonyRecord(c domain.PasskeyCeremony) (ceremonyRecordV1, error) {
 	}
 	return record, nil
 }
-func (s *Service) liveCeremony(c domain.PasskeyCeremony, kind string) error {
+func (s PasskeysService) liveCeremony(c domain.PasskeyCeremony, kind string) error {
 	if c.Used || c.Kind != kind {
 		return domain.ErrConflict
 	}
-	if c.Expires <= s.Now().Unix() {
+	if c.Expires <= s.deps.Now().Unix() {
 		return domain.ErrExpired
 	}
 	return nil
 }
-func (s *Service) saveCeremony(t ceremonyWriter, c domain.PasskeyCeremony, record ceremonyRecordV1) error {
+func (s PasskeysService) saveCeremony(t ceremonyWriter, c domain.PasskeyCeremony, record ceremonyRecordV1) error {
 	data, err := json.Marshal(record)
 	if err != nil {
 		return err
@@ -96,7 +96,7 @@ func (s *Service) saveCeremony(t ceremonyWriter, c domain.PasskeyCeremony, recor
 	c.Record = data
 	return t.PutPasskeyCeremony(c)
 }
-func (s *Service) registrationAllowed(a domain.App) error {
+func (s PasskeysService) registrationAllowed(a domain.App) error {
 	if a.Status != "active" || !a.AuthenticationPolicy().PasskeyEnabled {
 		return domain.ErrForbidden
 	}
@@ -126,7 +126,7 @@ func PasskeyError(err error) error {
 
 // Notifications are committed with the credential change, then delivered by the
 // existing outbox. No authenticator details or user-controlled names are sent.
-func (s *Service) notifyPasskeyChange(t notificationWriter, app string, u domain.User, action string) error {
+func (s PasskeysService) notifyPasskeyChange(t notificationWriter, app string, u domain.User, action string) error {
 	kind, destination := "email", u.Email
 	if destination == "" {
 		kind, destination = "phone", u.Phone
@@ -134,13 +134,13 @@ func (s *Service) notifyPasskeyChange(t notificationWriter, app string, u domain
 	if destination == "" {
 		return nil
 	}
-	now := s.Now().Unix()
+	now := s.deps.Now().Unix()
 	return t.Enqueue(domain.Message{ID: ID(), AppID: app, Kind: kind, Destination: destination, Body: "A Passkey was " + action + " on your Authova account. If this was not you, contact support.", Created: now, Available: now, Expires: now + 900})
 }
 
 // PasskeyAvailable describes canonical deployment suitability, independent of
 // the App policy. Browsers reject IP literals as RP IDs, including loopback.
-func (s *Service) PasskeyAvailable(a domain.App) bool {
+func (s PasskeysService) PasskeyAvailable(a domain.App) bool {
 	_, err := s.passkeyEngine(a)
 	return err == nil
 }

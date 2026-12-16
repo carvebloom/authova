@@ -13,13 +13,13 @@ import (
 	wa "github.com/go-webauthn/webauthn/webauthn"
 )
 
-func (s *Service) BeginPasskeyLogin(ctx context.Context, scope domain.Scope, flow string) (id string, options any, err error) {
-	err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+func (s PasskeysService) BeginPasskeyLogin(ctx context.Context, scope domain.Scope, flow string) (id string, options any, err error) {
+	err = s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, e := t.Flow(flow, true)
 		if e != nil {
 			return e
 		}
-		if e = s.LiveFlow(f); e != nil {
+		if e = s.deps.LiveFlow(f); e != nil {
 			return e
 		}
 		if f.Purpose != domain.PurposeAuthorize || (f.Step != domain.StepChoose && f.Step != domain.StepPassword) {
@@ -41,7 +41,7 @@ func (s *Service) BeginPasskeyLogin(ctx context.Context, scope domain.Scope, flo
 			return domain.ErrUnavailable
 		}
 		id = secure.Random(32)
-		c := domain.PasskeyCeremony{ID: id, Kind: "login", FlowID: flow, Expires: s.Now().Add(2 * time.Minute).Unix()}
+		c := domain.PasskeyCeremony{ID: id, Kind: "login", FlowID: flow, Expires: s.deps.Now().Add(2 * time.Minute).Unix()}
 		if e = s.saveCeremony(t, c, ceremonyRecordV1{Version: 1, Session: *data}); e != nil {
 			return e
 		}
@@ -51,29 +51,8 @@ func (s *Service) BeginPasskeyLogin(ctx context.Context, scope domain.Scope, flo
 	return
 }
 
-func (s *Service) FinishPasskeyLogin(ctx context.Context, scope domain.Scope, flow, id string, response []byte) error {
-	var c domain.PasskeyCeremony
-	var a domain.App
-	var record ceremonyRecordV1
-	err := s.Store.App(ctx, scope, false, func(t ports.AppTx) error {
-		var e error
-		c, e = t.PasskeyCeremony(id, false)
-		if e != nil {
-			return e
-		}
-		if e = s.liveCeremony(c, "login"); e != nil {
-			return e
-		}
-		if c.FlowID != flow {
-			return domain.ErrForbidden
-		}
-		a, e = t.App()
-		if e != nil {
-			return e
-		}
-		record, e = ceremonyRecord(c)
-		return e
-	})
+func (s PasskeysService) FinishPasskeyLogin(ctx context.Context, scope domain.Scope, flow, id string, response []byte) error {
+	c, a, record, err := s.loginSnapshot(ctx, scope, flow, id)
 	if err != nil {
 		return err
 	}
@@ -89,7 +68,7 @@ func (s *Service) FinishPasskeyLogin(ctx context.Context, scope domain.Scope, fl
 	var keySnapshot domain.Passkey
 	_, credential, err := engine.FinishPasskeyLogin(func(rawID, handle []byte) (wa.User, error) {
 		var wu passkeyUser
-		e := s.Store.App(ctx, scope, false, func(t ports.AppTx) error {
+		e := s.store.App(ctx, scope, false, func(t ports.AppTx) error {
 			var e error
 			keySnapshot, e = t.PasskeyByCredential(s.credentialHash(scope.ID(), rawID), false)
 			if e != nil {
@@ -120,12 +99,12 @@ func (s *Service) FinishPasskeyLogin(ctx context.Context, scope domain.Scope, fl
 	if err != nil || credential == nil || credential.Authenticator.CloneWarning || !credential.Flags.UserVerified || !credential.Flags.UserPresent {
 		return domain.ErrUnauthenticated
 	}
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		f, e := t.Flow(flow, true)
 		if e != nil {
 			return e
 		}
-		if e = s.LiveFlow(f); e != nil {
+		if e = s.deps.LiveFlow(f); e != nil {
 			return e
 		}
 		if f.Purpose != domain.PurposeAuthorize || (f.Step != domain.StepChoose && f.Step != domain.StepPassword) {
@@ -163,7 +142,7 @@ func (s *Service) FinishPasskeyLogin(ctx context.Context, scope domain.Scope, fl
 			return e
 		}
 		key.Version++
-		key.UpdatedAt = s.Now().UTC()
+		key.UpdatedAt = s.deps.Now().UTC()
 		if e = t.PutPasskey(key); e != nil {
 			return e
 		}
@@ -173,7 +152,7 @@ func (s *Service) FinishPasskeyLogin(ctx context.Context, scope domain.Scope, fl
 		}
 		f.UserID = user.ID
 		f.AuthEpoch = user.Epoch
-		f.AuthTime = s.Now().Unix()
+		f.AuthTime = s.deps.Now().Unix()
 		f.PrimaryMethod = "passkey"
 		f.AMR = []string{"passkey"}
 		f.Step = domain.StepConsent
@@ -193,4 +172,27 @@ func (s *Service) FinishPasskeyLogin(ctx context.Context, scope domain.Scope, fl
 		}
 		return t.Audit(audit(scope.ID(), user.ID, "user.authenticate_passkey", user.ID))
 	})
+}
+
+func (s PasskeysService) loginSnapshot(ctx context.Context, scope domain.Scope, flow, id string) (c domain.PasskeyCeremony, a domain.App, record ceremonyRecordV1, err error) {
+	err = s.store.App(ctx, scope, false, func(t ports.AppTx) error {
+		var e error
+		c, e = t.PasskeyCeremony(id, false)
+		if e != nil {
+			return e
+		}
+		if e = s.liveCeremony(c, "login"); e != nil {
+			return e
+		}
+		if c.FlowID != flow {
+			return domain.ErrForbidden
+		}
+		a, e = t.App()
+		if e != nil {
+			return e
+		}
+		record, e = ceremonyRecord(c)
+		return e
+	})
+	return
 }

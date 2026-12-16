@@ -102,7 +102,7 @@ func (s *inventoryService) authorize(ctx context.Context, write bool) (context.C
 		meta.Action = "management.request"
 		meta.Success = write
 	}
-	operator, err := s.server.Service.Operator(ctx, bearer(r), write)
+	operator, err := s.server.Service.Platform().Operator(ctx, bearer(r), write)
 	if err != nil {
 		return ctx, r, operator, err
 	}

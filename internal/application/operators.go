@@ -15,7 +15,7 @@ import (
 // SetOperatorPassword changes only the password, leaving the target's MFA intact.
 // A platform admin can change their own password; an owner can reset another
 // platform operator's password. Both must prove their own current password.
-func (s *Service) SetOperatorPassword(ctx context.Context, token, id, currentPassword, password, reason string) error {
+func (s PlatformService) SetOperatorPassword(ctx context.Context, token, id, currentPassword, password, reason string) error {
 	if !ValidReason(reason) || id == "" || currentPassword == "" {
 		return domain.ErrInvalid
 	}
@@ -26,17 +26,17 @@ func (s *Service) SetOperatorPassword(ctx context.Context, token, id, currentPas
 	if actor.AppID != "" || (actor.Role != "owner" && actor.Role != "admin") || (actor.ID != id && actor.Role != "owner") {
 		return domain.ErrForbidden
 	}
-	if err = s.CheckPassword(ctx, currentPassword, actor.Password); err != nil {
+	if err = s.deps.CheckPassword(ctx, currentPassword, actor.Password); err != nil {
 		if errors.Is(err, domain.ErrUnauthenticated) {
 			return domain.ErrForbidden
 		}
 		return err
 	}
-	hash, err := s.HashPassword(ctx, password)
+	hash, err := s.deps.HashPassword(ctx, password)
 	if err != nil {
 		return err
 	}
-	return s.Store.Platform(ctx, true, func(t ports.PlatformTx) error {
+	return s.store.Platform(ctx, true, func(t ports.PlatformTx) error {
 		// Use the same serialization lock as role changes. Recheck after KDF so
 		// a concurrent password/role change cannot authorize with stale proof.
 		if _, err := t.CountOperators(); err != nil {
@@ -55,11 +55,11 @@ func (s *Service) SetOperatorPassword(ctx context.Context, token, id, currentPas
 		if strings.Count(token, ".") == 2 {
 			return domain.ErrForbidden
 		}
-		session, err := t.ManagementSession(s.Vault.Digest("management-token", token))
+		session, err := t.ManagementSession(s.vault.Digest("management-token", token))
 		if err != nil {
 			return err
 		}
-		if session.OperatorID != actor.ID || session.Revoked || session.Expires <= s.Now().Unix() || session.MFATime < s.Now().Add(-10*time.Minute).Unix() {
+		if session.OperatorID != actor.ID || session.Revoked || session.Expires <= s.deps.Now().Unix() || session.MFATime < s.deps.Now().Add(-10*time.Minute).Unix() {
 			return domain.ErrUnauthenticated
 		}
 		target := current
@@ -86,7 +86,7 @@ func (s *Service) SetOperatorPassword(ctx context.Context, token, id, currentPas
 	})
 }
 
-func (s *Service) CreateOperator(ctx context.Context, token, email, password, role string) (operator domain.Operator, secret string, err error) {
+func (s PlatformService) CreateOperator(ctx context.Context, token, email, password, role string) (operator domain.Operator, secret string, err error) {
 	actor, e := s.Operator(ctx, token, true)
 	if e != nil {
 		return operator, "", e
@@ -98,13 +98,13 @@ func (s *Service) CreateOperator(ctx context.Context, token, email, password, ro
 	if e != nil || !slices.Contains([]string{"owner", "admin", "auditor"}, role) {
 		return operator, "", domain.ErrInvalid
 	}
-	hash, e := s.HashPassword(ctx, password)
+	hash, e := s.deps.HashPassword(ctx, password)
 	if e != nil {
 		return operator, "", e
 	}
 	secret = secure.NewTOTP()
 	operator = domain.Operator{ID: ID(), Email: email, Role: role, Status: "active", Password: hash, TOTP: secret}
-	err = s.Store.Platform(ctx, true, func(t ports.PlatformTx) error {
+	err = s.store.Platform(ctx, true, func(t ports.PlatformTx) error {
 		current, e := t.Operator(actor.ID, true)
 		if e != nil {
 			return e
@@ -119,7 +119,7 @@ func (s *Service) CreateOperator(ctx context.Context, token, email, password, ro
 	})
 	return
 }
-func (s *Service) SetOperator(ctx context.Context, token, id, role, status string, reasons ...string) error {
+func (s PlatformService) SetOperator(ctx context.Context, token, id, role, status string, reasons ...string) error {
 	actor, e := s.Operator(ctx, token, true)
 	if e != nil {
 		return e
@@ -130,7 +130,7 @@ func (s *Service) SetOperator(ctx context.Context, token, id, role, status strin
 	if !slices.Contains([]string{"owner", "admin", "auditor"}, role) || !slices.Contains([]string{"active", "disabled"}, status) {
 		return domain.ErrInvalid
 	}
-	return s.Store.Platform(ctx, true, func(t ports.PlatformTx) error {
+	return s.store.Platform(ctx, true, func(t ports.PlatformTx) error {
 		if _, e := t.CountOperators(); e != nil {
 			return e
 		}

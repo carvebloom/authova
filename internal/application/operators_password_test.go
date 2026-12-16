@@ -139,7 +139,7 @@ func TestOperatorPasswordAuthorizationAndAtomicRevocation(t *testing.T) {
 				}
 			}
 			service := &Service{Store: store, Vault: vault, now: func() time.Time { return now }, kdf: make(chan struct{}, 1), kdfQueue: make(chan struct{}, 1)}
-			e = service.SetOperatorPassword(context.Background(), "session", tc.target, tc.current, newPassword, tc.reason)
+			e = service.Platform().SetOperatorPassword(context.Background(), "session", tc.target, tc.current, newPassword, tc.reason)
 			if !errors.Is(e, tc.want) {
 				t.Fatalf("got %v, want %v", e, tc.want)
 			}

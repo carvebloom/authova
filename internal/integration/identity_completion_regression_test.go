@@ -37,7 +37,7 @@ func TestIdentityCompletionRegression(t *testing.T) {
 			for _, kind := range []string{"email", "phone"} {
 				t.Run("otp-only-registration/"+kind, func(t *testing.T) {
 					f := setupChannelsHostname(t, driver, dsn, false, true, "localhost")
-					if !f.service.PasskeyAvailable(f.app1) {
+					if !f.service.Passkeys().PasskeyAvailable(f.app1) {
 						t.Fatal("fixture must support WebAuthn independently of App policy")
 					}
 					ctx := context.Background()

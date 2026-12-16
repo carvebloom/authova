@@ -163,7 +163,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 
 	}
 	page.Policy = app.AuthenticationPolicy()
-	page.PasskeyAvailable = s.Service.PasskeyAvailable(app) && !systemClient
+	page.PasskeyAvailable = s.Service.Passkeys().PasskeyAvailable(app) && !systemClient
 	if f.MFAOperation != "" {
 		page.Secret = f.PendingTOTP
 	}

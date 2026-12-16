@@ -45,14 +45,14 @@ func recoveryComplete(t recoveryReader, a domain.App) (bool, error) {
 // every writer and isolate ingress first. It never trusts restored passwords,
 // MFA, external bindings, roles or client secrets as current authority. Completed
 // pages remain fenced after interruption; rerun before approving any identity.
-func (s *Service) QuarantineRecoveredIdentities(ctx context.Context, reason string) (report IdentityQuarantineReport, err error) {
+func (s RecoveryService) QuarantineRecoveredIdentities(ctx context.Context, reason string) (report IdentityQuarantineReport, err error) {
 	if !ValidReason(reason) {
 		return report, domain.ErrInvalid
 	}
 	for after := ""; ; {
 		var next string
 		count, changed := 0, 0
-		err = s.Store.Platform(ctx, true, func(t ports.PlatformTx) error {
+		err = s.store.Platform(ctx, true, func(t ports.PlatformTx) error {
 			operators, e := t.OperatorPage(after, recoveryPage)
 			if e != nil {
 				return e
@@ -91,7 +91,7 @@ func (s *Service) QuarantineRecoveredIdentities(ctx context.Context, reason stri
 	}
 	for after := ""; ; {
 		var batch domain.RecoveryBatch
-		err = s.Store.Platform(ctx, true, func(t ports.PlatformTx) error {
+		err = s.store.Platform(ctx, true, func(t ports.PlatformTx) error {
 			var e error
 			batch, e = t.RecoveryManagementSessions(after, recoveryPage)
 			return e
@@ -107,7 +107,7 @@ func (s *Service) QuarantineRecoveredIdentities(ctx context.Context, reason stri
 	}
 	for after := ""; ; {
 		var apps []domain.App
-		err = s.Store.Platform(ctx, false, func(t ports.PlatformTx) error { var e error; apps, e = t.Apps(after, recoveryPage); return e })
+		err = s.store.Platform(ctx, false, func(t ports.PlatformTx) error { var e error; apps, e = t.Apps(after, recoveryPage); return e })
 		if err != nil {
 			return report, err
 		}
@@ -126,9 +126,9 @@ func (s *Service) QuarantineRecoveredIdentities(ctx context.Context, reason stri
 	}
 }
 
-func (s *Service) quarantineRecoveredApp(ctx context.Context, scope domain.Scope, reason string, report *IdentityQuarantineReport) error {
+func (s RecoveryService) quarantineRecoveredApp(ctx context.Context, scope domain.Scope, reason string, report *IdentityQuarantineReport) error {
 	complete := false
-	err := s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	err := s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		if e := t.LockOwners(); e != nil {
 			return e
 		}
@@ -165,150 +165,17 @@ func (s *Service) quarantineRecoveredApp(ctx context.Context, scope domain.Scope
 	if err != nil || complete {
 		return err
 	}
-	for after := ""; ; {
-		var next string
-		count, changed := 0, 0
-		err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
-			users, e := t.Users(after, recoveryPage)
-			if e != nil {
-				return e
-			}
-			count = len(users)
-			for _, item := range users {
-				u, e := t.User(item.ID, true)
-				if e != nil {
-					return e
-				}
-				if u.Status != "deleted" && u.Status != domain.Quarantined {
-					u.Status = domain.Quarantined
-					u.Epoch++
-					if e = t.PutUser(u); e != nil {
-						return e
-					}
-					if e = t.SetAdminRole(u.ID, ""); e != nil {
-						return e
-					}
-					if e = t.Audit(audit(scope.ID(), "local-recovery", "user.recovery_fence", u.ID, reason)); e != nil {
-						return e
-					}
-					changed++
-				}
-				next = u.ID
-			}
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		report.Users += changed
-		if count == 0 {
-			break
-		}
-		after = next
+	if err = s.quarantineUsers(ctx, scope, reason, &report.Users); err != nil {
+		return err
 	}
-	for after := ""; ; {
-		var next string
-		count, changed := 0, 0
-		err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
-			clients, e := t.Clients(after, recoveryPage)
-			if e != nil {
-				return e
-			}
-			count = len(clients)
-			for _, item := range clients {
-				c, e := t.LockClient(item.ClientID)
-				if e != nil {
-					return e
-				}
-				// Fixed management clients have no secret or client-credentials grant;
-				// their human subjects and roles are separately fenced above.
-				if !c.System && (c.Status != "disabled" || c.SecretDigest != "" || c.PreviousSecretDigest != "" || c.PreviousSecretExpires != 0) {
-					c.Status = "disabled"
-					c.SecretDigest = ""
-					c.PreviousSecretDigest = ""
-					c.PreviousSecretExpires = 0
-					c.Version++
-					if e = t.PutClient(c); e != nil {
-						return e
-					}
-					if e = t.Audit(audit(scope.ID(), "local-recovery", "client.recovery_fence", c.ClientID, reason)); e != nil {
-						return e
-					}
-					changed++
-				}
-				next = c.ID
-			}
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		report.Clients += changed
-		if count == 0 {
-			break
-		}
-		after = next
+	if err = s.quarantineClients(ctx, scope, reason, &report.Clients); err != nil {
+		return err
 	}
-	for _, kind := range []domain.RecoveryFact{domain.RecoverySessions, domain.RecoveryFamilies, domain.RecoveryFlows, domain.RecoveryOrganizationMembers, domain.RecoveryOrganizationAdmissions} {
-		for after := ""; ; {
-			var batch domain.RecoveryBatch
-			err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
-				var e error
-				batch, e = t.RecoveryBatch(kind, after, recoveryPage)
-				return e
-			})
-			if err != nil {
-				return err
-			}
-			switch kind {
-			case domain.RecoverySessions:
-				report.Sessions += batch.Changed
-			case domain.RecoveryFamilies:
-				report.Families += batch.Changed
-			case domain.RecoveryFlows:
-				report.Flows += batch.Changed
-			case domain.RecoveryOrganizationMembers:
-				report.OrganizationMembers += batch.Changed
-			case domain.RecoveryOrganizationAdmissions:
-				report.OrganizationAdmissions += batch.Changed
-			}
-			if batch.Scanned == 0 {
-				break
-			}
-			after = batch.After
-		}
+	if err = s.quarantineFacts(ctx, scope, report); err != nil {
+		return err
 	}
-	for after := ""; ; {
-		var next string
-		count, changed := 0, 0
-		err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
-			keys, e := t.RecoveryKeys(after, recoveryPage)
-			if e != nil {
-				return e
-			}
-			count = len(keys)
-			for _, key := range keys {
-				if key.RevokedAt == 0 {
-					key.RevokedAt = s.Now().Unix()
-					key.Retire = key.RevokedAt
-					key.Current = false
-					if e = t.PutKey(key); e != nil {
-						return e
-					}
-					changed++
-				}
-				next = key.ID
-			}
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		report.Keys += changed
-		if count == 0 {
-			break
-		}
-		after = next
+	if err = s.quarantineKeys(ctx, scope, &report.Keys); err != nil {
+		return err
 	}
 	agents, err := s.QuarantineAppAgents(ctx, scope, reason)
 	report.Agents.AgentsDisabled += agents.AgentsDisabled
@@ -319,11 +186,11 @@ func (s *Service) quarantineRecoveredApp(ctx context.Context, scope domain.Scope
 	if err != nil {
 		return err
 	}
-	key, err := s.NewSigningKey(scope.ID())
+	key, err := s.deps.NewSigningKey(scope.ID())
 	if err != nil {
 		return err
 	}
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		if e := t.LockOwners(); e != nil {
 			return e
 		}
@@ -342,18 +209,159 @@ func (s *Service) quarantineRecoveredApp(ctx context.Context, scope domain.Scope
 		if e = t.UpdateAppConfig(a); e != nil {
 			return e
 		}
-		if e = t.PutIdempotency(recoveryMarker(a), "local-recovery", []byte("complete"), s.Now().AddDate(100, 0, 0).Unix()); e != nil {
+		if e = t.PutIdempotency(recoveryMarker(a), "local-recovery", []byte("complete"), s.deps.Now().AddDate(100, 0, 0).Unix()); e != nil {
 			return e
 		}
 		return t.Audit(audit(scope.ID(), "local-recovery", "app.recovery_quarantined", a.ID, reason))
 	})
 }
 
+func (s RecoveryService) quarantineUsers(ctx context.Context, scope domain.Scope, reason string, total *int) error {
+	return s.recoveryPages(ctx, scope, total, func(t ports.AppTx, after string, page *domain.RecoveryBatch) error {
+		users, e := t.Users(after, recoveryPage)
+		if e != nil {
+			return e
+		}
+		page.Scanned = len(users)
+		for _, item := range users {
+			u, e := t.User(item.ID, true)
+			if e != nil {
+				return e
+			}
+			if u.Status != "deleted" && u.Status != domain.Quarantined {
+				u.Status = domain.Quarantined
+				u.Epoch++
+				if e = t.PutUser(u); e != nil {
+					return e
+				}
+				if e = t.SetAdminRole(u.ID, ""); e != nil {
+					return e
+				}
+				if e = t.Audit(audit(scope.ID(), "local-recovery", "user.recovery_fence", u.ID, reason)); e != nil {
+					return e
+				}
+				page.Changed++
+			}
+			page.After = u.ID
+		}
+		return nil
+	})
+}
+
+func (s RecoveryService) quarantineClients(ctx context.Context, scope domain.Scope, reason string, total *int) error {
+	return s.recoveryPages(ctx, scope, total, func(t ports.AppTx, after string, page *domain.RecoveryBatch) error {
+		clients, e := t.Clients(after, recoveryPage)
+		if e != nil {
+			return e
+		}
+		page.Scanned = len(clients)
+		for _, item := range clients {
+			c, e := t.LockClient(item.ClientID)
+			if e != nil {
+				return e
+			}
+			// Fixed management clients have no secret or client-credentials grant;
+			// their human subjects and roles are separately fenced above.
+			if !c.System && (c.Status != "disabled" || c.SecretDigest != "" || c.PreviousSecretDigest != "" || c.PreviousSecretExpires != 0) {
+				c.Status = "disabled"
+				c.SecretDigest = ""
+				c.PreviousSecretDigest = ""
+				c.PreviousSecretExpires = 0
+				c.Version++
+				if e = t.PutClient(c); e != nil {
+					return e
+				}
+				if e = t.Audit(audit(scope.ID(), "local-recovery", "client.recovery_fence", c.ClientID, reason)); e != nil {
+					return e
+				}
+				page.Changed++
+			}
+			page.After = c.ID
+		}
+		return nil
+	})
+}
+
+func (s RecoveryService) quarantineFacts(ctx context.Context, scope domain.Scope, report *IdentityQuarantineReport) error {
+	steps := []struct {
+		kind  domain.RecoveryFact
+		total *int
+	}{
+		{domain.RecoverySessions, &report.Sessions},
+		{domain.RecoveryFamilies, &report.Families},
+		{domain.RecoveryFlows, &report.Flows},
+		{domain.RecoveryOrganizationMembers, &report.OrganizationMembers},
+		{domain.RecoveryOrganizationAdmissions, &report.OrganizationAdmissions},
+	}
+	for _, step := range steps {
+		err := s.recoveryPages(ctx, scope, step.total, func(t ports.AppTx, after string, page *domain.RecoveryBatch) error {
+			batch, err := t.RecoveryBatch(step.kind, after, recoveryPage)
+			if err != nil {
+				return err
+			}
+			*page = batch
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s RecoveryService) quarantineKeys(ctx context.Context, scope domain.Scope, total *int) error {
+	return s.recoveryPages(ctx, scope, total, func(t ports.AppTx, after string, page *domain.RecoveryBatch) error {
+		keys, e := t.RecoveryKeys(after, recoveryPage)
+		if e != nil {
+			return e
+		}
+		page.Scanned = len(keys)
+		for _, key := range keys {
+			if key.RevokedAt == 0 {
+				key.RevokedAt = s.deps.Now().Unix()
+				key.Retire = key.RevokedAt
+				key.Current = false
+				if e = t.PutKey(key); e != nil {
+					return e
+				}
+				page.Changed++
+			}
+			page.After = key.ID
+		}
+		return nil
+	})
+}
+
+// Each page commits separately. Advance the cursor and the public count only
+// after a confirmed commit; never retry an ambiguous result here.
+func (s RecoveryService) recoveryPages(ctx context.Context, scope domain.Scope, total *int, apply func(ports.AppTx, string, *domain.RecoveryBatch) error) error {
+	for after := ""; ; {
+		var page domain.RecoveryBatch
+		err := s.store.App(ctx, scope, true, func(t ports.AppTx) error {
+			if err := apply(t, after, &page); err != nil {
+				return err
+			}
+			if page.Scanned > 0 && (page.After == "" || page.After == after) {
+				return domain.ErrConflict
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		*total += page.Changed
+		if page.Scanned == 0 {
+			return nil
+		}
+		after = page.After
+	}
+}
+
 // RecoverQuarantinedUser requires an out-of-band identity/contact check by the
 // deployment owner. It destroys all restored login bindings before installing
 // new credentials. Other users remain quarantined, including formerly disabled
 // users whose post-backup ban status cannot be established from the old dump.
-func (s *Service) RecoverQuarantinedUser(ctx context.Context, scope domain.Scope, id, kind, value, password, role, reason string) error {
+func (s RecoveryService) RecoverQuarantinedUser(ctx context.Context, scope domain.Scope, id, kind, value, password, role, reason string) error {
 	if !ValidReason(reason) || (role != "" && role != "owner" && role != "admin" && role != "auditor") {
 		return domain.ErrInvalid
 	}
@@ -361,11 +369,11 @@ func (s *Service) RecoverQuarantinedUser(ctx context.Context, scope domain.Scope
 	if err != nil {
 		return domain.ErrInvalid
 	}
-	hash, err := s.HashPassword(ctx, password)
+	hash, err := s.deps.HashPassword(ctx, password)
 	if err != nil {
 		return err
 	}
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		if e := t.LockOwners(); e != nil {
 			return e
 		}
@@ -413,7 +421,7 @@ func (s *Service) RecoverQuarantinedUser(ctx context.Context, scope domain.Scope
 		if e = t.PutUser(u); e != nil {
 			return e
 		}
-		if e = t.ReplaceIdentifier(u.ID, kind, s.Digest(scope.ID(), "identifier:"+kind, ""), s.Digest(scope.ID(), "identifier:"+kind, value)); e != nil {
+		if e = t.ReplaceIdentifier(u.ID, kind, s.deps.Digest(scope.ID(), "identifier:"+kind, ""), s.deps.Digest(scope.ID(), "identifier:"+kind, value)); e != nil {
 			return e
 		}
 		if e = t.SetAdminRole(u.ID, role); e != nil {
@@ -425,11 +433,11 @@ func (s *Service) RecoverQuarantinedUser(ctx context.Context, scope domain.Scope
 
 // ReleaseRecoveredApp only changes the recovery fence into a suspended App.
 // The platform operator must separately review configuration and activate it.
-func (s *Service) ReleaseRecoveredApp(ctx context.Context, scope domain.Scope, reason string) error {
+func (s RecoveryService) ReleaseRecoveredApp(ctx context.Context, scope domain.Scope, reason string) error {
 	if !ValidReason(reason) {
 		return domain.ErrInvalid
 	}
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		if e := t.LockOwners(); e != nil {
 			return e
 		}

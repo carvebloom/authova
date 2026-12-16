@@ -24,7 +24,7 @@ type AgentQuarantineReport struct {
 //
 // This does not recover an external membership directory or quarantine human
 // login/operator credentials. Those require a separate deployment recovery plan.
-func (s *Service) QuarantineRecoveredAgents(ctx context.Context, reason string) (AgentQuarantineReport, error) {
+func (s RecoveryService) QuarantineRecoveredAgents(ctx context.Context, reason string) (AgentQuarantineReport, error) {
 	var report AgentQuarantineReport
 	if !ValidReason(reason) {
 		return report, domain.ErrInvalid
@@ -32,7 +32,7 @@ func (s *Service) QuarantineRecoveredAgents(ctx context.Context, reason string) 
 	appAfter := ""
 	for {
 		var apps []domain.App
-		err := s.Store.Platform(ctx, false, func(tx ports.PlatformTx) error {
+		err := s.store.Platform(ctx, false, func(tx ports.PlatformTx) error {
 			var e error
 			apps, e = tx.Apps(appAfter, 100)
 			return e
@@ -64,7 +64,7 @@ func (s *Service) QuarantineRecoveredAgents(ctx context.Context, reason string) 
 
 // QuarantineAppAgents is the App-bound maintenance capability used by full
 // deployment recovery. It is not exposed as an unauthenticated HTTP operation.
-func (s *Service) QuarantineAppAgents(ctx context.Context, scope domain.Scope, reason string) (AgentQuarantineReport, error) {
+func (s RecoveryService) QuarantineAppAgents(ctx context.Context, scope domain.Scope, reason string) (AgentQuarantineReport, error) {
 	var report AgentQuarantineReport
 	if scope.ID() == "" || !ValidReason(reason) {
 		return report, domain.ErrInvalid
@@ -72,7 +72,7 @@ func (s *Service) QuarantineAppAgents(ctx context.Context, scope domain.Scope, r
 	after := ""
 	for {
 		var agents []domain.Agent
-		err := s.Store.App(ctx, scope, false, func(tx ports.AppTx) error {
+		err := s.store.App(ctx, scope, false, func(tx ports.AppTx) error {
 			var e error
 			agents, e = tx.Agents(after, 100)
 			return e
@@ -100,9 +100,9 @@ func (s *Service) QuarantineAppAgents(ctx context.Context, scope domain.Scope, r
 
 // Fence before draining pages. Every page is independently atomic and bounded;
 // an interrupted run never rolls a successfully committed fence back to active.
-func (s *Service) quarantineAgent(ctx context.Context, scope domain.Scope, id, reason string) (AgentQuarantineReport, error) {
+func (s RecoveryService) quarantineAgent(ctx context.Context, scope domain.Scope, id, reason string) (AgentQuarantineReport, error) {
 	var report, fenced AgentQuarantineReport
-	err := s.Store.App(ctx, scope, true, func(tx ports.AppTx) error {
+	err := s.store.App(ctx, scope, true, func(tx ports.AppTx) error {
 		var e error
 		fenced, e = s.fenceRecoveredAgent(tx, id, reason)
 		return e
@@ -116,7 +116,7 @@ func (s *Service) quarantineAgent(ctx context.Context, scope domain.Scope, id, r
 		for {
 			var next string
 			changed, records := 0, 0
-			err = s.Store.App(ctx, scope, true, func(tx ports.AppTx) error {
+			err = s.store.App(ctx, scope, true, func(tx ports.AppTx) error {
 				a, e := tx.SharedAgent(id)
 				if e != nil {
 					return e
@@ -133,7 +133,7 @@ func (s *Service) quarantineAgent(ctx context.Context, scope domain.Scope, id, r
 					records = len(page)
 					for _, g := range page {
 						if g.Status == "active" {
-							g.Status, g.RevokedAt = "revoked", s.Now().Unix()
+							g.Status, g.RevokedAt = "revoked", s.deps.Now().Unix()
 							g.Version++
 							if e = tx.PutAgentGrant(g); e != nil {
 								return e
@@ -185,7 +185,7 @@ func (s *Service) quarantineAgent(ctx context.Context, scope domain.Scope, id, r
 	return report, nil
 }
 
-func (s *Service) fenceRecoveredAgent(tx agentRecoveryTx, id, reason string) (AgentQuarantineReport, error) {
+func (s RecoveryService) fenceRecoveredAgent(tx agentRecoveryTx, id, reason string) (AgentQuarantineReport, error) {
 	var done AgentQuarantineReport
 	a, err := tx.Agent(id, true)
 	if err != nil {

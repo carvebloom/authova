@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
@@ -12,7 +11,6 @@ import (
 	"github.com/carvebloom/authova/internal/secure"
 )
 
-func LiveFlow(f domain.Flow) error { return liveFlowAt(f, time.Now()) }
 func (s AuthenticationService) PasswordLogin(ctx context.Context, scope domain.Scope, flow, kind, value, password string) error {
 	ctx = resource.WithApp(ctx, scope.ID())
 	value, e := secure.Normalize(kind, value)

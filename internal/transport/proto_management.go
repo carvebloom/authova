@@ -123,7 +123,7 @@ func (m *managementService) CreateManagementSession(ctx context.Context, in *v1.
 		return nil, err
 	}
 	b := in.GetBody()
-	token, actor, expires, err := m.server.Service.LoginOperator(ctx, b.GetEmail(), b.GetPassword(), b.GetTotp())
+	token, actor, expires, err := m.server.Service.Platform().LoginOperator(ctx, b.GetEmail(), b.GetPassword(), b.GetTotp())
 	return managementOutput(new(v1.ManagementLoginResponse), map[string]any{"token": token, "operator": actor, "expires_at": expires}, err)
 }
 func (m *managementService) RevokeManagementSession(ctx context.Context, _ *v1.RevokeManagementSessionRequest) (*emptypb.Empty, error) {
@@ -135,7 +135,7 @@ func (m *managementService) RevokeManagementSession(ctx context.Context, _ *v1.R
 		meta.Action = "management.request"
 		meta.Success = true
 	}
-	return new(emptypb.Empty), m.server.Service.LogoutOperator(ctx, bearer(r))
+	return new(emptypb.Empty), m.server.Service.Platform().LogoutOperator(ctx, bearer(r))
 }
 func (m *managementService) platform(ctx context.Context, write bool) (context.Context, *http.Request, error) {
 	ctx, r, actor, err := (&inventoryService{server: m.server}).authorize(ctx, write)
@@ -169,7 +169,7 @@ func (m *managementService) CreatePlatformOperator(ctx context.Context, in *v1.C
 		return nil, err
 	}
 	b := in.GetBody()
-	actor, secret, err := m.server.Service.CreateOperator(ctx, bearer(r), b.GetEmail(), b.GetPassword(), b.GetRole())
+	actor, secret, err := m.server.Service.Platform().CreateOperator(ctx, bearer(r), b.GetEmail(), b.GetPassword(), b.GetRole())
 	return managementOutput(new(v1.OperatorCreated), map[string]any{"operator": actor, "totp_secret": secret}, err)
 }
 func (m *managementService) UpdatePlatformOperator(ctx context.Context, in *v1.UpdatePlatformOperatorRequest) (*v1.OperatorUpdated, error) {
@@ -185,12 +185,12 @@ func (m *managementService) UpdatePlatformOperator(ctx context.Context, in *v1.U
 		if b.Role != nil || b.Status != nil || b.CurrentPassword == nil {
 			return nil, domain.ErrInvalid
 		}
-		err = m.server.Service.SetOperatorPassword(ctx, bearer(r), in.GetOperatorId(), b.GetCurrentPassword(), b.GetPassword(), b.GetReason())
+		err = m.server.Service.Platform().SetOperatorPassword(ctx, bearer(r), in.GetOperatorId(), b.GetCurrentPassword(), b.GetPassword(), b.GetReason())
 	} else {
 		if b.CurrentPassword != nil || b.Role == nil || b.Status == nil {
 			return nil, domain.ErrInvalid
 		}
-		err = m.server.Service.SetOperator(ctx, bearer(r), in.GetOperatorId(), b.GetRole(), b.GetStatus(), b.GetReason())
+		err = m.server.Service.Platform().SetOperator(ctx, bearer(r), in.GetOperatorId(), b.GetRole(), b.GetStatus(), b.GetReason())
 	}
 	return managementOutput(new(v1.OperatorUpdated), map[string]bool{"updated": true}, err)
 }

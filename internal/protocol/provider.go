@@ -68,12 +68,13 @@ func (p *Provider) ServeApp(w http.ResponseWriter, r *http.Request, app domain.A
 	if p.browserCORS(w, r, app, relative) {
 		return
 	}
-	if relative != "/.well-known/openid-configuration" && relative != "/keys" && relative != "/userinfo" && relative != "/oauth/token" && relative != "/oauth/introspect" && relative != "/revoke" && relative != "/authorize" && relative != "/authorize/callback" {
+	route, ok := protocolRoute(relative)
+	if !ok {
 		failure(w, 404, "invalid_request")
 		return
 	}
-	write := relative == "/oauth/token" || relative == "/revoke" || relative == "/authorize" || relative == "/authorize/callback"
-	if (relative == "/oauth/token" || relative == "/revoke" || relative == "/oauth/introspect") && r.Method != "POST" {
+	write := route.write
+	if route.postOnly && r.Method != http.MethodPost {
 		failure(w, 405, "invalid_request")
 		return
 	}
@@ -349,5 +350,22 @@ func organizationClaim(p domain.OrganizationAdmission) map[string]any {
 	return map[string]any{
 		"version": 1, "organization_id": p.OrganizationID, "member_id": p.MemberID, "admission_id": p.AdmissionID,
 		"organization_version": p.OrganizationVersion, "member_version": p.MemberVersion, "admission_version": p.AdmissionVersion,
+	}
+}
+
+type routePolicy struct{ write, postOnly bool }
+
+func protocolRoute(path string) (routePolicy, bool) {
+	switch path {
+	case "/.well-known/openid-configuration", "/keys", "/userinfo":
+		return routePolicy{}, true
+	case "/oauth/introspect":
+		return routePolicy{postOnly: true}, true
+	case "/oauth/token", "/revoke":
+		return routePolicy{write: true, postOnly: true}, true
+	case "/authorize", "/authorize/callback":
+		return routePolicy{write: true}, true
+	default:
+		return routePolicy{}, false
 	}
 }

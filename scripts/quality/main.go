@@ -38,21 +38,7 @@ func complexity(body *ast.BlockStmt) int {
 	return score
 }
 
-// Existing outliers may shrink, but cannot grow. New functions use the default.
-type budget struct{ lines, score int }
-
-var legacy = map[string]budget{
-	"internal/application/identity_recovery.go.quarantineRecoveredApp":       {222, 61},
-	"internal/application/passkey_login.go.FinishPasskeyLogin":               {143, 43},
-	"internal/application/passkey_registration.go.FinishPasskeyRegistration": {167, 50},
-	"internal/application/queries.go.ReadQuery":                              {113, 45},
-	"internal/protocol/provider.go.ServeApp":                                 {110, 43},
-	"internal/transport/account.go.account":                                  {165, 46},
-	"internal/transport/federation.go.federationCallback":                    {207, 71},
-	"internal/storage/sqlstore/codec_v1.go.decodePayload":                    {148, 48},
-	"internal/storage/sqlstore/migrate.go.migrate":                           {120, 41},
-	"internal/storage/sqlstore/rewrap.go.RewrapPage":                         {153, 48},
-}
+const maxLines, maxScore = 180, 40
 
 func isAppTx(expr ast.Expr, alias string) bool {
 	switch t := expr.(type) {
@@ -66,6 +52,7 @@ func isAppTx(expr ast.Expr, alias string) bool {
 	}
 	return false
 }
+
 func check(path string, bodies map[string]string) error {
 	fs := token.NewFileSet()
 	file, err := parser.ParseFile(fs, path, nil, 0)
@@ -99,11 +86,7 @@ func check(path string, bodies map[string]string) error {
 		}
 		lines := fs.Position(fn.End()).Line - fs.Position(fn.Pos()).Line + 1
 		score := complexity(fn.Body)
-		limit, ok := legacy[label]
-		if !ok {
-			limit = budget{180, 40}
-		}
-		if lines > limit.lines || score > limit.score {
+		if lines > maxLines || score > maxScore {
 			return fmt.Errorf("%s exceeds budget (%d lines, %d decisions+1)", label, lines, score)
 		}
 		if lines < 25 {

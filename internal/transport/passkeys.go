@@ -39,9 +39,9 @@ func (s *Server) flowPasskey(w http.ResponseWriter, r *http.Request, a domain.Ap
 		var options any
 		var err error
 		if parts[3] == "login" {
-			id, options, err = s.Service.BeginPasskeyLogin(r.Context(), scope, flow)
+			id, options, err = s.Service.Passkeys().BeginPasskeyLogin(r.Context(), scope, flow)
 		} else {
-			id, options, err = s.Service.BeginPasskeyRegistration(r.Context(), scope, "", flow, in.Name, in.Display)
+			id, options, err = s.Service.Passkeys().BeginPasskeyRegistration(r.Context(), scope, "", flow, in.Name, in.Display)
 		}
 		if err != nil {
 			problem(w, r, application.PasskeyError(err))
@@ -57,9 +57,9 @@ func (s *Server) flowPasskey(w http.ResponseWriter, r *http.Request, a domain.Ap
 	}
 	var err error
 	if parts[3] == "login" {
-		err = s.Service.FinishPasskeyLogin(r.Context(), scope, flow, in.CeremonyID, in.Credential)
+		err = s.Service.Passkeys().FinishPasskeyLogin(r.Context(), scope, flow, in.CeremonyID, in.Credential)
 	} else {
-		err = s.Service.FinishPasskeyRegistration(r.Context(), scope, "", flow, in.CeremonyID, in.Credential)
+		err = s.Service.Passkeys().FinishPasskeyRegistration(r.Context(), scope, "", flow, in.CeremonyID, in.Credential)
 	}
 	if err != nil {
 		problem(w, r, application.PasskeyError(err))
@@ -103,7 +103,7 @@ func (s *Server) accountPasskeys(w http.ResponseWriter, r *http.Request, a domai
 			problem(w, r, err)
 			return true
 		}
-		jsonReply(w, 200, map[string]any{"enabled": enabled, "available": s.Service.PasskeyAvailable(a), "items": items})
+		jsonReply(w, 200, map[string]any{"enabled": enabled, "available": s.Service.Passkeys().PasskeyAvailable(a), "items": items})
 		return true
 	}
 	if !s.sameOrigin(r) || !secure.Equal(csrf, r.Header.Get("X-CSRF-Token")) {
@@ -129,7 +129,7 @@ func (s *Server) accountPasskeys(w http.ResponseWriter, r *http.Request, a domai
 		}
 		var id string
 		var options any
-		id, options, err = s.Service.BeginPasskeyRegistration(r.Context(), scope, handle, "", in.Name, "")
+		id, options, err = s.Service.Passkeys().BeginPasskeyRegistration(r.Context(), scope, handle, "", in.Name, "")
 		if err == nil {
 			jsonReply(w, 200, map[string]any{"ceremony_id": id, "options": options})
 			return true
@@ -140,7 +140,7 @@ func (s *Server) accountPasskeys(w http.ResponseWriter, r *http.Request, a domai
 			err = domain.ErrInvalid
 			break
 		}
-		err = s.Service.FinishPasskeyRegistration(r.Context(), scope, handle, "", in.CeremonyID, in.Credential)
+		err = s.Service.Passkeys().FinishPasskeyRegistration(r.Context(), scope, handle, "", in.CeremonyID, in.Credential)
 	case r.Method == "DELETE" && len(strings.Split(strings.TrimPrefix(r.URL.Path, base+"/"), "/")) == 1 && r.URL.Path != base:
 		var in struct {
 			Version int64 `json:"config_version"`
@@ -149,7 +149,7 @@ func (s *Server) accountPasskeys(w http.ResponseWriter, r *http.Request, a domai
 			err = domain.ErrInvalid
 			break
 		}
-		err = s.Service.DeletePasskey(r.Context(), scope, handle, strings.TrimPrefix(r.URL.Path, base+"/"), in.Version, s.EmailConfigured, s.PhoneConfigured)
+		err = s.Service.Passkeys().DeletePasskey(r.Context(), scope, handle, strings.TrimPrefix(r.URL.Path, base+"/"), in.Version, s.EmailConfigured, s.PhoneConfigured)
 	default:
 		err = domain.ErrNotFound
 	}

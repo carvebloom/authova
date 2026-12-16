@@ -16,7 +16,7 @@ import (
 
 // BeginPasskeyRegistration supports a recently authenticated account, or a
 // verified-address registration flow. All ceremony facts remain server-side.
-func (s *Service) BeginPasskeyRegistration(ctx context.Context, scope domain.Scope, handle, flow, name, display string) (id string, options any, err error) {
+func (s PasskeysService) BeginPasskeyRegistration(ctx context.Context, scope domain.Scope, handle, flow, name, display string) (id string, options any, err error) {
 	name, display = strings.TrimSpace(name), strings.TrimSpace(display)
 	if len(name) > 100 || len(display) > 200 {
 		return "", nil, domain.ErrInvalid
@@ -24,7 +24,7 @@ func (s *Service) BeginPasskeyRegistration(ctx context.Context, scope domain.Sco
 	if name == "" {
 		name = "Passkey"
 	}
-	err = s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	err = s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		a, e := t.App()
 		if e != nil {
 			return e
@@ -45,7 +45,7 @@ func (s *Service) BeginPasskeyRegistration(ctx context.Context, scope domain.Sco
 			if e != nil {
 				return e
 			}
-			if e = s.LiveFlow(f); e != nil {
+			if e = s.deps.LiveFlow(f); e != nil {
 				return e
 			}
 			if f.Purpose != domain.PurposeRegister || f.Step != domain.StepSetPassword || f.VerifiedValue == "" || (f.VerifiedKind != "email" && f.VerifiedKind != "phone") || display == "" {
@@ -63,7 +63,7 @@ func (s *Service) BeginPasskeyRegistration(ctx context.Context, scope domain.Sco
 			pending = &pendingPasskeyUserV1{user.ID, display, user.Email, user.Phone}
 			proof = s.flowPasskeyProof(scope.ID(), f)
 		} else {
-			session, user, e = s.Sessions().LockedSession(t, scope, handle, true)
+			session, user, e = s.sessions.LockedSession(t, scope, handle, true)
 			if e != nil {
 				return e
 			}
@@ -88,7 +88,7 @@ func (s *Service) BeginPasskeyRegistration(ctx context.Context, scope domain.Sco
 			return domain.ErrUnavailable
 		}
 		id = secure.Random(32)
-		c := domain.PasskeyCeremony{ID: id, Kind: "register", FlowID: flow, SessionID: session.ID, UserID: user.ID, Epoch: user.Epoch, Expires: s.Now().Add(2 * time.Minute).Unix()}
+		c := domain.PasskeyCeremony{ID: id, Kind: "register", FlowID: flow, SessionID: session.ID, UserID: user.ID, Epoch: user.Epoch, Expires: s.deps.Now().Add(2 * time.Minute).Unix()}
 		if e = s.saveCeremony(t, c, ceremonyRecordV1{Version: 1, Session: *data, Pending: pending, FlowProof: proof, Name: name}); e != nil {
 			return e
 		}
@@ -98,59 +98,12 @@ func (s *Service) BeginPasskeyRegistration(ctx context.Context, scope domain.Sco
 	return
 }
 
-func (s *Service) FinishPasskeyRegistration(ctx context.Context, scope domain.Scope, handle, flow, id string, response []byte) error {
-	var c domain.PasskeyCeremony
-	var record ceremonyRecordV1
-	var a domain.App
-	var user domain.User
-	var wu passkeyUser
-	err := s.Store.App(ctx, scope, false, func(t ports.AppTx) error {
-		var e error
-		c, e = t.PasskeyCeremony(id, false)
-		if e != nil {
-			return e
-		}
-		if e = s.liveCeremony(c, "register"); e != nil {
-			return e
-		}
-		if c.FlowID != flow {
-			return domain.ErrForbidden
-		}
-		record, e = ceremonyRecord(c)
-		if e != nil {
-			return e
-		}
-		a, e = t.App()
-		if e != nil {
-			return e
-		}
-		if flow != "" {
-			if record.Pending == nil {
-				return domain.ErrForbidden
-			}
-			p := record.Pending
-			user = domain.User{ID: p.ID, AppID: scope.ID(), DisplayName: p.Name, Email: p.Email, Phone: p.Phone, Epoch: 1}
-		}
-		if flow == "" {
-			session, u, e := s.Sessions().AuthenticatedSession(t, scope, handle, true)
-			if e != nil {
-				return e
-			}
-			if session.ID != c.SessionID || u.ID != c.UserID || u.Epoch != c.Epoch {
-				return domain.ErrUnauthenticated
-			}
-			user = u
-		}
-		keys, e := t.Passkeys(user.ID)
-		if e != nil {
-			return e
-		}
-		wu, e = s.webUser(a, user, keys)
-		return e
-	})
+func (s PasskeysService) FinishPasskeyRegistration(ctx context.Context, scope domain.Scope, handle, flow, id string, response []byte) error {
+	snapshot, err := s.registrationSnapshot(ctx, scope, handle, flow, id)
 	if err != nil {
 		return err
 	}
+	c, record, a, user, wu := snapshot.ceremony, snapshot.record, snapshot.app, snapshot.user, snapshot.web
 	engine, err := s.passkeyEngine(a)
 	if err != nil {
 		return err
@@ -166,7 +119,7 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, scope domain.Sc
 	if !credential.Flags.UserVerified || !credential.Flags.UserPresent {
 		return domain.ErrUnauthenticated
 	}
-	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
 		var f domain.Flow
 		var e error
 		if flow != "" {
@@ -174,7 +127,7 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, scope domain.Sc
 			if e != nil {
 				return e
 			}
-			if e = s.LiveFlow(f); e != nil {
+			if e = s.deps.LiveFlow(f); e != nil {
 				return e
 			}
 			if f.Purpose != domain.PurposeRegister || f.Step != domain.StepSetPassword || record.FlowProof != s.flowPasskeyProof(scope.ID(), f) {
@@ -185,7 +138,7 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, scope domain.Sc
 			}
 		}
 		if flow == "" {
-			session, current, e := s.Sessions().LockedSession(t, scope, handle, true)
+			session, current, e := s.sessions.LockedSession(t, scope, handle, true)
 			if e != nil {
 				return e
 			}
@@ -220,8 +173,8 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, scope domain.Sc
 		}
 		if flow != "" {
 			user.Status = "active"
-			user.CreatedAt = s.Now().UTC()
-			if e = t.CreateUser(user, f.VerifiedKind, s.Digest(scope.ID(), "identifier:"+f.VerifiedKind, f.VerifiedValue)); e != nil {
+			user.CreatedAt = s.deps.Now().UTC()
+			if e = t.CreateUser(user, f.VerifiedKind, s.deps.Digest(scope.ID(), "identifier:"+f.VerifiedKind, f.VerifiedValue)); e != nil {
 				return e
 			}
 		}
@@ -229,7 +182,7 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, scope domain.Sc
 		if e != nil {
 			return e
 		}
-		now := s.Now().UTC()
+		now := s.deps.Now().UTC()
 		key := domain.Passkey{ID: ID(), UserID: user.ID, CredentialHash: s.credentialHash(scope.ID(), credential.ID), Name: record.Name, Record: data, Version: 1, CreatedAt: now, UpdatedAt: now}
 		if e = t.PutPasskey(key); e != nil {
 			return e
@@ -243,7 +196,7 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, scope domain.Sc
 			f.PrimaryMethod = "passkey"
 			f.UserID = user.ID
 			f.AuthEpoch = user.Epoch
-			f.AuthTime = s.Now().Unix()
+			f.AuthTime = s.deps.Now().Unix()
 			f.AMR = []string{"passkey"}
 			f.Purpose = domain.PurposeAuthorize
 			f.Step = domain.StepConsent
@@ -264,4 +217,67 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, scope domain.Sc
 		}
 		return s.notifyPasskeyChange(t, scope.ID(), user, "added")
 	})
+}
+
+type registrationSnapshot struct {
+	ceremony domain.PasskeyCeremony
+	record   ceremonyRecordV1
+	app      domain.App
+	user     domain.User
+	web      passkeyUser
+}
+
+// Read the WebAuthn inputs without holding database locks during verification.
+// FinishPasskeyRegistration must recheck them in the write transaction.
+func (s PasskeysService) registrationSnapshot(ctx context.Context, scope domain.Scope, handle, flow, id string) (registrationSnapshot, error) {
+	var c domain.PasskeyCeremony
+	var record ceremonyRecordV1
+	var a domain.App
+	var user domain.User
+	var wu passkeyUser
+	err := s.store.App(ctx, scope, false, func(t ports.AppTx) error {
+		var e error
+		c, e = t.PasskeyCeremony(id, false)
+		if e != nil {
+			return e
+		}
+		if e = s.liveCeremony(c, "register"); e != nil {
+			return e
+		}
+		if c.FlowID != flow {
+			return domain.ErrForbidden
+		}
+		record, e = ceremonyRecord(c)
+		if e != nil {
+			return e
+		}
+		a, e = t.App()
+		if e != nil {
+			return e
+		}
+		if flow != "" {
+			if record.Pending == nil {
+				return domain.ErrForbidden
+			}
+			p := record.Pending
+			user = domain.User{ID: p.ID, AppID: scope.ID(), DisplayName: p.Name, Email: p.Email, Phone: p.Phone, Epoch: 1}
+		}
+		if flow == "" {
+			session, u, e := s.sessions.AuthenticatedSession(t, scope, handle, true)
+			if e != nil {
+				return e
+			}
+			if session.ID != c.SessionID || u.ID != c.UserID || u.Epoch != c.Epoch {
+				return domain.ErrUnauthenticated
+			}
+			user = u
+		}
+		keys, e := t.Passkeys(user.ID)
+		if e != nil {
+			return e
+		}
+		wu, e = s.webUser(a, user, keys)
+		return e
+	})
+	return registrationSnapshot{ceremony: c, record: record, app: a, user: user, web: wu}, err
 }

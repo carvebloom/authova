@@ -50,7 +50,7 @@ func TestIdentityRecoveryLifecycle(t *testing.T) {
 			}
 			stopped := *f.service
 			stopped.Store = recoveryStopStore{Store: f.store, target: f.scope1.ID()}
-			if _, e := stopped.QuarantineRecoveredIdentities(ctx, "inject interrupted user page"); !errors.Is(e, domain.ErrUnavailable) {
+			if _, e := stopped.Recovery().QuarantineRecoveredIdentities(ctx, "inject interrupted user page"); !errors.Is(e, domain.ErrUnavailable) {
 				t.Fatal("missing injected failure", e)
 			}
 			if e := f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
@@ -62,20 +62,20 @@ func TestIdentityRecoveryLifecycle(t *testing.T) {
 			}); e != nil {
 				t.Fatal(e)
 			}
-			if e := f.service.ReleaseRecoveredApp(ctx, f.scope1, "incomplete recovery must stay fenced"); !errors.Is(e, domain.ErrConflict) {
+			if e := f.service.Recovery().ReleaseRecoveredApp(ctx, f.scope1, "incomplete recovery must stay fenced"); !errors.Is(e, domain.ErrConflict) {
 				t.Fatal("released incomplete quarantine", e)
 			}
-			report, e := f.service.QuarantineRecoveredIdentities(ctx, "isolated recovery regression; restored facts are not current authority")
+			report, e := f.service.Recovery().QuarantineRecoveredIdentities(ctx, "isolated recovery regression; restored facts are not current authority")
 			if e != nil {
 				t.Fatal(e)
 			}
 			if report.Apps < 2 || report.Users < 2 || report.Clients < 1 || report.Sessions < 1 || report.Families < 1 || report.Flows < 1 {
 				t.Fatalf("incomplete quarantine counts: %+v", report)
 			}
-			if _, e = f.service.Operator(ctx, f.operatorToken, false); e == nil {
+			if _, e = f.service.Platform().Operator(ctx, f.operatorToken, false); e == nil {
 				t.Fatal("old management session resurrected")
 			}
-			if _, _, _, e = f.service.LoginOperator(ctx, f.operatorEmail, password, secure.TOTP(f.operatorTOTP, time.Now().Unix()/30)); e == nil {
+			if _, _, _, e = f.service.Platform().LoginOperator(ctx, f.operatorEmail, password, secure.TOTP(f.operatorTOTP, time.Now().Unix()/30)); e == nil {
 				t.Fatal("old operator credential accepted")
 			}
 			if _, e = f.service.Sessions().Complete(ctx, f.scope1, oldFlow.ID); e == nil {
@@ -129,18 +129,18 @@ func TestIdentityRecoveryLifecycle(t *testing.T) {
 			}); e != nil {
 				t.Fatal(e)
 			}
-			again, e := f.service.QuarantineRecoveredIdentities(ctx, "repeat completed recovery")
+			again, e := f.service.Recovery().QuarantineRecoveredIdentities(ctx, "repeat completed recovery")
 			if e != nil || again.Users != 0 || again.Keys != 0 || again.Clients != 0 || again.Sessions != 0 || again.Operators != 0 {
 				t.Fatalf("repeat changed completed recovery: %+v %v", again, e)
 			}
 			newTOTP := secure.NewTOTP()
-			if e = f.service.RecoverOperator(ctx, f.operatorEmail, "new approved operator recovery password", newTOTP); !errors.Is(e, domain.ErrConflict) {
+			if e = f.service.Recovery().RecoverOperator(ctx, f.operatorEmail, "new approved operator recovery password", newTOTP); !errors.Is(e, domain.ErrConflict) {
 				t.Fatal("unapproved restored role accepted", e)
 			}
-			if e = f.service.RecoverApprovedOperator(ctx, f.operatorEmail, "new approved operator recovery password", newTOTP, application.OperatorRecoveryApproval{Role: "owner", Reason: "identity and current platform owner authority verified"}); e != nil {
+			if e = f.service.Recovery().RecoverApprovedOperator(ctx, f.operatorEmail, "new approved operator recovery password", newTOTP, application.OperatorRecoveryApproval{Role: "owner", Reason: "identity and current platform owner authority verified"}); e != nil {
 				t.Fatal(e)
 			}
-			token, _, _, e := f.service.LoginOperator(ctx, f.operatorEmail, "new approved operator recovery password", secure.TOTP(newTOTP, time.Now().Unix()/30))
+			token, _, _, e := f.service.Platform().LoginOperator(ctx, f.operatorEmail, "new approved operator recovery password", secure.TOTP(newTOTP, time.Now().Unix()/30))
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -149,13 +149,13 @@ func TestIdentityRecoveryLifecycle(t *testing.T) {
 			if status != 409 {
 				t.Fatal("app resume bypassed quarantine", status)
 			}
-			if e = f.service.RecoverQuarantinedUser(ctx, f.scope1, f.user2.ID, "email", "wrong-app@example.test", "approved recovery user password", "", "cross-app recovery denied"); e == nil {
+			if e = f.service.Recovery().RecoverQuarantinedUser(ctx, f.scope1, f.user2.ID, "email", "wrong-app@example.test", "approved recovery user password", "", "cross-app recovery denied"); e == nil {
 				t.Fatal("cross-App user recovered")
 			}
-			if e = f.service.RecoverQuarantinedUser(ctx, f.scope1, f.user1.ID, "email", "approved-new@example.test", "approved recovery user password", "owner", "out-of-band approved new identity and contact"); e != nil {
+			if e = f.service.Recovery().RecoverQuarantinedUser(ctx, f.scope1, f.user1.ID, "email", "approved-new@example.test", "approved recovery user password", "owner", "out-of-band approved new identity and contact"); e != nil {
 				t.Fatal(e)
 			}
-			if e = f.service.ReleaseRecoveredApp(ctx, f.scope1, "external directory, bans and credentials reviewed"); e != nil {
+			if e = f.service.Recovery().ReleaseRecoveredApp(ctx, f.scope1, "external directory, bans and credentials reviewed"); e != nil {
 				t.Fatal(e)
 			}
 			status, _ = f.managementJSON("POST", "/resume", map[string]any{"reason": "activate reviewed recovery"})

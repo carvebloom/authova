@@ -22,7 +22,7 @@ func reauthenticateAcceptanceOwner(t *testing.T, f *fixture) {
 		authenticateAcceptanceOwner(t, f)
 		return
 	}
-	token, _, _, err := f.service.LoginOperator(context.Background(), f.operatorEmail, password, secure.TOTP(f.operatorTOTP, time.Now().Unix()/30))
+	token, _, _, err := f.service.Platform().LoginOperator(context.Background(), f.operatorEmail, password, secure.TOTP(f.operatorTOTP, time.Now().Unix()/30))
 	if err != nil {
 		t.Fatal("legitimate operator MFA reauthentication failed", err)
 	}

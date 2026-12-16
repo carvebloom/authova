@@ -208,8 +208,8 @@ Python 本地与 CI 使用同一 discovery，命名匹配但没有 TestCase 也�
 `go test <包> -run '^$' -fuzz '^Fuzz目标$' -fuzztime=30s -parallel=2`；普通 go test 不算主动 fuzz。
 ### 代码质量与性能回归
 
-- `make check` 包含 `make quality-code`。Go AST 检查递归覆盖 domain、ports、application、protocol、transport、storage/sqlstore 以及 Console BFF。直接依赖按层限定。应用层函数参数直接接收完整 `ports.AppTx` 会失败，事务入口的回调可以持有完整事务。助手接口按实际使用的读写能力声明，锁与提交仍由原事务负责。
-- 手写函数上限为 180 行、分支评分 40（初值 1，if、循环、非默认 case、&&、|| 各加 1）。十个存量例外按文件和函数名在 `scripts/quality/main.go` 逐项锁定，改动时应收紧。至少 25 行的完全相同函数体会被拒绝。检查不识别改名或部分重复。
+- `make check` 包含 `make quality-code`。Go AST 检查递归覆盖 domain、ports、application、protocol、transport、storage/sqlstore 以及 Console BFF。直接依赖按层限定。应用层函数参数直接接收完整 `ports.AppTx` 会失败，事务入口的回调可以持有完整事务。辅助函数按实际使用的读写能力声明，锁与提交仍由原事务负责。
+- 手写函数上限为 180 行、分支评分 40（初值 1，if、循环、非默认 case、&&、|| 各加 1）。所有受检函数执行相同上限，`scripts/quality/main.go` 不设历史函数例外。至少 25 行的完全相同函数体会被拒绝。检查不识别改名或部分重复。
 - `npm --prefix console/web run lint` 同时检查 TypeScript 相对导入图、循环、跨模块引用及页面直接请求。API 只依赖同层或外部库，shared 不能反向依赖业务页面。跨业务功能只允许列明的入口。非测试 TSX 文件上限 350 行。请求、响应校验与错误映射放在 API 层，交互状态与请求生命周期放到 hook。
 - `make quality-coverage` 用独立临时目录生成 Go 语句覆盖率。身份策略、状态机、权限、审批和批处理的关键函数分别设最低值，缺失函数也失败。范围和阈值见 `scripts/quality/coverage.py`。
 - `make coverage-integration TEST_DATABASE_DIALECT=mysql` 需要与 `make test-integration` 一致的全新独立 MySQL 和 Valkey 夹具。两者各自运行完整的数据库矩阵，不能在已消费的夹具上叠跑。覆盖率入口保留 race、原选集、分组顺序、超时和跳过检查，额外开启 atomic 计数。各组覆盖文件留在私有证据目录，结果按源码块位置取并集、按语句数加权，五个包分别报告。没有覆盖的包或计数格式错误都会失败。仅代表数据库测试触达的代码，不含独立契约组。

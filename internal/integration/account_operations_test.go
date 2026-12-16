@@ -352,7 +352,7 @@ func exerciseGovernance(t *testing.T, f *fixture, call func(string, any, int) ma
 	if e := f.store.Platform(ctx, true, func(p ports.PlatformTx) error { return p.PutOperator(reviewer) }); e != nil {
 		t.Fatal("add second reviewer")
 	}
-	token, _, _, e := f.service.LoginOperator(ctx, reviewer.Email, password, secure.TOTP(reviewer.TOTP, time.Now().Unix()/30))
+	token, _, _, e := f.service.Platform().LoginOperator(ctx, reviewer.Email, password, secure.TOTP(reviewer.TOTP, time.Now().Unix()/30))
 	if e != nil {
 		t.Fatal("reviewer login")
 	}

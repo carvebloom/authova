@@ -259,7 +259,7 @@ func TestIdentityReviewRegression(t *testing.T) {
 				}); e != nil {
 					t.Fatal(e)
 				}
-				if e := f.service.DeletePasskey(context.Background(), f.scope1, handle, key.ID, key.Version, true, true); !errors.Is(e, domain.ErrConflict) {
+				if e := f.service.Passkeys().DeletePasskey(context.Background(), f.scope1, handle, key.ID, key.Version, true, true); !errors.Is(e, domain.ErrConflict) {
 					t.Fatalf("last usable credential deleted: %v", e)
 				}
 				if e := f.store.App(context.Background(), f.scope1, true, func(tx ports.AppTx) error {
@@ -267,7 +267,7 @@ func TestIdentityReviewRegression(t *testing.T) {
 				}); e != nil {
 					t.Fatal(e)
 				}
-				if e := f.service.DeletePasskey(context.Background(), f.scope1, handle, key.ID, key.Version, true, true); e != nil {
+				if e := f.service.Passkeys().DeletePasskey(context.Background(), f.scope1, handle, key.ID, key.Version, true, true); e != nil {
 					t.Fatal("valid alternative rejected", e)
 				}
 			})

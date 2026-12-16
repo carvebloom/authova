@@ -15,7 +15,7 @@ import (
 func TestOperatorMFARecovery(t *testing.T) {
 	organizationDatabases(t, func(t *testing.T, f *fixture) {
 		ctx := context.Background()
-		actor, e := f.service.Operator(ctx, f.operatorToken, false)
+		actor, e := f.service.Platform().Operator(ctx, f.operatorToken, false)
 		if e != nil {
 			t.Fatal("fixture operator")
 		}
@@ -29,7 +29,7 @@ func TestOperatorMFARecovery(t *testing.T) {
 		code := secure.TOTP(f.operatorTOTP, now.Unix()/30)
 		newPassword := "owned fixture recovery " + application.ID()
 		recoverPassword := func(email, otp string) error {
-			return service.RecoverOperatorPassword(ctx, actor.ID, email, newPassword, otp, "owned test only")
+			return service.Recovery().RecoverOperatorPassword(ctx, actor.ID, email, newPassword, otp, "owned test only")
 		}
 		if !errors.Is(recoverPassword("other@example.test", code), domain.ErrForbidden) {
 			t.Fatal("wrong account accepted")
@@ -37,7 +37,7 @@ func TestOperatorMFARecovery(t *testing.T) {
 		if !errors.Is(recoverPassword(f.operatorEmail, "------"), domain.ErrUnauthenticated) {
 			t.Fatal("invalid MFA accepted")
 		}
-		if _, e = f.service.Operator(ctx, f.operatorToken, false); e != nil {
+		if _, e = f.service.Platform().Operator(ctx, f.operatorToken, false); e != nil {
 			t.Fatal("session lost after refusal")
 		}
 		if e = recoverPassword(f.operatorEmail, code); e != nil {
@@ -46,7 +46,7 @@ func TestOperatorMFARecovery(t *testing.T) {
 		if !errors.Is(recoverPassword(f.operatorEmail, code), domain.ErrUnauthenticated) {
 			t.Fatal("MFA reused")
 		}
-		if _, e = f.service.Operator(ctx, f.operatorToken, false); e == nil {
+		if _, e = f.service.Platform().Operator(ctx, f.operatorToken, false); e == nil {
 			t.Fatal("operator session not revoked")
 		}
 		if e = f.store.Platform(ctx, false, func(tx ports.PlatformTx) error {
@@ -63,10 +63,10 @@ func TestOperatorMFARecovery(t *testing.T) {
 		}
 		now = now.Add(time.Minute)
 		next := secure.TOTP(f.operatorTOTP, now.Unix()/30)
-		if _, _, _, e = service.LoginOperator(ctx, f.operatorEmail, password, next); e == nil {
+		if _, _, _, e = service.Platform().LoginOperator(ctx, f.operatorEmail, password, next); e == nil {
 			t.Fatal("old password accepted")
 		}
-		if _, _, _, e = service.LoginOperator(ctx, f.operatorEmail, newPassword, next); e != nil {
+		if _, _, _, e = service.Platform().LoginOperator(ctx, f.operatorEmail, newPassword, next); e != nil {
 			t.Fatal("recovery login failed")
 		}
 	})

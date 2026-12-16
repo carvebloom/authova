@@ -52,7 +52,7 @@ func recoverIdentities(ctx context.Context, s *application.Service, command stri
 		if in.Confirm != "quarantine_restored_identities" {
 			return errors.New("requires confirm=quarantine_restored_identities; isolate ingress and stop all writers")
 		}
-		report, err := s.QuarantineRecoveredIdentities(ctx, in.Reason)
+		report, err := s.Recovery().QuarantineRecoveredIdentities(ctx, in.Reason)
 		if err != nil {
 			slog.Error("Identity quarantine incomplete; keep ingress isolated", "committed", report)
 			return err
@@ -79,7 +79,7 @@ func recoverIdentities(ctx context.Context, s *application.Service, command stri
 		if err != nil {
 			return err
 		}
-		return s.RecoverQuarantinedUser(ctx, scope, in.UserID, in.Kind, in.Value, in.Password, in.Role, in.Reason)
+		return s.Recovery().RecoverQuarantinedUser(ctx, scope, in.UserID, in.Kind, in.Value, in.Password, in.Role, in.Reason)
 	case "release-recovered-app":
 		var in struct {
 			AppID   string `json:"app_id"`
@@ -96,7 +96,7 @@ func recoverIdentities(ctx context.Context, s *application.Service, command stri
 		if err != nil {
 			return err
 		}
-		return s.ReleaseRecoveredApp(ctx, scope, in.Reason)
+		return s.Recovery().ReleaseRecoveredApp(ctx, scope, in.Reason)
 	}
 	return domain.ErrInvalid
 }

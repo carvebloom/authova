@@ -69,42 +69,13 @@ type RewrapResult struct {
 // checkpoint; inspect/rerun in verify mode. There are no automatic write retries.
 // verify=true authenticates without changing data and permits read-only DB use.
 func (s *Store) RewrapPage(ctx context.Context, app, table string, after []string, limit int, verify bool) (result RewrapResult, err error) {
-	if limit < 1 || limit > 500 {
-		return result, domain.ErrInvalid
-	}
-	var spec *rewrapTable
-	for i := range rewrapTables {
-		if rewrapTables[i].name == table {
-			spec = &rewrapTables[i]
-			break
-		}
-	}
-	if spec == nil || (spec.platform != (app == "") && spec.name != "audit_events") || (len(after) != 0 && len(after) != len(spec.keys)) {
-		return result, domain.ErrInvalid
+	spec, err := rewrapTarget(app, table, after, limit)
+	if err != nil {
+		return result, err
 	}
 	result.KeyCounts = map[string]int{}
 	err = s.transaction(ctx, app, !verify, func(t *tx) error {
-		args := []any{}
-		where := "1=1"
-		if !spec.platform {
-			where = "app_id=?"
-			args = append(args, app)
-		}
-		if len(after) > 0 {
-			clauses := []string{}
-			for i, key := range spec.keys {
-				terms := []string{}
-				for j := 0; j < i; j++ {
-					terms = append(terms, spec.keys[j]+"=?")
-					args = append(args, after[j])
-				}
-				terms = append(terms, key+">?")
-				args = append(args, after[i])
-				clauses = append(clauses, "("+strings.Join(terms, " AND ")+")")
-			}
-			where += " AND (" + strings.Join(clauses, " OR ") + ")"
-		}
-		args = append(args, limit)
+		where, args := spec.pageFilter(app, after, limit)
 		rows, e := t.rows("SELECT "+strings.Join(spec.keys, ",")+",payload FROM "+spec.name+" WHERE "+where+" ORDER BY "+strings.Join(spec.keys, ",")+" LIMIT ?"+t.lock(!verify), args...)
 		if e != nil {
 			return e
@@ -275,3 +246,46 @@ type RewrapCheckpoint struct {
 }
 
 func (c RewrapCheckpoint) JSON() ([]byte, error) { return json.Marshal(c) }
+
+// Use a strict lexicographic seek over the declared composite key.
+func (spec *rewrapTable) pageFilter(app string, after []string, limit int) (string, []any) {
+	args := []any{}
+	where := "1=1"
+	if !spec.platform {
+		where = "app_id=?"
+		args = append(args, app)
+	}
+	if len(after) > 0 {
+		clauses := []string{}
+		for i, key := range spec.keys {
+			terms := []string{}
+			for j := 0; j < i; j++ {
+				terms = append(terms, spec.keys[j]+"=?")
+				args = append(args, after[j])
+			}
+			terms = append(terms, key+">?")
+			args = append(args, after[i])
+			clauses = append(clauses, "("+strings.Join(terms, " AND ")+")")
+		}
+		where += " AND (" + strings.Join(clauses, " OR ") + ")"
+	}
+	args = append(args, limit)
+	return where, args
+}
+
+func rewrapTarget(app, table string, after []string, limit int) (*rewrapTable, error) {
+	if limit < 1 || limit > 500 {
+		return nil, domain.ErrInvalid
+	}
+	var spec *rewrapTable
+	for i := range rewrapTables {
+		if rewrapTables[i].name == table {
+			spec = &rewrapTables[i]
+			break
+		}
+	}
+	if spec == nil || (spec.platform != (app == "") && spec.name != "audit_events") || (len(after) != 0 && len(after) != len(spec.keys)) {
+		return nil, domain.ErrInvalid
+	}
+	return spec, nil
+}

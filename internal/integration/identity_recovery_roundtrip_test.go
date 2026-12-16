@@ -123,26 +123,26 @@ func TestIdentityRecoverySnapshotRestored(t *testing.T) {
 		if e := f.service.Authentication().PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password); e != nil {
 			t.Fatal("old snapshot password not present", e)
 		}
-		if _, e := f.service.QuarantineRecoveredIdentities(ctx, "restored old snapshot; no authoritative post-backup credentials or ban facts"); e != nil {
+		if _, e := f.service.Recovery().QuarantineRecoveredIdentities(ctx, "restored old snapshot; no authoritative post-backup credentials or ban facts"); e != nil {
 			t.Fatal(e)
 		}
 		if e := f.service.Authentication().PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password); e == nil {
 			t.Fatal("quarantined old password accepted")
 		}
-		if _, e := f.service.Operator(ctx, saved.OperatorToken, false); e == nil {
+		if _, e := f.service.Platform().Operator(ctx, saved.OperatorToken, false); e == nil {
 			t.Fatal("restored management token accepted")
 		}
 		secret := secure.NewTOTP()
-		if e := f.service.RecoverApprovedOperator(ctx, saved.OperatorEmail, "approved new recovery operator password", secret, application.OperatorRecoveryApproval{Role: "auditor", Reason: "out-of-band identity approved for auditor only"}); e != nil {
+		if e := f.service.Recovery().RecoverApprovedOperator(ctx, saved.OperatorEmail, "approved new recovery operator password", secret, application.OperatorRecoveryApproval{Role: "auditor", Reason: "out-of-band identity approved for auditor only"}); e != nil {
 			t.Fatal(e)
 		}
-		if _, operator, _, e := f.service.LoginOperator(ctx, saved.OperatorEmail, "approved new recovery operator password", secure.TOTP(secret, time.Now().Unix()/30)); e != nil || operator.Role != "auditor" {
+		if _, operator, _, e := f.service.Platform().LoginOperator(ctx, saved.OperatorEmail, "approved new recovery operator password", secure.TOTP(secret, time.Now().Unix()/30)); e != nil || operator.Role != "auditor" {
 			t.Fatal("restored owner authority was not replaced by explicit auditor approval", e)
 		}
-		if e := f.service.RecoverQuarantinedUser(ctx, f.scope1, f.user1.ID, "email", "approved-recovered@example.test", "approved new recovery user password", "", "independent identity and contact verification completed"); e != nil {
+		if e := f.service.Recovery().RecoverQuarantinedUser(ctx, f.scope1, f.user1.ID, "email", "approved-recovered@example.test", "approved new recovery user password", "", "independent identity and contact verification completed"); e != nil {
 			t.Fatal(e)
 		}
-		if e := f.service.ReleaseRecoveredApp(ctx, f.scope1, "configuration and external facts reconciled"); e != nil {
+		if e := f.service.Recovery().ReleaseRecoveredApp(ctx, f.scope1, "configuration and external facts reconciled"); e != nil {
 			t.Fatal(e)
 		}
 		if e := f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {

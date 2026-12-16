@@ -28,7 +28,7 @@ func (s *Service) NewSigningKey(app string) (domain.SigningKey, error) {
 var slugPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
 
 func (s *Service) CreateApp(ctx context.Context, token, name, slug string, idem ...string) (a domain.App, e error) {
-	o, e := s.Operator(ctx, token, true)
+	o, e := s.Platform().Operator(ctx, token, true)
 	if e != nil {
 		return a, e
 	}

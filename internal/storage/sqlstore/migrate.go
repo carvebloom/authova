@@ -53,31 +53,9 @@ func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 	if e = s.checkMigrationNamespace(ctx, c); e != nil {
 		return e
 	}
-	if expectedFrom == 0 {
-		if _, e = c.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS authova_schema (singleton INTEGER PRIMARY KEY, version INTEGER NOT NULL, dirty INTEGER NOT NULL, checksum VARCHAR(64) NOT NULL)"); e != nil {
-			return e
-		}
-		if _, e = c.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS authova_migration_history (version INTEGER PRIMARY KEY, checksum VARCHAR(64) NOT NULL)"); e != nil {
-			return e
-		}
-	}
-	var version, dirty int
-	var checksum string
-	e = c.QueryRowContext(ctx, "SELECT version,dirty,checksum FROM authova_schema WHERE singleton=1").Scan(&version, &dirty, &checksum)
+	version, checksum, e := migrationSource(ctx, c, expectedFrom)
 	if e != nil {
-		if expectedFrom != 0 || !errors.Is(e, sql.ErrNoRows) {
-			return e
-		}
-		if _, e = c.ExecContext(ctx, "INSERT INTO authova_schema VALUES (1,0,0,'')"); e != nil {
-			return e
-		}
-		version = 0
-	}
-	if dirty != 0 {
-		return errors.New("dirty migration: reconcile or restore before retry")
-	}
-	if version > schemaVersion {
-		return fmt.Errorf("database schema version %d is newer than this binary (%d); use a matching binary or a new empty database", version, schemaVersion)
+		return e
 	}
 	names, e := migrationcatalog.Names(s.dialect)
 	if e != nil {
@@ -206,4 +184,35 @@ func (s *Store) checkMigrationNamespace(ctx context.Context, c *sql.Conn) error 
 		return errors.New("initial migration requires an empty database schema; refusing to adopt unversioned tables")
 	}
 	return nil
+}
+
+// The caller holds the migration lock on this same connection. Only the
+// unguarded bootstrap path may initialize bookkeeping tables.
+func migrationSource(ctx context.Context, c *sql.Conn, expectedFrom int) (version int, checksum string, e error) {
+	if expectedFrom == 0 {
+		if _, e = c.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS authova_schema (singleton INTEGER PRIMARY KEY, version INTEGER NOT NULL, dirty INTEGER NOT NULL, checksum VARCHAR(64) NOT NULL)"); e != nil {
+			return 0, "", e
+		}
+		if _, e = c.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS authova_migration_history (version INTEGER PRIMARY KEY, checksum VARCHAR(64) NOT NULL)"); e != nil {
+			return 0, "", e
+		}
+	}
+	var dirty int
+	e = c.QueryRowContext(ctx, "SELECT version,dirty,checksum FROM authova_schema WHERE singleton=1").Scan(&version, &dirty, &checksum)
+	if e != nil {
+		if expectedFrom != 0 || !errors.Is(e, sql.ErrNoRows) {
+			return 0, "", e
+		}
+		if _, e = c.ExecContext(ctx, "INSERT INTO authova_schema VALUES (1,0,0,'')"); e != nil {
+			return 0, "", e
+		}
+		version = 0
+	}
+	if dirty != 0 {
+		return 0, "", errors.New("dirty migration: reconcile or restore before retry")
+	}
+	if version > schemaVersion {
+		return 0, "", fmt.Errorf("database schema version %d is newer than this binary (%d); use a matching binary or a new empty database", version, schemaVersion)
+	}
+	return version, checksum, nil
 }
