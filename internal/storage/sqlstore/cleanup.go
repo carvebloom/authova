@@ -186,7 +186,7 @@ func (t *tx) purge(table, column, predicate string, batch int, args ...any) (int
 	for _, id := range ids {
 		// Recheck the expiry predicate when deleting a previously selected record.
 		values := append(append([]any{}, args...), id)
-		result, e := t.sql.ExecContext(t.ctx, t.store.bind(fmt.Sprintf("DELETE FROM %s WHERE %s AND %s=?", table, predicate, column)), values...)
+		result, e := t.sql.ExecContext(t.ctx, fmt.Sprintf("DELETE FROM %s WHERE %s AND %s=?", table, predicate, column), values...)
 		if e != nil {
 			return 0, classify(e)
 		}

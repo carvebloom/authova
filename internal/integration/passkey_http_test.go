@@ -19,7 +19,7 @@ import (
 // authenticator proofs; no browser credential API or production verifier is mocked.
 func TestPasskeyHTTPCeremonies(t *testing.T) {
 	configured := false
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(dialect) + "_DSN")
 		if dsn == "" {
 			continue
@@ -112,6 +112,6 @@ func TestPasskeyHTTPCeremonies(t *testing.T) {
 		})
 	}
 	if !configured {
-		t.Skip("real PostgreSQL/MySQL required")
+		t.Skip("real MySQL required")
 	}
 }

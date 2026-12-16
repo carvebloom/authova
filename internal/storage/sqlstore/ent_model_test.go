@@ -8,9 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"ariga.io/atlas/sql/migrate"
 	"ariga.io/atlas/sql/mysql"
-	"ariga.io/atlas/sql/postgres"
+
 	"ariga.io/atlas/sql/schema"
 	entmodel "github.com/carvebloom/authova/internal/ent/migrate"
 )
@@ -33,17 +32,15 @@ func TestEntPhysicalMapping(t *testing.T) {
 	}
 	fkCounts := map[string]int{"organizations": 1, "organization_members": 2, "organization_client_admissions": 2, "organization_tokens": 3, "clients": 1, "users": 1, "sessions": 1, "flows": 1, "codes": 1, "refresh_tokens": 1, "refresh_families": 2, "access_tokens": 4, "challenges": 1, "connections": 1, "signing_keys": 1, "identifiers": 1, "admin_grants": 1, "oauth_consents": 2, "external_identities": 2, "idempotency": 1, "platform_idempotency": 1, "management_sessions": 1, "outbox": 1, "agents": 1, "agent_installations": 2, "agent_grants": 3, "agent_tokens": 4, "passkeys": 1, "passkey_ceremonies": 1}
 	uniques := map[string][]string{"clients": {"app_id", "client_id"}, "sessions": {"app_id", "handle_digest"}, "refresh_tokens": {"app_id", "family_id", "generation"}, "agents": {"app_id", "client_id"}, "passkeys": {"app_id", "credential_hash"}}
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		t.Run(dialect, func(t *testing.T) {
 			dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(dialect) + "_DSN")
 			if dsn == "" {
 				t.Skip("explicit runtime database fixture required")
 			}
 			ctx := context.Background()
-			driver := "pgx"
-			if dialect == "mysql" {
-				driver = "mysql"
-			}
+			driver := "mysql"
+
 			db, err := sql.Open(driver, dsn)
 			if err != nil {
 				t.Fatal(err)
@@ -54,15 +51,10 @@ func TestEntPhysicalMapping(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer tx.Rollback()
-			var inspector migrate.Driver
-			name := "public"
-			if dialect == "postgres" {
-				inspector, err = postgres.Open(tx)
-			} else {
-				inspector, err = mysql.Open(tx)
-				if err == nil {
-					err = tx.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&name)
-				}
+			var name string
+			inspector, err := mysql.Open(tx)
+			if err == nil {
+				err = tx.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&name)
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -86,7 +78,7 @@ func TestEntPhysicalMapping(t *testing.T) {
 					t.Fatal("physical foreign-key graph changed", entity.Name, len(table.ForeignKeys))
 				}
 				allowedExtra := 0
-				if dialect == "mysql" && entity.Name == "signing_keys" {
+				if entity.Name == "signing_keys" {
 					allowedExtra = 1
 				}
 				if len(table.Columns) != len(entity.Columns)+allowedExtra {
@@ -133,20 +125,7 @@ func TestEntPhysicalMapping(t *testing.T) {
 			if !ok || !current.Unique {
 				t.Fatal("current signing-key uniqueness missing")
 			}
-			if dialect == "postgres" {
-				if !reflect.DeepEqual(indexColumns(current), []string{"app_id"}) {
-					t.Fatal("current signing-key index columns")
-				}
-				predicate := false
-				for _, attr := range current.Attrs {
-					if p, ok := attr.(*postgres.IndexPredicate); ok && strings.Contains(p.P, "current_key") {
-						predicate = true
-					}
-				}
-				if !predicate {
-					t.Fatal("current signing-key partial predicate missing")
-				}
-			} else {
+			{
 				column, ok := keysTable.Column("current_app_id")
 				if !ok || !reflect.DeepEqual(indexColumns(current), []string{"current_app_id"}) {
 					t.Fatal("current signing-key generated index missing")

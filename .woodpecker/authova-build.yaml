@@ -10,7 +10,7 @@ labels:
   repo: carvebloom/authova
   lane: authova
 concurrency: 1
-depends_on: [authova-postgres]
+depends_on: [authova-mysql]
 steps:
   - name: prepare-workspace
     image: sha256:b8678913e1f8e9af59ee49092042147eb3beb3743f3381dafa19bbff0b5115cd

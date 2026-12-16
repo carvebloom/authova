@@ -161,17 +161,15 @@ class RequiredResults(unittest.TestCase):
             events += [event("internal/integration", "pass", name), event("internal/integration", "pass", name + "/mysql")]
         for name in profiles.PASSWORD_STORAGE_CASES:
             events.append(event("internal/integration", "pass", name))
-        for name in names - {"TestAtlasPlanningCLI"}:
+        for name in names:
             events += [event("internal/storage/sqlstore", "pass", name + "/mysql"),
-                       event("internal/storage/sqlstore", "skip", name + "/postgres"),
                        event("internal/storage/sqlstore", "pass", name)]
-        events += [event("internal/storage/sqlstore", "skip", "TestAtlasPlanningCLI"),
-                   event("internal/storage/sqlstore", "pass")]
+        events += [event("internal/storage/sqlstore", "pass")]
         self.assertGreater(profiles.check_events(events, selected, "database", "mysql", 0)["passed_events"], 0)
         missing = [e for e in events if e.get("Test") != "TestEntPhysicalMapping/mysql"]
         with self.assertRaisesRegex(ValueError, "did not pass"):
             profiles.check_events(missing, selected, "database", "mysql", 0)
-        with self.assertRaisesRegex(ValueError, "unexpected Skip"):
+        with self.assertRaisesRegex(ValueError, "MySQL"):
             profiles.check_events(events, selected, "database", "both", 0)
         for name in profiles.PASSWORD_STORAGE_CASES:
             with self.subTest(password_storage=name),self.assertRaisesRegex(ValueError,"unexpected Skip"):
@@ -181,15 +179,11 @@ class RequiredResults(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"password storage-case registration drift"):
             profiles.selection('database',inventory)
 
-    def test_allowlist_cannot_hide_selected_or_nested_skips(self):
-        for package, name, dialect in [
-            ("internal/storage/sqlstore", "TestEntPhysicalMapping/mysql", "mysql"),
-            ("internal/storage/sqlstore", "TestEntPhysicalMapping/postgres/unexpected", "mysql"),
-            ("internal/integration", "TestDatabases", "mysql"),
-            ("internal/storage/sqlstore", "TestEntPhysicalMapping/postgres", "both"),
-        ]:
-            with self.subTest(name=name, dialect=dialect):
-                self.assertFalse(profiles.allowed_skip(package, name, "database", dialect))
+    def test_mysql_rejects_whole_and_nested_skips(self):
+        pkg = "internal/storage/sqlstore"
+        for name in ("TestAtlasPlanningCLI", "TestEntPhysicalMapping/mysql", "TestEntPhysicalMapping/mysql/unexpected"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "unexpected Skip"):
+                profiles.check_events([event(pkg, "skip", name)], {pkg: {name}}, "database", "mysql", 0)
 
     def test_tagged_consumers_cannot_pass_on_zero_or_one_missing_dialect(self):
         selected = {"internal/integration": profiles.CONTRACT_CASES}

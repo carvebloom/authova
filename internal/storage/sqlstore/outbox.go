@@ -29,12 +29,7 @@ func (t *tx) Enqueue(m domain.Message) error {
 	if err != nil {
 		return err
 	}
-	query := `INSERT INTO outbox_dispatch(app_id,last_dispatch_at,next_dispatch_at) VALUES (?,0,?) `
-	if t.store.dialect == "postgres" {
-		query += `ON CONFLICT(app_id) DO UPDATE SET next_dispatch_at=CASE WHEN outbox_dispatch.next_dispatch_at IS NULL THEN GREATEST(outbox_dispatch.last_dispatch_at,EXCLUDED.next_dispatch_at) ELSE LEAST(outbox_dispatch.next_dispatch_at,GREATEST(outbox_dispatch.last_dispatch_at,EXCLUDED.next_dispatch_at)) END`
-	} else {
-		query += `ON DUPLICATE KEY UPDATE next_dispatch_at=CASE WHEN next_dispatch_at IS NULL THEN GREATEST(last_dispatch_at,VALUES(next_dispatch_at)) ELSE LEAST(next_dispatch_at,GREATEST(last_dispatch_at,VALUES(next_dispatch_at))) END`
-	}
+	query := `INSERT INTO outbox_dispatch(app_id,last_dispatch_at,next_dispatch_at) VALUES (?,0,?) ON DUPLICATE KEY UPDATE next_dispatch_at=CASE WHEN next_dispatch_at IS NULL THEN GREATEST(last_dispatch_at,VALUES(next_dispatch_at)) ELSE LEAST(next_dispatch_at,GREATEST(last_dispatch_at,VALUES(next_dispatch_at))) END`
 	if err = t.exec(query, t.app, m.Available*1000000); err != nil {
 		return err
 	}
@@ -55,10 +50,8 @@ func validateDeliveryLease(request ports.DeliveryLeaseRequest) error {
 }
 
 func (t *tx) outboxTime() (int64, error) {
-	query := "SELECT CAST(EXTRACT(EPOCH FROM clock_timestamp())*1000000 AS BIGINT)"
-	if t.store.dialect == "mysql" {
-		query = "SELECT CAST(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(6))*1000000 AS SIGNED)"
-	}
+	query := "SELECT CAST(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(6))*1000000 AS SIGNED)"
+
 	var now int64
 	err := t.one(query).Scan(&now)
 	return now, classify(err)
@@ -261,7 +254,7 @@ func (s *Store) finishMessage(ctx context.Context, id string, attempt, outcome i
 		if err = t.one("SELECT last_dispatch_at FROM outbox_dispatch WHERE app_id=? FOR UPDATE", app).Scan(&last); err != nil {
 			return classify(err)
 		}
-		result, err := t.sql.ExecContext(t.ctx, t.store.bind("UPDATE outbox SET completed=?,available_at=?,failure_phase=?,failure_code=?,outcome_unknown=?,delivery_state=? WHERE app_id=? AND id=? AND attempts=? AND completed=0"), outcome, next, f.Phase, f.Code, boolInt(f.OutcomeUnknown), f.DeliveryState, app, id, attempt)
+		result, err := t.sql.ExecContext(t.ctx, "UPDATE outbox SET completed=?,available_at=?,failure_phase=?,failure_code=?,outcome_unknown=?,delivery_state=? WHERE app_id=? AND id=? AND attempts=? AND completed=0", outcome, next, f.Phase, f.Code, boolInt(f.OutcomeUnknown), f.DeliveryState, app, id, attempt)
 		if err != nil {
 			return classify(err)
 		}

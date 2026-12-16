@@ -8,8 +8,8 @@ tls=a.valkey_fixture.resolve();out=a.evidence.resolve()
 if root/'.migration' not in tls.parents or root/'.migration' not in out.parents:p.error('fixtures/evidence must be within this checkout .migration')
 out.mkdir(mode=0o700,parents=True,exist_ok=False)
 info=json.loads((tls/'fixture-summary.json').read_text());identity=secrets.token_hex(6);db='authova_oci_'+identity;network='authova-oci-'+identity;created=[];db_created=False;net_created=False
-compose=['docker-compose','-p','authova-migration','-f',str(root/'deploy/migration/compose.yaml'),'exec','-T','-e','PGPASSWORD=authova-local-database-only','postgres','psql','-U','authova_migrator','-v','ON_ERROR_STOP=1']
-def sql(database,query):subprocess.run(compose+['-d',database],input=query.encode(),check=True,stdout=subprocess.DEVNULL)
+compose=['docker-compose','-p','authova-migration','-f',str(root/'deploy/migration/compose.yaml'),'exec','-T','-e','MYSQL_PWD=authova-local-database-only','mysql','mysql','-uroot','-NB']
+def sql(database,query):subprocess.run(compose+['-D',database],input=query.encode(),check=True,stdout=subprocess.DEVNULL)
 def docker(*args):return subprocess.check_output(['docker',*args],stderr=subprocess.STDOUT,text=True).strip()
 def status(url,data=None,headers=None):
  try:
@@ -17,10 +17,10 @@ def status(url,data=None,headers=None):
  except urllib.error.HTTPError as e:return e.code
 checks={}
 try:
- sql('authova',f'CREATE DATABASE {db};');db_created=True
- sql(db,'GRANT USAGE ON SCHEMA public TO authova_runtime; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO authova_runtime;')
+ sql('authova',f'CREATE DATABASE {db} CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;');db_created=True
+ sql(db,f"GRANT SELECT,INSERT,UPDATE,DELETE ON {db}.* TO 'authova_runtime'@'%';")
  (out/'master.key').write_bytes(secrets.token_bytes(32));(out/'console.key').write_bytes(secrets.token_bytes(32));(out/'master.key').chmod(0o600);(out/'console.key').chmod(0o600)
- env={k:v for k,v in os.environ.items() if not k.startswith('AUTHOVA_')};env.update(AUTHOVA_MODE='development',AUTHOVA_BASE_URL='http://127.0.0.1:38080',AUTHOVA_CONSOLE_URL='http://127.0.0.1:38090',AUTHOVA_MASTER_KEY_FILE=str(out/'master.key'),AUTHOVA_DATABASE_DRIVER='postgres',AUTHOVA_DATABASE_URL=f'postgres://authova_migrator:authova-local-database-only@127.0.0.1:35432/{db}?sslmode=disable')
+ env={k:v for k,v in os.environ.items() if not k.startswith('AUTHOVA_')};env.update(AUTHOVA_MODE='development',AUTHOVA_BASE_URL='http://127.0.0.1:38080',AUTHOVA_CONSOLE_URL='http://127.0.0.1:38090',AUTHOVA_MASTER_KEY_FILE=str(out/'master.key'),AUTHOVA_DATABASE_DRIVER='mysql',AUTHOVA_DATABASE_URL=f'root:authova-local-database-only@tcp(127.0.0.1:33306)/{db}?parseTime=true&charset=utf8mb4&collation=utf8mb4_bin')
  with (out/'migrate.log').open('wb') as log:subprocess.run([str(root/'bin/authova'),'migrate'],cwd=root,env=env,check=True,stdout=log,stderr=log)
  docker('network','create','--label','authova.acceptance=oci-smoke',network);net_created=True
  name='authova-oci-valkey-'+identity
@@ -31,7 +31,7 @@ try:
   for field,setting in [('CAFile','TLS_CA_FILE'),('PasswordFile','PASSWORD_FILE'),('CertFile','TLS_CERT_FILE'),('KeyFile','TLS_KEY_FILE')]:
    target=role+'-'+Path(clients[role][field]).name;shutil.copyfile(clients[role][field],out/target);mounts.append(target);settings['AUTHOVA_VALKEY_'+setting]='/run/authova/'+target
   if role=='core':
-   settings.update(AUTHOVA_DATABASE_DRIVER='postgres',AUTHOVA_DATABASE_URL=f'postgres://authova_runtime:authova-local-runtime-only@host.docker.internal:35432/{db}?sslmode=disable',AUTHOVA_MASTER_KEY_FILE='/run/authova/master.key',AUTHOVA_LISTEN=':8080');mounts.append('master.key')
+   settings.update(AUTHOVA_DATABASE_DRIVER='mysql',AUTHOVA_DATABASE_URL=f'authova_runtime:authova-local-runtime-only@tcp(host.docker.internal:33306)/{db}?parseTime=true&charset=utf8mb4&collation=utf8mb4_bin',AUTHOVA_MASTER_KEY_FILE='/run/authova/master.key',AUTHOVA_LISTEN=':8080');mounts.append('master.key')
   else:settings.update(AUTHOVA_CONSOLE_KEY_FILE='/run/authova/console.key',AUTHOVA_CONSOLE_LISTEN=':8090');mounts.append('console.key')
   envfile=out/(role+'.env');envfile.write_text(''.join(k+'='+v+'\n' for k,v in settings.items()));envfile.chmod(0o600)
   name='authova-oci-'+role+'-'+identity
@@ -60,6 +60,6 @@ try:
 finally:
  for name in reversed(created):docker('rm','-f',name)
  if net_created:docker('network','rm',network)
- if db_created:sql('authova',f'DROP DATABASE {db} WITH (FORCE);')
+ if db_created:sql('authova',f"DROP DATABASE {db}; REVOKE SELECT,INSERT,UPDATE,DELETE ON {db}.* FROM 'authova_runtime'@'%';")
  for f in out.iterdir():
   if f.is_file():f.chmod(0o600)

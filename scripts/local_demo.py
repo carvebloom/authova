@@ -9,7 +9,7 @@ import argparse, base64, hashlib, hmac, json, os, secrets, signal, socket, struc
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['start','stop','status']);p.add_argument('--profile',choices=['passkey','agent'],default='passkey');args=p.parse_args()
 AGENT=args.profile=='agent';LABEL='Agent' if AGENT else 'Passkey';PREFIX=args.profile
-PRIVATE=ROOT/('.migration/demos/v1/'+PREFIX);DATABASE='authova_migration_'+PREFIX+'_v1'
+PRIVATE=ROOT/('.migration/demos/mysql-v1/'+PREFIX);DATABASE='authova_migration_'+PREFIX+'_v1'
 PORT=38280 if AGENT else 38180
 CORE=f'http://localhost:{PORT}';RP=f'http://localhost:{PORT+8}';CONSOLE=f'http://localhost:{PORT+10}';RESOURCE=f'http://localhost:{PORT+9}'
 PRIVATE.mkdir(parents=True,exist_ok=True);PRIVATE.chmod(0o700)
@@ -48,14 +48,13 @@ lock=PRIVATE/'start.lock'
 fd=os.open(lock,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
 try:
     env={k:v for k,v in os.environ.items() if not k.startswith('AUTHOVA_')}
-    pg=['docker-compose','-p','authova-migration','-f',str(ROOT/'deploy/migration/compose.yaml'),'exec','-T','-e','PGPASSWORD=authova-local-database-only','postgres','psql','-U','authova_migrator','-d','authova','-v','ON_ERROR_STOP=1','-At']
-    exists=subprocess.check_output(pg+['-c',f"SELECT 1 FROM pg_database WHERE datname='{DATABASE}'"],env=env,cwd=ROOT,text=True).strip()=='1'
+    target=['docker-compose','-p','authova-migration','-f',str(ROOT/'deploy/migration/compose.yaml'),'exec','-T','-e','MYSQL_PWD=authova-local-database-only','mysql','mysql','-uroot','-NB']
+    exists=subprocess.check_output(target+['-e',f"SELECT 1 FROM information_schema.schemata WHERE schema_name='{DATABASE}'"],env=env,cwd=ROOT,text=True).strip()=='1'
     if not exists:
-        subprocess.run(pg+['-c',f'CREATE DATABASE {DATABASE}'],env=env,cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
+        subprocess.run(target+['-e',f'CREATE DATABASE {DATABASE} CHARACTER SET utf8mb4 COLLATE utf8mb4_bin'],env=env,cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
     elif not (PRIVATE/'bootstrap.json').exists():
         raise SystemExit('Existing dedicated database has no matching local metadata; inspect it before rebuilding.')
-    sql=f'GRANT CONNECT ON DATABASE {DATABASE} TO authova_runtime;GRANT USAGE ON SCHEMA public TO authova_runtime;ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO authova_runtime;'
-    target=pg.copy();target[target.index('-d')+1]=DATABASE
+    sql=f"GRANT SELECT,INSERT,UPDATE,DELETE ON {DATABASE}.* TO 'authova_runtime'@'%';"
     subprocess.run(target,input=sql,text=True,env=env,cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
     for name in ['master.key','console.key']:
         path=PRIVATE/name
@@ -63,7 +62,7 @@ try:
     bootstrap_path=PRIVATE/'bootstrap.json'
     if not bootstrap_path.exists():save(bootstrap_path,{'email':'admin@'+PREFIX+'.localhost','password':secrets.token_urlsafe(30),'totp_secret':base64.b32encode(secrets.token_bytes(20)).decode().rstrip('=')})
     bootstrap=json.loads(bootstrap_path.read_text())
-    env.update(AUTHOVA_MODE='development',AUTHOVA_BASE_URL=CORE,AUTHOVA_CONSOLE_URL=CONSOLE,AUTHOVA_LISTEN=f'127.0.0.1:{PORT}',AUTHOVA_DATABASE_DRIVER='postgres',AUTHOVA_DATABASE_URL=f'postgres://authova_runtime:authova-local-runtime-only@127.0.0.1:35432/{DATABASE}?sslmode=disable',AUTHOVA_MIGRATION_DATABASE_URL=f'postgres://authova_migrator:authova-local-database-only@127.0.0.1:35432/{DATABASE}?sslmode=disable',AUTHOVA_MASTER_KEY_FILE=str(PRIVATE/'master.key'),AUTHOVA_ENCRYPTION_KEYRING_FILE='',AUTHOVA_VALKEY_ADDRESS='127.0.0.1:36379',AUTHOVA_VALKEY_PASSWORD=os.environ.get('AUTHOVA_VALKEY_PASSWORD',''),AUTHOVA_SMTP_ADDRESS='127.0.0.1:31025',AUTHOVA_SMTP_USERNAME='',AUTHOVA_SMTP_PASSWORD='',AUTHOVA_SMTP_FROM='authova@passkey.localhost',AUTHOVA_SMS_URL='',AUTHOVA_SMS_TOKEN='',AUTHOVA_WORKER_METRICS_LISTEN=f'127.0.0.1:{PORT+1}',AUTHOVA_TRACE_OTLP_ENDPOINT=os.environ.get('AUTHOVA_TRACE_OTLP_ENDPOINT',''),AUTHOVA_TRACE_SAMPLE_RATIO=os.environ.get('AUTHOVA_TRACE_SAMPLE_RATIO','0.01'),AUTHOVA_CONSOLE_LISTEN=f'127.0.0.1:{PORT+10}',AUTHOVA_CONSOLE_KEY_FILE=str(PRIVATE/'console.key'),AUTHOVA_CONSOLE_ASSETS=str(ROOT/'console/web/dist'),AUTHOVA_DEMO_CONFIG=str(PRIVATE/'rp.json'))
+    env.update(AUTHOVA_MODE='development',AUTHOVA_BASE_URL=CORE,AUTHOVA_CONSOLE_URL=CONSOLE,AUTHOVA_LISTEN=f'127.0.0.1:{PORT}',AUTHOVA_DATABASE_DRIVER='mysql',AUTHOVA_DATABASE_URL=f'authova_runtime:authova-local-runtime-only@tcp(127.0.0.1:33306)/{DATABASE}?parseTime=true&charset=utf8mb4&collation=utf8mb4_bin',AUTHOVA_MIGRATION_DATABASE_URL=f'root:authova-local-database-only@tcp(127.0.0.1:33306)/{DATABASE}?parseTime=true&charset=utf8mb4&collation=utf8mb4_bin',AUTHOVA_MASTER_KEY_FILE=str(PRIVATE/'master.key'),AUTHOVA_ENCRYPTION_KEYRING_FILE='',AUTHOVA_VALKEY_ADDRESS='127.0.0.1:36379',AUTHOVA_VALKEY_PASSWORD=os.environ.get('AUTHOVA_VALKEY_PASSWORD',''),AUTHOVA_SMTP_ADDRESS='127.0.0.1:31025',AUTHOVA_SMTP_USERNAME='',AUTHOVA_SMTP_PASSWORD='',AUTHOVA_SMTP_FROM='authova@passkey.localhost',AUTHOVA_SMS_URL='',AUTHOVA_SMS_TOKEN='',AUTHOVA_WORKER_METRICS_LISTEN=f'127.0.0.1:{PORT+1}',AUTHOVA_TRACE_OTLP_ENDPOINT=os.environ.get('AUTHOVA_TRACE_OTLP_ENDPOINT',''),AUTHOVA_TRACE_SAMPLE_RATIO=os.environ.get('AUTHOVA_TRACE_SAMPLE_RATIO','0.01'),AUTHOVA_CONSOLE_LISTEN=f'127.0.0.1:{PORT+10}',AUTHOVA_CONSOLE_KEY_FILE=str(PRIVATE/'console.key'),AUTHOVA_CONSOLE_ASSETS=str(ROOT/'console/web/dist'),AUTHOVA_DEMO_CONFIG=str(PRIVATE/'rp.json'))
     # Store the private environment for inspection/recovery, without shell eval.
     save(PRIVATE/'environment.json',{k:v for k,v in env.items() if k.startswith('AUTHOVA_')})
     for command,cwd in [([str(ROOT/'scripts/migration/go.sh'),'build','-trimpath','-o',str(PRIVATE/'authova'),'./cmd/authova'],ROOT),([str(ROOT/'scripts/migration/go.sh'),'build','-trimpath','-o',str(PRIVATE/'demo-rp'),'./cmd/demo-rp'],ROOT),(['npm','--prefix','web','run','build'],ROOT/'console'),([str(ROOT/'scripts/migration/go.sh'),'build','-trimpath','-o',str(PRIVATE/'console'),'./console/cmd/authova-console'],ROOT)]:

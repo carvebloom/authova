@@ -25,7 +25,7 @@ func TestAgentCapacityResume(t *testing.T) {
 	if directory == "" || err != nil || os.Getenv("AUTHOVA_AGENT_RESUME_FIXTURE") != "1" {
 		t.Skip("requires explicit resume in an owned private capacity run")
 	}
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(driver) + "_DSN")
 		if dsn == "" {
 			continue

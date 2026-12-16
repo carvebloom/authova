@@ -42,11 +42,6 @@ CAMPAIGNS = frozenset({
     "TestOTPBrowserFixture", "TestIdentityRecoverySnapshotFixture",
     "TestIdentityRecoverySnapshotMutation", "TestIdentityRecoverySnapshotRestored",
 })
-OTHER_DIALECT_CASES = frozenset({
-    "TestAtlasPlanning", "TestAtlasProposedUpgrade", "TestEntPhysicalMapping",
-    "TestMaintenanceGates", "TestOutboxAppFairness", "TestOutboxWorkerAppIsolation",
-    "TestDeliveryFailurePersistsAcrossReopen", "TestKeyRotationRehearsal",
-})
 CONTRACT_CASES = frozenset({"TestPinnedContractCombination", "TestPinnedContractCombinationQueryCLIAndMCP",
                             "TestPinnedContractCombinationAgentResourceSDK"})
 INTEGRATION_CASES = frozenset({
@@ -202,34 +197,21 @@ def selection(profile, inventory):
 
 
 def preflight(dialect, env, contract=False):
-    engines = ("mysql", "postgres") if dialect == "both" else (dialect,)
-    required = [] if contract else ["AUTHOVA_TEST_VALKEY_ADDRESS", "AUTHOVA_MASTER_KEY_FILE"]
-    for engine in engines:
-        required.append(f"AUTHOVA_TEST_{engine.upper()}_DSN")
-        if not contract:
-            required.append(f"AUTHOVA_TEST_MIGRATOR_{engine.upper()}_DSN")
+    if dialect != "mysql" or env.get("AUTHOVA_TEST_POSTGRES_DSN") or env.get("AUTHOVA_TEST_MIGRATOR_POSTGRES_DSN"):
+        raise ValueError("only isolated MySQL fixtures are supported")
+    required = ["AUTHOVA_TEST_MYSQL_DSN"]
+    if not contract:
+        required.extend(["AUTHOVA_TEST_VALKEY_ADDRESS", "AUTHOVA_MASTER_KEY_FILE", "AUTHOVA_TEST_MIGRATOR_MYSQL_DSN"])
     if any(not env.get(key) for key in required):
         raise ValueError("selected profile lacks required fixture configuration; no Skip fallback")
     if not contract and not re.fullmatch(r"authova_quality_[a-f0-9]{12}", env.get("AUTHOVA_TEST_DISPOSABLE_DATABASE", "")):
         raise ValueError("database profile requires the owning runner's random disposable-database marker")
-    for engine in {"mysql", "postgres"} - set(engines):
-        if env.get(f"AUTHOVA_TEST_{engine.upper()}_DSN") or env.get(f"AUTHOVA_TEST_MIGRATOR_{engine.upper()}_DSN"):
-            raise ValueError("unselected database configured; select both explicitly or use an isolated fixture environment")
-
-
-def allowed_skip(package, name, profile, dialect):
-    if profile != "database" or package != "internal/storage/sqlstore" or dialect == "both":
-        return False
-    other = "postgres" if dialect == "mysql" else "mysql"
-    # Exact absent-dialect leaves only; a selected dialect or whole suite cannot skip.
-    if name in {f"{case}/{other}" for case in OTHER_DIALECT_CASES}:
-        return True
-    return (name == "TestAtlasPlanningCLI" or
-            (dialect == "postgres" and name == "TestOutboxMySQLIdentifierCase"))
 
 
 def check_events(events, selected, profile, dialect, native_exit):
-    packages, passed, skipped = set(), set(), set()
+    if dialect != "mysql":
+        raise ValueError("MySQL is required")
+    packages, passed = set(), set()
     failures = 0
     for event in events:
         package = event.get("Package", "").removeprefix(MODULE)
@@ -239,9 +221,7 @@ def check_events(events, selected, profile, dialect, native_exit):
         if package not in selected:
             continue
         if name and action == "skip":
-            if not allowed_skip(package, name, profile, dialect):
-                raise ValueError("unexpected Skip in required profile; inspect private Go evidence")
-            skipped.add((package, name))
+            raise ValueError("unexpected Skip in required profile; inspect private Go evidence")
         elif name and action == "pass":
             passed.add((package, name))
         elif not name and action == "pass":
@@ -252,20 +232,16 @@ def check_events(events, selected, profile, dialect, native_exit):
         raise ValueError("required Go package did not complete")
     required = {(p, n) for p, names in selected.items() for n in names}
     if profile == "database":
-        # Only these exact skips are legal top-level completion alternatives.
-        required -= {item for item in skipped if allowed_skip(*item, profile, dialect)}
-        for engine in (("mysql", "postgres") if dialect == "both" else (dialect,)):
-            required.update(("internal/integration", f"{name}/{engine}") for name in INTEGRATION_CASES)
-            for name in ("TestEntPhysicalMapping", "TestDeliveryFailurePersistsAcrossReopen",
-                         "TestOutboxAppFairness", "TestOutboxWorkerAppIsolation", "TestMaintenanceGates",
-                         "TestAtlasProposedUpgrade", "TestKeyRotationRehearsal"):
-                required.add(("internal/storage/sqlstore", f"{name}/{engine}"))
+        required.update(("internal/integration", f"{name}/mysql") for name in INTEGRATION_CASES)
+        for name in ("TestEntPhysicalMapping", "TestDeliveryFailurePersistsAcrossReopen",
+                     "TestOutboxAppFairness", "TestOutboxWorkerAppIsolation", "TestMaintenanceGates",
+                     "TestAtlasProposedUpgrade", "TestKeyRotationRehearsal", "TestAtlasPlanningCLI"):
+            required.add(("internal/storage/sqlstore", f"{name}/mysql"))
     if profile == "contract":
-        for engine in (("mysql", "postgres") if dialect == "both" else (dialect,)):
-            required.update(("internal/integration", f"{name}/{engine}") for name in selected["internal/integration"])
+        required.update(("internal/integration", f"{name}/mysql") for name in selected["internal/integration"])
     if not required or not required <= passed:
         raise ValueError("required Go test did not pass; empty/mismatched selection is not success")
-    return {"packages": len(packages), "passed_events": len(passed), "allowed_skip_events": len(skipped)}
+    return {"packages": len(packages), "passed_events": len(passed), "allowed_skip_events": 0}
 
 
 def run(profile, dialect, race):
@@ -371,7 +347,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile", choices=("unit", "component", "database", "contract", "python", "python-unit"))
     parser.add_argument("--list", action="store_true", help="lexical source inventory only; does not run Go or read configuration")
-    parser.add_argument("--dialect", choices=("mysql", "postgres", "both"), default="mysql")
+    parser.add_argument("--dialect", choices=("mysql",), default="mysql")
     parser.add_argument("--race", action="store_true")
     args = parser.parse_args()
     try:

@@ -23,7 +23,7 @@ func TestOTPBrowserFixture(t *testing.T) {
 	if dir == "" {
 		t.Skip("explicit private browser acceptance directory required")
 	}
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(driver) + "_DSN")
 		if dsn == "" {
 			t.Fatal("real disposable DB required")

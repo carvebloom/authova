@@ -68,12 +68,6 @@
     "internal_port": 3306,
     "runtime_role": "authova_runtime; DML only",
     "collation": "utf8mb4_bin",
-    "postgres_compatibility": {
-      "compose_file": "compose.test.postgres.yaml",
-      "selection": "AUTHOVA_LOCAL_TEST_DATABASE_DRIVER=postgres; existing marker must agree",
-      "service": "postgres",
-      "rls": "FORCE RLS retained; MySQL does not have RLS"
-    },
     "existing_configuration": "never rewritten or automatically converted",
     "state_dir_env": "AUTHOVA_LOCAL_TEST_STATE_DIR",
     "existing_Lab": "old 001 checksum incompatible; no instance changes authorized by defaults"

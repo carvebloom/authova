@@ -33,7 +33,7 @@ def main():
     parser.add_argument("--replicas", type=int, default=2, choices=[1, 2], help="Independent real Core processes behind the canonical issuer entrance")
     parser.add_argument("--race-generator", action="store_true", help="Capacity: instrument the HTTP generator/proxy with Go race detection; Core replicas remain normal builds")
     parser.add_argument("--fail-fast-after", help="Stop an already failed zero-error capacity gate after a Go duration (>=2m); requested and observed durations stay separate")
-    parser.add_argument("--driver", choices=["postgres", "mysql"], help="Run one backend capacity profile")
+    parser.add_argument("--driver", choices=["mysql"], help="Run one backend capacity profile")
     args = parser.parse_args()
     if not re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?(?:ns|us|ms|s|m|h))+", args.duration):
         parser.error("duration must use positive Go duration units, for example 1h or 5m30s")
@@ -68,7 +68,6 @@ def main():
     # stage journals prevent one process overwriting another's completion.
     report_file = directory / ("stages-" + args.stage + ".json")
     compose = ["docker", "compose", "-f", str(ROOT / "deploy/compose.dev.yaml"), "exec", "-T"]
-    pg = compose + ["-e", "PGPASSWORD=authova-local-database-only", "postgres"]
     my = compose + ["-e", "MYSQL_PWD=authova-local-database-only", "mysql"]
     report = json.loads(report_file.read_text()) if report_file.exists() else []
 
@@ -92,19 +91,18 @@ def main():
         name = "authova_agent_" + secrets.token_hex(6)
         (directory / "master.key").write_bytes(secrets.token_bytes(32))
         plan = {"database": name, "target": name + "_restored", "users": args.users, "backends": {}}
-        for driver in ["postgres", "mysql"]:
-            pg_dsn = f"postgres://authova_runtime:authova-local-runtime-only@127.0.0.1:55432/{name}?sslmode=disable"
+        for driver in ["mysql"]:
             my_dsn = f"authova_runtime:authova-local-runtime-only@tcp(127.0.0.1:53306)/{name}?parseTime=true&charset=utf8mb4&collation=utf8mb4_bin"
-            plan["backends"][driver] = {"source": pg_dsn if driver == "postgres" else my_dsn}
+            plan["backends"][driver] = {"source": my_dsn}
         # Save the ownership record before the first mutation, including partial
         # preparation. A retry must not silently overwrite an unknown DB result.
         plan_file.write_text(json.dumps(plan, indent=2) + "\n")
-        command("create-postgres", pg + ["psql", "-X", "-U", "authova_migrator", "-d", "authova", "-v", "ON_ERROR_STOP=1", "-c", f"CREATE DATABASE {name}"])
-        command("grant-postgres", pg + ["psql", "-X", "-U", "authova_migrator", "-d", name, "-v", "ON_ERROR_STOP=1", "-c", f"GRANT CONNECT ON DATABASE {name} TO authova_runtime; GRANT USAGE ON SCHEMA public TO authova_runtime; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO authova_runtime"])
         command("create-mysql", my + ["mysql", "-uroot", "-e", f"CREATE DATABASE {name} CHARACTER SET utf8mb4 COLLATE utf8mb4_bin; GRANT SELECT,INSERT,UPDATE,DELETE ON {name}.* TO 'authova_runtime'@'%'"])
     else:
         plan = json.loads(plan_file.read_text())
 
+    if set(plan["backends"]) != {"mysql"}:
+        raise SystemExit("requires a dedicated MySQL plan")
     name, target = plan["database"], plan["target"]
     if not name.startswith("authova_agent_") or not name.replace("_", "").isalnum() or target != name + "_restored":
         raise SystemExit("invalid owned database identity")
@@ -117,18 +115,18 @@ def main():
 
     if args.stage == "prepare":
         for driver, item in plan["backends"].items():
-            admin = item["source"].replace("authova_runtime:authova-local-runtime-only", "authova_migrator:authova-local-database-only" if driver == "postgres" else "root:authova-local-database-only")
+            admin = item["source"].replace("authova_runtime:authova-local-runtime-only", "root:authova-local-database-only")
             command("migrate-" + driver, ["go", "run", "./cmd/authova", "migrate"], env | {"AUTHOVA_DATABASE_DRIVER": driver, "AUTHOVA_DATABASE_URL": admin, "AUTHOVA_MIGRATION_DATABASE_URL": admin})
         command("compile-fixture", ["go", "test", "-c", "-o", str(directory / "integration.test"), "./internal/integration"], env)
     if args.stage == "seed":
         command("capacity-fixture", [str(directory / "integration.test"), "-test.run=^TestAgentCapacityFixture$", "-test.v", "-test.timeout=3h"], env)
     if args.stage == "resume-fixture":
         if args.driver:
-            for other in ["postgres", "mysql"]:
+            for other in ["mysql"]:
                 if other != args.driver:
                     env.pop("AUTHOVA_TEST_" + other.upper() + "_DSN", None)
         env["AUTHOVA_AGENT_RESUME_FIXTURE"] = "1"
-        command("resume-capacity-" + (args.driver or "both"), ["go", "test", "-count=1", "-v", "-timeout=20m", "-run=^TestAgentCapacityResume$", "./internal/integration"], env)
+        command("resume-capacity-" + ("mysql"), ["go", "test", "-count=1", "-v", "-timeout=20m", "-run=^TestAgentCapacityResume$", "./internal/integration"], env)
     if args.stage == "restore":
         for driver, item in plan["backends"].items():
             if args.driver and driver != args.driver:
@@ -136,49 +134,41 @@ def main():
             if "target" in item:
                 print(driver + " completed restore retained", flush=True)
                 continue
-            backup = directory / (driver + (".dump" if driver == "postgres" else ".sql.gz"))
+            backup = directory / (driver + ".sql.gz")
             started = time.monotonic()
-            if driver == "postgres":
-                with backup.open("xb") as output:
-                    command("backup-" + driver, pg + ["pg_dump", "-U", "authova_migrator", "-d", name, "-Fc", "--compress=0"], output=output)
-                command("create-restore-" + driver, pg + ["psql", "-X", "-U", "authova_migrator", "-d", "authova", "-v", "ON_ERROR_STOP=1", "-c", f"CREATE DATABASE {target}"])
-                with backup.open("rb") as source:
-                    command("restore-" + driver, pg + ["pg_restore", "-U", "authova_migrator", "-d", target, "--exit-on-error"], source=source)
-                command("grant-restore-" + driver, pg + ["psql", "-X", "-U", "authova_migrator", "-d", target, "-v", "ON_ERROR_STOP=1", "-c", f"GRANT CONNECT ON DATABASE {target} TO authova_runtime; GRANT USAGE ON SCHEMA public TO authova_runtime; GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO authova_runtime"])
-            else:
-                with (directory / "backup-mysql.log").open("ab") as log, backup.open("xb") as raw:
-                    process = subprocess.Popen(my + ["mysqldump", "-uroot", "--single-transaction", "--hex-blob", "--no-tablespaces", "--set-gtid-purged=OFF", "--skip-add-locks", name], stdout=subprocess.PIPE, stderr=log)
-                    with gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=1) as output:
-                        shutil.copyfileobj(process.stdout, output, 1024 * 1024)
-                    process.stdout.close()
-                    if process.wait():
-                        raise SystemExit("MySQL backup failed")
-                backup_seconds = time.monotonic() - started
-                command("create-restore-" + driver, my + ["mysql", "-uroot", "-e", f"CREATE DATABASE {target} CHARACTER SET utf8mb4 COLLATE utf8mb4_bin"])
-                started_restore = time.monotonic()
-                with gzip.open(backup, "rb") as source, (directory / "restore-mysql.log").open("ab") as log:
-                    process = subprocess.Popen(my + ["mysql", "-uroot", target], stdin=subprocess.PIPE, stdout=log, stderr=log)
-                    process.stdin.write(b"SET autocommit=0;\n")
-                    batch = 0
-                    for line in source:
-                        upper = line.lstrip().upper()
-                        if upper.startswith((b"LOCK TABLES", b"UNLOCK TABLES")):
+            with (directory / "backup-mysql.log").open("ab") as log, backup.open("xb") as raw:
+                process = subprocess.Popen(my + ["mysqldump", "-uroot", "--single-transaction", "--hex-blob", "--no-tablespaces", "--set-gtid-purged=OFF", "--skip-add-locks", name], stdout=subprocess.PIPE, stderr=log)
+                with gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=1) as output:
+                    shutil.copyfileobj(process.stdout, output, 1024 * 1024)
+                process.stdout.close()
+                if process.wait():
+                    raise SystemExit("MySQL backup failed")
+            backup_seconds = time.monotonic() - started
+            command("create-restore-" + driver, my + ["mysql", "-uroot", "-e", f"CREATE DATABASE {target} CHARACTER SET utf8mb4 COLLATE utf8mb4_bin"])
+            started_restore = time.monotonic()
+            with gzip.open(backup, "rb") as source, (directory / "restore-mysql.log").open("ab") as log:
+                process = subprocess.Popen(my + ["mysql", "-uroot", target], stdin=subprocess.PIPE, stdout=log, stderr=log)
+                process.stdin.write(b"SET autocommit=0;\n")
+                batch = 0
+                for line in source:
+                    upper = line.lstrip().upper()
+                    if upper.startswith((b"LOCK TABLES", b"UNLOCK TABLES")):
+                        process.stdin.write(b"COMMIT;\n")
+                        batch = 0
+                        continue
+                    process.stdin.write(line)
+                    if upper.startswith(b"INSERT INTO"):
+                        batch += len(line)
+                        if batch >= 16 * 1024 * 1024:
                             process.stdin.write(b"COMMIT;\n")
                             batch = 0
-                            continue
-                        process.stdin.write(line)
-                        if upper.startswith(b"INSERT INTO"):
-                            batch += len(line)
-                            if batch >= 16 * 1024 * 1024:
-                                process.stdin.write(b"COMMIT;\n")
-                                batch = 0
-                    process.stdin.write(b"COMMIT;\n")
-                    process.stdin.close()
-                    if process.wait():
-                        raise SystemExit("MySQL restore failed; partial target retained")
-                report.append({"stage": "backup-mysql", "status": "passed", "elapsed_seconds": backup_seconds})
-                report.append({"stage": "restore-mysql", "status": "passed", "elapsed_seconds": time.monotonic() - started_restore})
-                command("grant-restore-" + driver, my + ["mysql", "-uroot", "-e", f"GRANT SELECT,INSERT,UPDATE,DELETE ON {target}.* TO 'authova_runtime'@'%'"])
+                process.stdin.write(b"COMMIT;\n")
+                process.stdin.close()
+                if process.wait():
+                    raise SystemExit("MySQL restore failed; partial target retained")
+            report.append({"stage": "backup-mysql", "status": "passed", "elapsed_seconds": backup_seconds})
+            report.append({"stage": "restore-mysql", "status": "passed", "elapsed_seconds": time.monotonic() - started_restore})
+            command("grant-restore-" + driver, my + ["mysql", "-uroot", "-e", f"GRANT SELECT,INSERT,UPDATE,DELETE ON {target}.* TO 'authova_runtime'@'%'"])
             item.update(target=item["source"].replace("/" + name + "?", "/" + target + "?"), backup_bytes=backup.stat().st_size, total_backup_restore_seconds=time.monotonic() - started)
             plan_file.write_text(json.dumps(plan, indent=2) + "\n")
             print(driver + " full restore complete", flush=True)

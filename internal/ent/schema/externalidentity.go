@@ -11,10 +11,10 @@ import (
 type ExternalIdentity struct{ ent.Schema }
 
 func (ExternalIdentity) Fields() []ent.Field {
-	return []ent.Field{field.String("id").StorageKey("subject_digest").MaxLen(64).SchemaType(map[string]string{"postgres": "character varying(64)", "mysql": "varchar(64)"}),
-		field.String("app_id").MaxLen(36).SchemaType(map[string]string{"postgres": "character varying(36)", "mysql": "varchar(36)"}),
-		field.String("connection_id").MaxLen(36).SchemaType(map[string]string{"postgres": "character varying(36)", "mysql": "varchar(36)"}),
-		field.String("user_id").MaxLen(36).SchemaType(map[string]string{"postgres": "character varying(36)", "mysql": "varchar(36)"})}
+	return []ent.Field{field.String("id").StorageKey("subject_digest").MaxLen(64).SchemaType(map[string]string{"mysql": "varchar(64)"}),
+		field.String("app_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}),
+		field.String("connection_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}),
+		field.String("user_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"})}
 }
 func (ExternalIdentity) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "external_identities"}}

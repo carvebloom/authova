@@ -38,17 +38,7 @@ func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 		return e
 	}
 	defer c.Close()
-	if s.dialect == "postgres" {
-		if _, e = c.ExecContext(ctx, "SELECT pg_advisory_lock(193813751)"); e != nil {
-			return e
-		}
-		defer func() {
-			if e := releaseMigrationLock(c, "SELECT pg_advisory_unlock(193813751)"); e != nil {
-				result = diagnostic.Combine(result, e, result == nil)
-				diagnostic.Log(ctx, "storage", "cleanup", result)
-			}
-		}()
-	} else {
+	{
 		var ok int
 		if e = c.QueryRowContext(ctx, "SELECT GET_LOCK('authova_migrate',10)").Scan(&ok); e != nil || ok != 1 {
 			return errors.New("cannot acquire migration lock")
@@ -121,10 +111,10 @@ func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 		want := hex.EncodeToString(hash[:])
 		if next <= version {
 			var stored string
-			err := c.QueryRowContext(ctx, s.bind("SELECT checksum FROM authova_migration_history WHERE version=?"), next).Scan(&stored)
+			err := c.QueryRowContext(ctx, "SELECT checksum FROM authova_migration_history WHERE version=?", next).Scan(&stored)
 			if errors.Is(err, sql.ErrNoRows) && next == version {
 				stored = checksum
-				if _, e = c.ExecContext(ctx, s.bind("INSERT INTO authova_migration_history(version,checksum) VALUES (?,?)"), next, stored); e != nil {
+				if _, e = c.ExecContext(ctx, "INSERT INTO authova_migration_history(version,checksum) VALUES (?,?)", next, stored); e != nil {
 					return e
 				}
 			} else if err != nil {
@@ -144,10 +134,10 @@ func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 		if e = executor.Apply(ctx, name); e != nil {
 			return fmt.Errorf("migration %d failed (dirty marker retained): %w", next, e)
 		}
-		if _, e = c.ExecContext(ctx, s.bind("INSERT INTO authova_migration_history(version,checksum) VALUES (?,?)"), next, want); e != nil {
+		if _, e = c.ExecContext(ctx, "INSERT INTO authova_migration_history(version,checksum) VALUES (?,?)", next, want); e != nil {
 			return e
 		}
-		if _, e = c.ExecContext(ctx, s.bind("UPDATE authova_schema SET version=?,dirty=0,checksum=? WHERE singleton=1"), next, want); e != nil {
+		if _, e = c.ExecContext(ctx, "UPDATE authova_schema SET version=?,dirty=0,checksum=? WHERE singleton=1", next, want); e != nil {
 			return e
 		}
 		version = next
@@ -169,7 +159,7 @@ func (s *Store) checkMigrationHistory(ctx context.Context, c *sql.Conn, names []
 			return err
 		}
 		var stored string
-		if err = c.QueryRowContext(ctx, s.bind("SELECT checksum FROM authova_migration_history WHERE version=?"), index+1).Scan(&stored); err != nil {
+		if err = c.QueryRowContext(ctx, "SELECT checksum FROM authova_migration_history WHERE version=?", index+1).Scan(&stored); err != nil {
 			return err
 		}
 		expected := sha256.Sum256(data)
@@ -196,16 +186,7 @@ func releaseMigrationLock(conn *sql.Conn, statement string) error {
 // Existing migration histories must match their compiled checksums; no renumbering.
 func (s *Store) checkMigrationNamespace(ctx context.Context, c *sql.Conn) error {
 	condition := "table_schema=DATABASE()"
-	if s.dialect == "postgres" {
-		var ok bool
-		if e := c.QueryRowContext(ctx, "SELECT current_schemas(false)::text='{public}'").Scan(&ok); e != nil {
-			return e
-		}
-		if !ok {
-			return errors.New("PostgreSQL migration search_path must resolve only public")
-		}
-		condition = "table_schema='public'"
-	}
+
 	var existing, total int
 	if e := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE "+condition+" AND table_name='authova_schema'").Scan(&existing); e != nil {
 		return e

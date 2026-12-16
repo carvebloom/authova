@@ -18,7 +18,7 @@ func (s *Store) OutboxStats(ctx context.Context) (facts domain.OutboxStats, err 
 	}
 	var oldest int64
 	now := time.Now().Unix()
-	err = s.db.QueryRowContext(ctx, s.bind("SELECT (SELECT COUNT(*) FROM (SELECT id FROM outbox WHERE completed=0 LIMIT 10001) pending_rows),(SELECT COUNT(*) FROM (SELECT id FROM outbox WHERE completed=2 LIMIT 10001) failed_rows),COALESCE((SELECT available_at FROM outbox WHERE completed=0 AND available_at<=? ORDER BY available_at LIMIT 1),?)"), now, now).Scan(&facts.Pending, &facts.Failed, &oldest)
+	err = s.db.QueryRowContext(ctx, "SELECT (SELECT COUNT(*) FROM (SELECT id FROM outbox WHERE completed=0 LIMIT 10001) pending_rows),(SELECT COUNT(*) FROM (SELECT id FROM outbox WHERE completed=2 LIMIT 10001) failed_rows),COALESCE((SELECT available_at FROM outbox WHERE completed=0 AND available_at<=? ORDER BY available_at LIMIT 1),?)", now, now).Scan(&facts.Pending, &facts.Failed, &oldest)
 	facts.PendingCapped = facts.Pending > 10000
 	facts.FailedCapped = facts.Failed > 10000
 	facts.Pending = min(facts.Pending, 10000)

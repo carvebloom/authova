@@ -10,7 +10,6 @@ import (
 
 	"github.com/carvebloom/authova/internal/domain"
 	mysql "github.com/go-sql-driver/mysql"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Error preserves driver/context causes for errors.Is/As while its printable
@@ -34,20 +33,12 @@ func (e *Error) safeFields() (operation, driver, code, kind string) {
 	}
 	driver = "unknown"
 	switch e.Driver {
-	case "sql", "postgres", "mysql":
+	case "sql", "mysql":
 		driver = e.Driver
 	}
 	code = "unknown"
 	if e.Code == "no_rows" {
 		code = e.Code
-	} else if driver == "postgres" && len(e.Code) == 5 {
-		valid := true
-		for _, r := range e.Code {
-			valid = valid && (r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
-		}
-		if valid {
-			code = e.Code
-		}
 	} else if driver == "mysql" {
 		if n, err := strconv.ParseUint(e.Code, 10, 16); err == nil {
 			code = strconv.FormatUint(n, 10)
@@ -102,18 +93,6 @@ func storageError(cause error, operation string, kind error) error {
 	if errors.Is(cause, sql.ErrNoRows) || ent.IsNotFound(cause) {
 		inferred = domain.ErrNotFound
 		e.Code = "no_rows"
-	}
-	var p *pgconn.PgError
-	if errors.As(cause, &p) {
-		e.Driver, e.Code = "postgres", p.Code
-		switch p.Code {
-		case "23505":
-			inferred = domain.ErrConflict
-		case "23503", "23514":
-			inferred = domain.ErrInvalid
-		case "40P01", "40001", "55P03":
-			e.Transient = true
-		}
 	}
 	var m *mysql.MySQLError
 	if errors.As(cause, &m) {

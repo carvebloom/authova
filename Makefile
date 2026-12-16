@@ -22,7 +22,7 @@ demo:
 verify:
 	./scripts/verify.sh
 
-# Creates an owned disposable MySQL fixture; PostgreSQL is an explicit compatibility option.
+# Creates an owned disposable MySQL fixture.
 quality-local:
 	python3 scripts/tests/go-errors.py
 contract-combination:

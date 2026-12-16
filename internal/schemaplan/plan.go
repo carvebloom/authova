@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"ariga.io/atlas/sql/migrate"
-	"ariga.io/atlas/sql/postgres"
+
 	"ariga.io/atlas/sql/schema"
 )
 
@@ -49,9 +49,7 @@ func Diff(ctx context.Context, driver migrate.Driver, current, desired *schema.S
 		}
 	}
 	qualifier := ""
-	if _, pg := driver.(*postgres.Driver); pg {
-		qualifier = current.Name
-	}
+
 	return driver.PlanChanges(ctx, "ent_schema", changes, func(o *migrate.PlanOptions) { o.SchemaQualifier = &qualifier; o.Mode = migrate.PlanModeDeferred })
 }
 func reviewChanges(changes []schema.Change) error {

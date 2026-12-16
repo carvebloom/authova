@@ -25,7 +25,7 @@ func passwordStorageFixture(t *testing.T) (*fixture, *sql.DB) {
 	t.Helper()
 	name := os.Getenv("AUTHOVA_TEST_DISPOSABLE_DATABASE")
 	dsn := os.Getenv("AUTHOVA_TEST_MYSQL_DSN")
-	if name == "" && dsn == "" && os.Getenv("AUTHOVA_TEST_POSTGRES_DSN") == "" && os.Getenv("AUTHOVA_TEST_DATABASE_DIALECT") == "" {
+	if name == "" && dsn == "" && os.Getenv("AUTHOVA_TEST_DATABASE_DIALECT") == "" {
 		t.Skip("run the owned database profile for the required password storage gate")
 	}
 	cfg, err := mysql.ParseDSN(dsn)

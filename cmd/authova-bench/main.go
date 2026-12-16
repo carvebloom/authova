@@ -94,11 +94,11 @@ func main() {
 	serverURL := flag.String("server-url", "", "test transport origin override; does not change issuer")
 	samples := flag.Int("samples", 0, "spread-out synthetic users; 0 uses existing fixture sample")
 	progress := flag.String("progress", "", "redacted one-minute JSONL output")
-	file := flag.String("fixture", ".dev/load-postgres.json", "private synthetic fixture")
+	file := flag.String("fixture", ".dev/load-mysql.json", "private synthetic fixture")
 	qps := flag.Int("qps", 5000, "open-loop scheduled requests per second")
 	duration := flag.Duration("duration", 60*time.Second, "measurement interval")
 	workers := flag.Int("workers", 256, "bounded request workers")
-	report := flag.String("report", "output/introspection-postgres.json", "redacted report")
+	report := flag.String("report", "output/introspection-mysql.json", "redacted report")
 	flag.Parse()
 	if *qps < 1 || *qps > 50000 || *workers < 1 || *workers > 1024 || *duration <= 0 || *duration > 24*time.Hour || *samples < 0 || *samples > 1000000 {
 		panic("invalid load parameters")

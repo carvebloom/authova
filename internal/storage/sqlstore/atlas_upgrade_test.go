@@ -11,7 +11,7 @@ import (
 
 	"ariga.io/atlas/sql/migrate"
 	"ariga.io/atlas/sql/mysql"
-	"ariga.io/atlas/sql/postgres"
+
 	"ariga.io/atlas/sql/schema"
 	entschema "entgo.io/ent/dialect/sql/schema"
 	"entgo.io/ent/schema/field"
@@ -23,7 +23,7 @@ func TestAtlasProposedUpgrade(t *testing.T) {
 	if !strings.HasPrefix(os.Getenv("AUTHOVA_TEST_DISPOSABLE_DATABASE"), "authova_quality_") {
 		t.Skip("owned disposable fixture required for DDL rehearsal")
 	}
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		t.Run(dialect, func(t *testing.T) {
 			ctx := context.Background()
 			dsn := os.Getenv("AUTHOVA_TEST_MIGRATOR_" + strings.ToUpper(dialect) + "_DSN")
@@ -31,9 +31,7 @@ func TestAtlasProposedUpgrade(t *testing.T) {
 				t.Skip("explicit migrator fixture required")
 			}
 			driver := dialect
-			if driver == "postgres" {
-				driver = "pgx"
-			}
+
 			db, e := sql.Open(driver, dsn)
 			if e != nil {
 				t.Fatal(e)
@@ -50,19 +48,16 @@ func TestAtlasProposedUpgrade(t *testing.T) {
 			defer db.ExecContext(ctx, "DROP TABLE engineering_unowned")
 			exec("CREATE VIEW engineering_view AS SELECT id FROM engineering_unowned")
 			defer db.ExecContext(ctx, "DROP VIEW engineering_view")
-			if dialect == "postgres" {
-				exec("CREATE FUNCTION engineering_function() RETURNS integer LANGUAGE SQL IMMUTABLE AS 'SELECT 7'")
-				defer db.ExecContext(ctx, "DROP FUNCTION engineering_function()")
-			} else {
+			{
 				exec("CREATE TRIGGER engineering_trigger BEFORE INSERT ON engineering_unowned FOR EACH ROW SET NEW.id = NEW.id")
 				defer db.ExecContext(ctx, "DROP TRIGGER engineering_trigger")
 			}
-			name := "public"
-			if dialect == "mysql" {
-				if e = db.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&name); e != nil {
-					t.Fatal(e)
-				}
+			var name string
+
+			if e = db.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&name); e != nil {
+				t.Fatal(e)
 			}
+
 			read := func() *sql.Tx {
 				t.Helper()
 				tx, e := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
@@ -89,9 +84,7 @@ func TestAtlasProposedUpgrade(t *testing.T) {
 				t.Fatal(e)
 			}
 			tx.Rollback()
-			if dialect == "postgres" {
-				exec("CREATE OR REPLACE FUNCTION engineering_function() RETURNS integer LANGUAGE SQL IMMUTABLE AS 'SELECT 8'")
-			} else {
+			{
 				exec("ALTER VIEW engineering_view AS SELECT id+1 AS id FROM engineering_unowned")
 			}
 			tx = read()
@@ -100,9 +93,7 @@ func TestAtlasProposedUpgrade(t *testing.T) {
 			if e == nil {
 				t.Fatal("changed protected definition accepted")
 			}
-			if dialect == "postgres" {
-				exec("CREATE OR REPLACE FUNCTION engineering_function() RETURNS integer LANGUAGE SQL IMMUTABLE AS 'SELECT 7'")
-			} else {
+			{
 				exec("ALTER VIEW engineering_view AS SELECT id FROM engineering_unowned")
 			}
 			proposed, e := entschema.CopyTables(entmodel.Tables)
@@ -111,7 +102,7 @@ func TestAtlasProposedUpgrade(t *testing.T) {
 			}
 			for _, table := range proposed {
 				if table.Name == "apps" {
-					column := &entschema.Column{Name: "engineering_probe", Type: field.TypeString, Size: 64, Nullable: true, SchemaType: map[string]string{"postgres": "character varying(64)", "mysql": "varchar(64)"}}
+					column := &entschema.Column{Name: "engineering_probe", Type: field.TypeString, Size: 64, Nullable: true, SchemaType: map[string]string{"mysql": "varchar(64)"}}
 					table.Columns = append(table.Columns, column)
 					table.Indexes = append(table.Indexes, &entschema.Index{Name: "engineering_probe_lookup", Columns: []*entschema.Column{column}})
 				}
@@ -197,78 +188,12 @@ func TestAtlasProposedUpgrade(t *testing.T) {
 				t.Fatal("stale plan accepted after schema change")
 			}
 			tx.Rollback()
-			if dialect == "postgres" {
-				// A missing/new App table is refused normally. Explicit review
-				// can emit table DDL, but records the required policy companion.
-				exec("DROP TABLE owner_locks")
-				tx = read()
-				_, e = schemaplan.BuildReport(ctx, tx, dialect, name, false)
-				tx.Rollback()
-				if e == nil {
-					t.Fatal("missing RLS table accepted without explicit review")
-				}
-				tx = read()
-				repair, err := schemaplan.BuildReport(ctx, tx, dialect, name, true)
-				tx.Rollback()
-				if err != nil {
-					t.Fatal(err)
-				}
-				flagged := false
-				for _, p := range repair.Protected {
-					if p.Kind == "new-app-tables-require-policy-review" && p.Count == 1 {
-						flagged = true
-					}
-				}
-				if !flagged {
-					t.Fatal("new App table did not require policy review")
-				}
-				// repair also proposes removing our not-yet-promoted test field;
-				// exercise only the explicitly reviewed missing table candidate.
-				created := false
-				for _, stmt := range repair.Statements {
-					if strings.HasPrefix(stmt, "CREATE TABLE \"public\".\"owner_locks\"") {
-						exec(stmt)
-						created = true
-					}
-				}
-				if !created {
-					t.Fatal("missing table candidate not generated")
-				}
-				exec("ALTER TABLE owner_locks ENABLE ROW LEVEL SECURITY")
-				exec("ALTER TABLE owner_locks FORCE ROW LEVEL SECURITY")
-				exec("CREATE POLICY app_scope ON owner_locks USING(app_id=current_setting('authova.app_id',true)) WITH CHECK(app_id=current_setting('authova.app_id',true))")
-				tx = read()
-				_, e = schemaplan.InspectProtection(ctx, tx, dialect, name)
-				tx.Rollback()
-				if e != nil {
-					t.Fatal(e)
-				}
-			}
-			if dialect == "postgres" {
-				exec("ALTER TABLE users DISABLE ROW LEVEL SECURITY")
-				tx = read()
-				_, e = schemaplan.InspectProtection(ctx, tx, dialect, name)
-				tx.Rollback()
-				exec("ALTER TABLE users ENABLE ROW LEVEL SECURITY")
-				if e == nil {
-					t.Fatal("disabled RLS accepted")
-				}
-				exec("CREATE POLICY engineering_bypass ON users USING (true)")
-				tx = read()
-				_, e = schemaplan.InspectProtection(ctx, tx, dialect, name)
-				tx.Rollback()
-				exec("DROP POLICY engineering_bypass ON users")
-				if e == nil {
-					t.Fatal("additional permissive policy accepted")
-				}
-			}
+
 		})
 	}
 }
 
 func engineeringAtlasDriver(conn *sql.Conn, dialect string) (migrate.Driver, error) {
-	if dialect == "postgres" {
-		return postgres.Open(conn)
-	}
+
 	return mysql.Open(conn)
 }

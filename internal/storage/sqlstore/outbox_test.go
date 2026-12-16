@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"reflect"
 	"strings"
@@ -46,19 +45,13 @@ func outboxFixture(t *testing.T, dialect string) (*Store, string) {
 	}
 	t.Cleanup(func() {
 		q := "DROP DATABASE " + name
-		if dialect == "postgres" {
-			q += " WITH (FORCE)"
-		}
+
 		if _, err := admin.db.ExecContext(ctx, q); err != nil {
 			t.Error(err)
 		}
 	})
 	target := dsn
-	if dialect == "postgres" {
-		u, _ := url.Parse(dsn)
-		u.Path = "/" + name
-		target = u.String()
-	} else {
+	{
 		c, _ := mysql.ParseDSN(dsn)
 		c.DBName = name
 		target = c.FormatDSN()
@@ -75,13 +68,13 @@ func outboxFixture(t *testing.T, dialect string) (*Store, string) {
 }
 
 func TestOutboxAppFairness(t *testing.T) {
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		t.Run(dialect, func(t *testing.T) {
 			s, dsn := outboxFixture(t, dialect)
 			ctx := context.Background()
 			exec := func(q string, args ...any) {
 				t.Helper()
-				if _, err := s.db.ExecContext(ctx, s.bind(q), args...); err != nil {
+				if _, err := s.db.ExecContext(ctx, q, args...); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -234,10 +227,7 @@ func TestOutboxAppFairness(t *testing.T) {
 			exec("DELETE FROM outbox_dispatch")
 			enqueue("a", "rollback-a", now-10)
 			enqueue("b", "rollback-b", now)
-			if dialect == "postgres" {
-				exec("CREATE FUNCTION outbox_failure() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN IF NEW.app_id = ''b'' THEN RAISE EXCEPTION ''test failure''; END IF; RETURN NEW; END'")
-				exec("CREATE TRIGGER outbox_failure BEFORE UPDATE ON outbox FOR EACH ROW EXECUTE FUNCTION outbox_failure()")
-			} else {
+			{
 				exec("CREATE TRIGGER outbox_failure BEFORE UPDATE ON outbox FOR EACH ROW BEGIN IF NEW.app_id = 'b' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test failure'; END IF; END")
 			}
 			got, err = s.LeaseMessages(ctx, ports.DeliveryLeaseRequest{Limit: 4, AppLimit: 2})
@@ -247,10 +237,7 @@ func TestOutboxAppFairness(t *testing.T) {
 			if err = s.db.QueryRowContext(ctx, "SELECT SUM(attempts) FROM outbox").Scan(&attempts); err != nil || attempts != 0 {
 				t.Fatal("partial lease escaped rollback", attempts, err)
 			}
-			if dialect == "postgres" {
-				exec("DROP TRIGGER outbox_failure ON outbox")
-				exec("DROP FUNCTION outbox_failure()")
-			} else {
+			{
 				exec("DROP TRIGGER outbox_failure")
 			}
 
@@ -338,11 +325,11 @@ type outboxTestSender func(context.Context, domain.Message) error
 func (f outboxTestSender) Send(ctx context.Context, m domain.Message) error { return f(ctx, m) }
 
 func TestOutboxWorkerAppIsolation(t *testing.T) {
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		t.Run(dialect, func(t *testing.T) {
 			s, _ := outboxFixture(t, dialect)
 			for _, app := range []string{"slow", "quiet"} {
-				if _, err := s.db.ExecContext(context.Background(), s.bind("INSERT INTO apps(id,app_key,slug,name,status,config_version,created_at) VALUES(?,?,?,?,'active',1,0)"), app, app, app, app); err != nil {
+				if _, err := s.db.ExecContext(context.Background(), "INSERT INTO apps(id,app_key,slug,name,status,config_version,created_at) VALUES(?,?,?,?,'active',1,0)", app, app, app, app); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -421,7 +408,7 @@ func TestOutboxWorkerAppIsolation(t *testing.T) {
 }
 
 func TestDeliveryFailurePersistsAcrossReopen(t *testing.T) {
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		t.Run(dialect, func(t *testing.T) {
 			s, dsn := outboxFixture(t, dialect)
 			ctx := context.Background()

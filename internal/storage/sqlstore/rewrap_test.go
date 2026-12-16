@@ -8,7 +8,6 @@ import (
 	"crypto/rand"
 	"encoding/gob"
 	"encoding/hex"
-	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -21,7 +20,7 @@ import (
 )
 
 func TestKeyRotationRehearsal(t *testing.T) {
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		t.Run(dialect, func(t *testing.T) {
 			dsn := os.Getenv("AUTHOVA_TEST_MIGRATOR_" + strings.ToUpper(dialect) + "_DSN")
 			if dsn == "" {
@@ -44,19 +43,13 @@ func TestKeyRotationRehearsal(t *testing.T) {
 			}
 			defer func() {
 				q := "DROP DATABASE " + name
-				if dialect == "postgres" {
-					q += " WITH (FORCE)"
-				}
+
 				if _, e := admin.db.ExecContext(ctx, q); e != nil {
 					t.Error(e)
 				}
 			}()
 			target := dsn
-			if dialect == "postgres" {
-				u, _ := url.Parse(dsn)
-				u.Path = "/" + name
-				target = u.String()
-			} else {
+			{
 				c, _ := mysql.ParseDSN(dsn)
 				c.DBName = name
 				target = c.FormatDSN()

@@ -10,7 +10,7 @@ import (
 )
 
 func TestReviewedCatalogIntegrity(t *testing.T) {
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		t.Run(dialect, func(t *testing.T) {
 			if err := Validate(dialect); err != nil {
 				t.Fatal(err)

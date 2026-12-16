@@ -25,7 +25,7 @@ func eachHumanSnapshot(t *testing.T, fn func(*testing.T, string, string, string)
 	if dir == "" {
 		t.Skip("explicit private disposable recovery campaign required")
 	}
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(driver) + "_DSN")
 		if dsn == "" {
 			t.Fatal("disposable source DB required")

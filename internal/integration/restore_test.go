@@ -15,7 +15,7 @@ import (
 
 func TestRestoredEncryptedFacts(t *testing.T) {
 	tested := false
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_RESTORE_" + strings.ToUpper(driver) + "_DSN")
 		if dsn == "" {
 			continue
@@ -80,6 +80,6 @@ func TestRestoredEncryptedFacts(t *testing.T) {
 		})
 	}
 	if !tested {
-		t.Skip("set AUTHOVA_RESTORE_POSTGRES_DSN and AUTHOVA_RESTORE_MYSQL_DSN to verify a real restored backup")
+		t.Skip("set AUTHOVA_RESTORE_MYSQL_DSN to verify a real restored backup")
 	}
 }

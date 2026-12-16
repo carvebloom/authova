@@ -14,7 +14,7 @@ import (
 
 	"ariga.io/atlas/sql/migrate"
 	"ariga.io/atlas/sql/mysql"
-	"ariga.io/atlas/sql/postgres"
+
 	"ariga.io/atlas/sql/schema"
 	entsql "entgo.io/ent/dialect/sql"
 	entschema "entgo.io/ent/dialect/sql/schema"
@@ -55,8 +55,6 @@ type tableSpec struct {
 
 func Open(tx *sql.Tx, dialect string) (migrate.Driver, error) {
 	switch dialect {
-	case "postgres":
-		return postgres.Open(tx)
 	case "mysql":
 		return mysql.Open(tx)
 	default:
@@ -102,19 +100,19 @@ func DesiredFromTables(ctx context.Context, tx *sql.Tx, dialect, name string, en
 	for _, t := range s.Tables {
 		// Ent wraps expression defaults in parentheses. Literal string defaults
 		// remain literals for MySQL's differ (not computed default expressions).
-		if dialect == "mysql" {
-			for _, c := range t.Columns {
-				if x, ok := c.Default.(*schema.RawExpr); ok {
-					v := strings.TrimSpace(x.X)
-					if strings.HasPrefix(v, "(") && strings.HasSuffix(v, ")") {
-						v = v[1 : len(v)-1]
-					}
-					if _, err := strconv.Unquote(v); err == nil {
-						c.Default = &schema.Literal{V: v}
-					}
+
+		for _, c := range t.Columns {
+			if x, ok := c.Default.(*schema.RawExpr); ok {
+				v := strings.TrimSpace(x.X)
+				if strings.HasPrefix(v, "(") && strings.HasSuffix(v, ")") {
+					v = v[1 : len(v)-1]
+				}
+				if _, err := strconv.Unquote(v); err == nil {
+					c.Default = &schema.Literal{V: v}
 				}
 			}
 		}
+
 	}
 	for _, t := range s.Tables {
 		if _, ok := specs[t.Name]; !ok {
@@ -146,12 +144,7 @@ func DesiredFromTables(ctx context.Context, tx *sql.Tx, dialect, name string, en
 			if exists && c.Generated == "" {
 				return nil, fmt.Errorf("ordinary column must be defined by Ent: %s.%s", n, cn)
 			}
-			var typ schema.Type
-			if dialect == "postgres" {
-				typ, err = postgres.ParseType(c.Type)
-			} else {
-				typ, err = mysql.ParseType(c.Type)
-			}
+			typ, err := mysql.ParseType(c.Type)
 			if err != nil {
 				return nil, err
 			}
@@ -170,9 +163,9 @@ func DesiredFromTables(ctx context.Context, tx *sql.Tx, dialect, name string, en
 		t.Indexes = nil
 		t.ForeignKeys = nil
 		t.Attrs = nil
-		if dialect == "mysql" {
-			t.Attrs = []schema.Attr{&schema.Charset{V: "utf8mb4"}, &schema.Collation{V: "utf8mb4_bin"}, &mysql.Engine{V: "InnoDB"}}
-		}
+
+		t.Attrs = []schema.Attr{&schema.Charset{V: "utf8mb4"}, &schema.Collation{V: "utf8mb4_bin"}, &mysql.Engine{V: "InnoDB"}}
+
 		pk := schema.NewPrimaryKey()
 		for _, cn := range spec.PrimaryKey {
 			c, ok := t.Column(cn)
@@ -215,7 +208,7 @@ func DesiredFromTables(ctx context.Context, tx *sql.Tx, dialect, name string, en
 				idx.AddParts(part)
 			}
 			if is.Predicate != "" {
-				idx.Attrs = append(idx.Attrs, &postgres.IndexPredicate{P: is.Predicate})
+				return nil, fmt.Errorf("MySQL does not support filtered indexes")
 			}
 			t.AddIndexes(idx)
 		}

@@ -43,7 +43,7 @@ var rewrapTables = []rewrapTable{
 
 // RewrapTables is an allowlist, never caller-supplied SQL. Empty App selects
 // only platform payloads (including platform audits). Each App is explicit so
-// normal runtime permissions and PostgreSQL RLS continue to apply.
+// normal runtime permissions continue to apply.
 func RewrapTables(app string) []string {
 	out := []string{}
 	for _, table := range rewrapTables {
@@ -194,7 +194,7 @@ func (s *Store) RewrapPage(ctx context.Context, app, table string, after []strin
 			// CAS also defends against accidental concurrent writers on a broken maintenance procedure.
 			conditions = append(conditions, "payload=?")
 			values = append(values, item.data)
-			changed, e := t.sql.ExecContext(ctx, s.bind("UPDATE "+spec.name+" SET payload=? WHERE "+strings.Join(conditions, " AND ")), values...)
+			changed, e := t.sql.ExecContext(ctx, "UPDATE "+spec.name+" SET payload=? WHERE "+strings.Join(conditions, " AND "), values...)
 			if e != nil {
 				return classify(e, "rewrap_update")
 			}

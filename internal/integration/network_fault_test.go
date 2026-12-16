@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"net"
-	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -81,7 +80,7 @@ func (p *faultProxy) cut(failed bool) {
 
 func TestRealDatabaseNetworkFailure(t *testing.T) {
 	configured := false
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(driver) + "_DSN")
 		if dsn == "" {
 			continue
@@ -90,14 +89,7 @@ func TestRealDatabaseNetworkFailure(t *testing.T) {
 		t.Run(driver, func(t *testing.T) {
 			target := ""
 			var rewrite func(string) string
-			if driver == "postgres" {
-				parsed, err := url.Parse(dsn)
-				if err != nil {
-					t.Fatal(err)
-				}
-				target = parsed.Host
-				rewrite = func(address string) string { copy := *parsed; copy.Host = address; return copy.String() }
-			} else {
+			{
 				config, err := mysql.ParseDSN(dsn)
 				if err != nil {
 					t.Fatal(err)

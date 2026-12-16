@@ -12,7 +12,6 @@ import (
 
 	"github.com/carvebloom/authova/internal/domain"
 	mysql "github.com/go-sql-driver/mysql"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestClassifiedErrorsPreserveSafeDiagnostics(t *testing.T) {
@@ -22,8 +21,7 @@ func TestClassifiedErrorsPreserveSafeDiagnostics(t *testing.T) {
 		driver, code string
 		transient    bool
 	}{
-		{&pgconn.PgError{Code: "23505", Message: "sensitive-query-and-password"}, domain.ErrConflict, "postgres", "23505", false},
-		{&pgconn.PgError{Code: "40P01", Message: "sensitive-query-and-password"}, domain.ErrUnavailable, "postgres", "40P01", true},
+
 		{&mysql.MySQLError{Number: 1213, Message: "sensitive-query-and-password"}, domain.ErrUnavailable, "mysql", "1213", true},
 		{&mysql.MySQLError{Number: 1062, Message: "sensitive-query-and-password"}, domain.ErrConflict, "mysql", "1062", false},
 		{fmt.Errorf("sensitive-query-and-password: %w", context.DeadlineExceeded), domain.ErrUnavailable, "sql", "unknown", false},

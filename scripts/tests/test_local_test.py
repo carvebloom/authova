@@ -8,14 +8,16 @@ local = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(local)
 
 class EngineSelection(unittest.TestCase):
-    def test_new_mysql_and_explicit_postgres(self):
+    def test_only_explicit_mysql_state(self):
         with patch.dict('os.environ', {}, clear=True):
             self.assertEqual(local.database_driver({'LOCAL_TEST_DATABASE_DRIVER': 'mysql'}), 'mysql')
-            self.assertEqual(local.database_driver({'LOCAL_TEST_DATABASE_DRIVER': 'postgres'}), 'postgres')
+            with self.assertRaises(RuntimeError):
+                local.database_driver({'LOCAL_TEST_DATABASE_DRIVER': 'postgres'})
             with self.assertRaisesRegex(RuntimeError, 'No automatic engine switch'):
                 local.database_driver({})
         with patch.dict('os.environ', {'AUTHOVA_LOCAL_TEST_DATABASE_DRIVER': 'postgres'}, clear=True):
-            self.assertEqual(local.database_driver({}), 'postgres')
+            with self.assertRaises(RuntimeError):
+                local.database_driver({})
             with self.assertRaisesRegex(RuntimeError, 'new private state'):
                 local.database_driver({'LOCAL_TEST_DATABASE_DRIVER': 'mysql'})
 

@@ -35,7 +35,7 @@ fixture directory. Use a new ignored absolute `AUTHOVA_LOCAL_TEST_STATE_DIR` (or
 exit 0 is expected. `bootstrap-check` reads the migrated database before deciding
 whether bootstrap is needed, rather than trusting a stale local marker.
 Migration initializes a fresh **v2** database using `001_initial.sql` and `002_organizations.sql`. The smoke check requires clean version 2 and includes delivery diagnostics; no historical v8
-metadata is adopted or renumbered. Core/Worker use a restricted MySQL DML-only role (no global/DDL/grant privileges). PostgreSQL compatibility retains NOSUPERUSER/NOBYPASSRLS and FORCE RLS. Only migration/setup receive elevated database credentials.
+metadata is adopted or renumbered. Core/Worker use a restricted MySQL DML-only role (no global/DDL/grant privileges). Only migration/setup receive elevated database credentials.
 
 Existing pre-consolidation Lab v1 databases have a different 001 checksum. New binaries
 will reject them; this work does not rebuild, renumber or migrate those instances.
@@ -102,9 +102,6 @@ binding; no such port is enabled here. `docker-compose --project-name authova-te
 --env-file .local-test/.env -f compose.test.yaml config --quiet` validates config;
 avoid printing full config because it includes generated database passwords.
 
-MySQL-first policy and explicit PostgreSQL compatibility: [mapping](mysql-first.md).
-Existing `.env` without `LOCAL_TEST_DATABASE_DRIVER` is never rewritten: explicitly
-set `AUTHOVA_LOCAL_TEST_DATABASE_DRIVER=postgres` to select the preserved
-`compose.test.postgres.yaml`. New MySQL fixtures must use a separate state directory
-(`AUTHOVA_LOCAL_TEST_STATE_DIR`) and unique `COMPOSE_PROJECT_NAME`. Do not switch
-an existing engine marker. Both Compose files preserve Console database/key isolation.
+See the [MySQL-only database contract](mysql-first.md). Existing state without a
+mysql marker is rejected. Set a fresh AUTHOVA_LOCAL_TEST_STATE_DIR and a unique
+COMPOSE_PROJECT_NAME. Keep previous directories and volumes separate.

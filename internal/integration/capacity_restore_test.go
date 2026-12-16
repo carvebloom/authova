@@ -126,9 +126,7 @@ func TestCapacityRestore(t *testing.T) {
 func restoredIdentifierCount(t *testing.T, driver, dsn string, scope domain.Scope) int64 {
 	t.Helper()
 	name := driver
-	if driver == "postgres" {
-		name = "pgx"
-	}
+
 	db, err := sql.Open(name, dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -140,12 +138,7 @@ func restoredIdentifierCount(t *testing.T, driver, dsn string, scope domain.Scop
 	}
 	defer tx.Rollback()
 	query := "SELECT COUNT(*) FROM identifiers WHERE app_id=?"
-	if driver == "postgres" {
-		if _, err := tx.ExecContext(context.Background(), "SELECT set_config('authova.app_id',$1,true)", scope.ID()); err != nil {
-			t.Fatal(err)
-		}
-		query = "SELECT COUNT(*) FROM identifiers WHERE app_id=$1"
-	}
+
 	var count int64
 	if err := tx.QueryRowContext(context.Background(), query, scope.ID()).Scan(&count); err != nil {
 		t.Fatal(err)

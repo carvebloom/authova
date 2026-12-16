@@ -183,9 +183,7 @@ func TestIntrospectionReadsOnlyCommittedAuthority(t *testing.T) {
 }
 
 func introspectionWaitQuery(dialect, runtimeDSN string) (string, []any, error) {
-	if dialect == "postgres" {
-		return "SELECT COUNT(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE 'SELECT c.payload,c.status,x.id,%'", nil, nil
-	}
+
 	if dialect != "mysql" {
 		return "", nil, errors.New("unsupported authority wait observer dialect")
 	}
@@ -216,9 +214,8 @@ func TestIntrospectionWaitQueryUsesOwnedRuntime(t *testing.T) {
 			t.Fatal("invalid owned runtime configuration accepted")
 		}
 	}
-	query, args, err := introspectionWaitQuery("postgres", "")
-	if err != nil || len(args) != 0 || query != "SELECT COUNT(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE 'SELECT c.payload,c.status,x.id,%'" {
-		t.Fatal("PostgreSQL authority wait observer changed")
+	if _, _, err := introspectionWaitQuery("postgres", ""); err == nil {
+		t.Fatal("unsupported dialect accepted")
 	}
 }
 
@@ -236,9 +233,7 @@ func TestIntrospectionCancellationDuringDatabaseRead(t *testing.T) {
 		}
 		id := requireActive(t, f, issued.Access, true)["jti"].(string)
 		driver := dialect
-		if driver == "postgres" {
-			driver = "pgx"
-		}
+
 		admin, err := sql.Open(driver, dsn)
 		if err != nil {
 			t.Fatal(err)
@@ -250,17 +245,7 @@ func TestIntrospectionCancellationDuringDatabaseRead(t *testing.T) {
 		}
 		defer conn.Close()
 		var unlock func()
-		if dialect == "postgres" {
-			tx, err := conn.BeginTx(context.Background(), nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			unlock = func() { _ = tx.Rollback() }
-			defer unlock()
-			if _, err = tx.ExecContext(context.Background(), "LOCK TABLE access_tokens IN ACCESS EXCLUSIVE MODE"); err != nil {
-				t.Fatal(err)
-			}
-		} else {
+		{
 			if _, err = conn.ExecContext(context.Background(), "LOCK TABLES access_tokens WRITE"); err != nil {
 				t.Fatal(err)
 			}

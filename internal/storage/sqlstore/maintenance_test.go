@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -24,32 +23,7 @@ func maintenanceRuntimeTarget(dialect, target, runtimeInput string) (string, str
 	invalid := errors.New("invalid owned maintenance runtime configuration")
 	// Preserve the existing standalone default; CI always supplies runtimeInput.
 	user, password := "authova_runtime", "authova-local-runtime-only"
-	if dialect == "postgres" {
-		u, err := url.Parse(target)
-		if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Host == "" {
-			return "", "", invalid
-		}
-		for key := range u.Query() {
-			switch strings.ToLower(key) {
-			case "user", "password", "dbname", "host", "hostaddr", "port", "service", "servicefile":
-				return "", "", invalid
-			}
-		}
-		credentials := url.UserPassword(user, password)
-		if runtimeInput != "" {
-			input, err := url.Parse(runtimeInput)
-			if err != nil || (input.Scheme != "postgres" && input.Scheme != "postgresql") || input.User == nil {
-				return "", "", invalid
-			}
-			credentials = input.User
-		}
-		user = credentials.Username()
-		if user == "" || strings.ContainsRune(user, 0) {
-			return "", "", invalid
-		}
-		u.User = credentials
-		return u.String(), `"` + strings.ReplaceAll(user, `"`, `""`) + `"`, nil
-	}
+
 	if dialect != "mysql" {
 		return "", "", invalid
 	}
@@ -73,11 +47,11 @@ func maintenanceRuntimeTarget(dialect, target, runtimeInput string) (string, str
 
 func TestMaintenanceRuntimeIdentity(t *testing.T) {
 	for _, tc := range []struct {
-		user, mysqlPrincipal, postgresPrincipal string
+		user, mysqlPrincipal string
 	}{
-		{"authova_runtime", "`authova_runtime`@`%`", `"authova_runtime"`},
-		{"authova_quality_0123456789ab", "`authova_quality_0123456789ab`@`%`", `"authova_quality_0123456789ab"`},
-		{"owned'\"`\\;--", "`owned'\"``\\;--`@`%`", "\"owned'\"\"`\\;--\""},
+		{"authova_runtime", "`authova_runtime`@`%`"},
+		{"authova_quality_0123456789ab", "`authova_quality_0123456789ab`@`%`"},
+		{"owned'\"`\\;--", "`owned'\"``\\;--`@`%`"},
 	} {
 		user := tc.user
 		cfg := mysql.NewConfig()
@@ -89,23 +63,11 @@ func TestMaintenanceRuntimeIdentity(t *testing.T) {
 		if err != nil || parseErr != nil || actual.User != user || actual.Passwd != cfg.Passwd || actual.Addr != "owned.invalid:3306" || actual.DBName != "owned_gate" || principal != tc.mysqlPrincipal {
 			t.Fatal("MySQL runtime connection and grant identity diverged")
 		}
-		input := &url.URL{Scheme: "postgres", Host: "ignored.invalid:5432", Path: "/original_fixture", User: url.UserPassword(user, cfg.Passwd)}
-		dsn, principal, err = maintenanceRuntimeTarget("postgres", "postgres://admin:admin-secret@owned.invalid:5432/owned_gate?sslmode=disable", input.String())
-		actualURL, parseErr := url.Parse(dsn)
-		if err != nil || parseErr != nil || actualURL.User == nil {
-			t.Fatal("invalid PostgreSQL runtime fixture projection")
-		}
-		actualPassword, _ := actualURL.User.Password()
-		if actualURL.User.Username() != user || actualPassword != cfg.Passwd || actualURL.Host != "owned.invalid:5432" || actualURL.Path != "/owned_gate" || actualURL.Query().Get("sslmode") != "disable" || principal != tc.postgresPrincipal {
-			t.Fatal("PostgreSQL runtime connection and grant identity diverged")
-		}
+
 	}
 	for _, args := range [][3]string{
 		{"mysql", "invalid@tcp(", ""}, {"mysql", "admin@tcp(owned.invalid)/owned_gate", "invalid@tcp("},
 		{"mysql", "admin@tcp(owned.invalid)/owned_gate", "@tcp(owned.invalid)/owned_gate"},
-		{"postgres", "://invalid", ""}, {"postgres", "postgres://admin@owned.invalid/owned_gate", "postgres://owned.invalid/fixture"},
-		{"postgres", "postgres://admin@owned.invalid/owned_gate?user=admin", "postgres://runtime@owned.invalid/fixture"},
-		{"postgres", "postgres://admin@owned.invalid/owned_gate", "postgres://bad%00role@owned.invalid/fixture"},
 	} {
 		if _, _, err := maintenanceRuntimeTarget(args[0], args[1], args[2]); err == nil || err.Error() != "invalid owned maintenance runtime configuration" {
 			t.Fatal("unsupported maintenance runtime configuration accepted or leaked")
@@ -133,7 +95,7 @@ func TestMySQLRuntimeGrantAllowlist(t *testing.T) {
 // These destructive negative gates only touch a newly created, test-owned database.
 // They require an explicit migrator DSN; ordinary test runs cannot mutate a live schema.
 func TestMaintenanceGates(t *testing.T) {
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		t.Run(dialect, func(t *testing.T) {
 			dsn := os.Getenv("AUTHOVA_TEST_MIGRATOR_" + strings.ToUpper(dialect) + "_DSN")
 			if dsn == "" {
@@ -154,15 +116,13 @@ func TestMaintenanceGates(t *testing.T) {
 			name := "authova_gate_" + hex.EncodeToString(suffix)
 			exec := func(s *Store, q string, args ...any) {
 				t.Helper()
-				if _, e := s.db.ExecContext(ctx, s.bind(q), args...); e != nil {
+				if _, e := s.db.ExecContext(ctx, q, args...); e != nil {
 					t.Fatal(e)
 				}
 			}
 			exec(admin, "CREATE DATABASE "+name)
 			defer func() {
-				if dialect == "postgres" {
-					_, e = admin.db.ExecContext(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)")
-				} else {
+				{
 					_, e = admin.db.ExecContext(context.Background(), "DROP DATABASE "+name)
 				}
 				if e != nil {
@@ -170,11 +130,7 @@ func TestMaintenanceGates(t *testing.T) {
 				}
 			}()
 			target := dsn
-			if dialect == "postgres" {
-				u, _ := url.Parse(dsn)
-				u.Path = "/" + name
-				target = u.String()
-			} else {
+			{
 				c, _ := mysql.ParseDSN(dsn)
 				c.DBName = name
 				target = c.FormatDSN()
@@ -191,9 +147,7 @@ func TestMaintenanceGates(t *testing.T) {
 			}
 			var metadata int
 			query := "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='authova_schema'"
-			if dialect == "postgres" {
-				query = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_name='authova_schema'"
-			}
+
 			if e = migrator.db.QueryRowContext(ctx, query).Scan(&metadata); e != nil || metadata != 0 {
 				t.Fatal("refused baseline changed migration metadata", metadata, e)
 			}
@@ -252,10 +206,7 @@ func TestMaintenanceGates(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			if dialect == "postgres" {
-				exec(migrator, "GRANT USAGE ON SCHEMA public TO "+runtimePrincipal)
-				exec(migrator, "GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO "+runtimePrincipal)
-			} else {
+			{
 				exec(admin, "GRANT SELECT,INSERT,UPDATE,DELETE ON "+name+".* TO "+runtimePrincipal)
 				defer admin.db.ExecContext(context.Background(), "REVOKE SELECT,INSERT,UPDATE,DELETE ON "+name+".* FROM "+runtimePrincipal)
 			}
@@ -302,34 +253,7 @@ func TestMaintenanceGates(t *testing.T) {
 				t.Fatal("tampered migration accepted")
 			}
 			exec(migrator, "UPDATE authova_migration_history SET checksum=? WHERE version=1", checksum)
-			if dialect == "postgres" {
-				exec(migrator, "CREATE SCHEMA authova_gate_shadow")
-				exec(migrator, "GRANT USAGE ON SCHEMA authova_gate_shadow TO "+runtimePrincipal)
-				u, _ := url.Parse(runtimeDSN)
-				q := u.Query()
-				q.Set("search_path", "authova_gate_shadow,public")
-				u.RawQuery = q.Encode()
-				shadow, e := Open(ctx, dialect, u.String(), "https://identity.example", vault, 1)
-				if e != nil {
-					t.Fatal(e)
-				}
-				if e = shadow.CheckRuntime(ctx); e == nil {
-					t.Fatal("shadow application namespace accepted")
-				}
-				shadow.Close()
-				exec(migrator, "ALTER TABLE clients NO FORCE ROW LEVEL SECURITY")
-				reject()
-				exec(migrator, "ALTER TABLE clients FORCE ROW LEVEL SECURITY")
-				exec(migrator, "ALTER POLICY app_scope ON clients USING(true) WITH CHECK(true)")
-				reject()
-				exec(migrator, "ALTER POLICY app_scope ON clients USING(app_id=current_setting('authova.app_id',true)) WITH CHECK(app_id=current_setting('authova.app_id',true))")
-				exec(migrator, "CREATE POLICY unsafe ON clients USING(true)")
-				reject()
-				exec(migrator, "DROP POLICY unsafe ON clients")
-				exec(migrator, "GRANT CREATE ON SCHEMA public TO "+runtimePrincipal)
-				reject()
-				exec(migrator, "REVOKE CREATE ON SCHEMA public FROM "+runtimePrincipal)
-			} else {
+			{
 				exec(admin, "GRANT CREATE ON "+name+".* TO "+runtimePrincipal)
 				reject()
 				exec(admin, "REVOKE CREATE ON "+name+".* FROM "+runtimePrincipal)
@@ -366,10 +290,7 @@ func TestMaintenanceGates(t *testing.T) {
 			exec(migrator, "INSERT INTO flows(app_id,id,client_id,expires_at,payload) VALUES('app','protected','client',?,?)", old, []byte{1})
 			exec(migrator, "INSERT INTO codes(app_id,digest,flow_id,expires_at,used) VALUES('app','protected','protected',?,0)", young+3600)
 			// Fail after child deletion to prove rollback does not inflate removed counts.
-			if dialect == "postgres" {
-				exec(migrator, "CREATE FUNCTION gate_failure() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''test failure''; END'")
-				exec(migrator, "CREATE TRIGGER gate_failure BEFORE DELETE ON audit_events FOR EACH ROW EXECUTE FUNCTION gate_failure()")
-			} else {
+			{
 				exec(migrator, "CREATE TRIGGER gate_failure BEFORE DELETE ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test failure'")
 			}
 			n, cleanupErr := runtime.Cleanup(ctx, 2, 1)
@@ -380,10 +301,7 @@ func TestMaintenanceGates(t *testing.T) {
 			if e = migrator.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM access_tokens").Scan(&remaining); e != nil || remaining != 4 {
 				t.Fatalf("cleanup rollback lost tokens: %d %v", remaining, e)
 			}
-			if dialect == "postgres" {
-				exec(migrator, "DROP TRIGGER gate_failure ON audit_events")
-				exec(migrator, "DROP FUNCTION gate_failure()")
-			} else {
+			{
 				exec(migrator, "DROP TRIGGER gate_failure")
 			}
 			for _, want := range []int64{26, 13, 0} {
@@ -435,7 +353,7 @@ func TestMaintenanceGates(t *testing.T) {
 			if e = migrator.db.QueryRowContext(ctx, "SELECT completed FROM outbox").Scan(&completed); e != nil || completed != 1 {
 				t.Fatal("current completion failed", e)
 			}
-			t.Log("v1 initialization/rerun, dirty/checksum/privilege/RLS rejection, bounded cleanup and lease fencing passed")
+			t.Log("v1 initialization/rerun, dirty/checksum/privilege rejection, bounded cleanup and lease fencing passed")
 		})
 	}
 }

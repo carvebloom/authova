@@ -195,7 +195,7 @@ func (f *fixture) enroll(t *testing.T, handle string, a *signedAuthenticator) do
 }
 func TestPasskeyLifecycle(t *testing.T) {
 	configured := false
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(dialect) + "_DSN")
 		if dsn == "" {
 			continue
@@ -437,6 +437,6 @@ func TestPasskeyLifecycle(t *testing.T) {
 		})
 	}
 	if !configured {
-		t.Skip("real PostgreSQL/MySQL required")
+		t.Skip("real MySQL required")
 	}
 }

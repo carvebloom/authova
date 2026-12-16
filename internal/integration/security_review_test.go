@@ -21,7 +21,7 @@ import (
 
 func TestSecurityReview(t *testing.T) {
 	configured := false
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(driver) + "_DSN")
 		if dsn == "" {
 			continue
@@ -37,7 +37,7 @@ func TestSecurityReview(t *testing.T) {
 		})
 	}
 	if !configured {
-		t.Skip("real PostgreSQL/MySQL DSNs required")
+		t.Skip("real MySQL DSNs required")
 	}
 }
 

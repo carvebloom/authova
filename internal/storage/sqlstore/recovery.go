@@ -94,7 +94,7 @@ func (t *tx) RecoveryBatch(kind domain.RecoveryFact, after string, limit int) (d
 			if kind == domain.RecoveryOrganizationAdmissions {
 				state = "revoked"
 			}
-			r, e := t.sql.ExecContext(t.ctx, t.store.bind("UPDATE "+table+" SET status=?,config_version=config_version+1 WHERE app_id=? AND id=? AND status<>?"), state, t.app, id, state)
+			r, e := t.sql.ExecContext(t.ctx, "UPDATE "+table+" SET status=?,config_version=config_version+1 WHERE app_id=? AND id=? AND status<>?", state, t.app, id, state)
 			if e != nil {
 				return out, classify(e)
 			}

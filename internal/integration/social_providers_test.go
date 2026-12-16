@@ -21,7 +21,7 @@ import (
 
 func TestSocialProviders(t *testing.T) {
 	configured := false
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(driver) + "_DSN")
 		if dsn == "" {
 			continue
@@ -30,7 +30,7 @@ func TestSocialProviders(t *testing.T) {
 		t.Run(driver, func(t *testing.T) { f := setup(t, driver, dsn); f.socialProviderChecks(t) })
 	}
 	if !configured {
-		t.Skip("real PostgreSQL/MySQL DSNs required")
+		t.Skip("real MySQL DSNs required")
 	}
 }
 func (f *fixture) socialConnection(t *testing.T, app domain.App, kind string) domain.Connection {

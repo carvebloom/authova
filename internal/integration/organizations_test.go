@@ -155,7 +155,7 @@ func organizationCode(t *testing.T, f *fixture, scopes string) (int, string, str
 func organizationDatabases(t *testing.T, fn func(*testing.T, *fixture)) {
 	t.Helper()
 	configured := false
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(dialect) + "_DSN")
 		if dsn == "" {
 			continue
@@ -164,7 +164,7 @@ func organizationDatabases(t *testing.T, fn func(*testing.T, *fixture)) {
 		t.Run(dialect, func(t *testing.T) { fn(t, setupTransport(t, dialect, dsn, true)) })
 	}
 	if !configured {
-		t.Skip("requires owned PostgreSQL/MySQL runtime DSNs")
+		t.Skip("requires owned MySQL runtime DSNs")
 	}
 }
 

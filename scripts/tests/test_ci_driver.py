@@ -222,8 +222,8 @@ class CIDriverTests(unittest.TestCase):
   def fake(argv,**kw):
    self.assertEqual({k:kw['env'][k] for k in ('GOMAXPROCS','GOFLAGS','GOMEMLIMIT')},{'GOMAXPROCS':'1','GOFLAGS':'-p=1','GOMEMLIMIT':'256MiB'})
    calls.append(argv);self.assertNotIn('CI-ROOT-OWN',repr(argv));return type('Return',(),{'returncode':0})()
-  with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'AUTHOVA_CI_MYSQL_ROOT_PASSWORD':'CI-ROOT-OWN','AUTHOVA_CI_POSTGRES_PASSWORD':'CI-PG-OWN'}):
-   out=Path(tmp);m.initialize('a'*40,'both',out,fake);v=json.loads((out/'context.json').read_bytes());self.assertEqual(v['source'],'a'*40);self.assertIn('authova-ci-mysql',v['env']['AUTHOVA_TEST_MYSQL_DSN']);self.assertIn('authova-ci-postgres',v['env']['AUTHOVA_TEST_POSTGRES_DSN']);self.assertRegex(v['env']['AUTHOVA_TEST_DISPOSABLE_DATABASE'],'^authova_quality_[0-9a-f]{12}$');self.assertEqual((out/'context.json').stat().st_mode&0o777,0o600);self.assertTrue(all('docker' not in argv for argv in calls))
+  with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'AUTHOVA_CI_MYSQL_ROOT_PASSWORD':'CI-ROOT-OWN'}):
+   out=Path(tmp);m.initialize('a'*40,'mysql',out,fake);v=json.loads((out/'context.json').read_bytes());self.assertEqual(v['source'],'a'*40);self.assertIn('authova-ci-mysql',v['env']['AUTHOVA_TEST_MYSQL_DSN']);self.assertNotIn('AUTHOVA_TEST_POSTGRES_DSN',v['env']);self.assertRegex(v['env']['AUTHOVA_TEST_DISPOSABLE_DATABASE'],'^authova_quality_[0-9a-f]{12}$');self.assertEqual((out/'context.json').stat().st_mode&0o777,0o600);self.assertTrue(all('docker' not in argv for argv in calls))
  def test_bundle_passes_serial_resources_to_both_compilers_without_rebuilding_ui(self):
   m=module('driver');calls=[]
   with tempfile.TemporaryDirectory() as tmp:

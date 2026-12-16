@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"ariga.io/atlas/sql/schema"
-	entmodel "github.com/carvebloom/authova/internal/ent/migrate"
 )
 
 // Protection snapshots objects the OSS table differ must not own. Only hashes
@@ -21,107 +20,11 @@ type Protection struct {
 	SHA256 string `json:"sha256"`
 }
 
-func protectedTables() map[string]bool {
-	out := map[string]bool{"owner_locks": true}
-	for _, t := range entmodel.Tables {
-		// Organization rows contain platform directory metadata, like apps.
-		if t.Name == "outbox" || t.Name == "organizations" {
-			continue
-		}
-		for _, c := range t.Columns {
-			if c.Name == "app_id" {
-				out[t.Name] = true
-			}
-		}
-	}
-	return out
-}
 func InspectProtection(ctx context.Context, tx *sql.Tx, dialect, name string) ([]Protection, error) {
-	return inspectProtection(ctx, tx, dialect, name, false)
-}
-
-func inspectProtection(ctx context.Context, tx *sql.Tx, dialect, name string, reviewNewTables bool) ([]Protection, error) {
 	type query struct{ kind, sql string }
 	var queries []query
-	var newTables []string
-	if dialect == "postgres" {
-		rows, err := tx.QueryContext(ctx, `SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relkind IN ('r','p')`, name)
-		if err != nil {
-			return nil, err
-		}
-		required := protectedTables()
-		for rows.Next() {
-			var table string
-			var enabled, forced bool
-			if err = rows.Scan(&table, &enabled, &forced); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			if required[table] {
-				if !enabled || !forced {
-					rows.Close()
-					return nil, fmt.Errorf("FORCE RLS missing on %s", table)
-				}
-				delete(required, table)
-			}
-		}
-		err = rows.Err()
-		rows.Close()
-		if err != nil {
-			return nil, err
-		}
-		if len(required) > 0 {
-			if !reviewNewTables {
-				return nil, fmt.Errorf("required RLS tables missing")
-			}
-			for n := range required {
-				newTables = append(newTables, n)
-			}
-			sort.Strings(newTables)
-		}
-		// Each App table must retain the exact restrictive app_scope policy shape.
-		rows, err = tx.QueryContext(ctx, `SELECT c.relname,p.polname,p.polpermissive,p.polcmd,p.polroles::text,pg_get_expr(p.polqual,p.polrelid),pg_get_expr(p.polwithcheck,p.polrelid) FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1`, name)
-		if err != nil {
-			return nil, err
-		}
-		required = protectedTables()
-		expected := protectedTables()
-		for _, n := range newTables {
-			delete(required, n)
-			delete(expected, n)
-		}
-		for rows.Next() {
-			var table, policy, cmd, roles string
-			var permissive bool
-			var using, check sql.NullString
-			if err = rows.Scan(&table, &policy, &permissive, &cmd, &roles, &using, &check); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			if expected[table] {
-				if !required[table] || policy != "app_scope" || !permissive || cmd != "*" || roles != "{0}" || using.String != "((app_id)::text = current_setting('authova.app_id'::text, true))" || check.String != "((app_id)::text = current_setting('authova.app_id'::text, true))" {
-					rows.Close()
-					return nil, fmt.Errorf("unexpected RLS policy on %s; explicit security review required", table)
-				}
-				delete(required, table)
-			}
-		}
-		err = rows.Err()
-		rows.Close()
-		if err != nil {
-			return nil, err
-		}
-		if len(required) > 0 {
-			return nil, fmt.Errorf("required app_scope policies missing")
-		}
-		queries = []query{
-			{"row-security", `SELECT json_build_array(c.relname,c.relrowsecurity,c.relforcerowsecurity,c.relacl::text)::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relkind IN ('r','p')`},
-			{"policies", `SELECT json_build_array(c.relname,p.polname,p.polpermissive,p.polcmd,p.polroles::text,pg_get_expr(p.polqual,p.polrelid),pg_get_expr(p.polwithcheck,p.polrelid))::text FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1`},
-			{"routines", `SELECT json_build_array(p.proname,pg_get_function_identity_arguments(p.oid),pg_get_functiondef(p.oid),p.proacl::text)::text FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=$1 AND p.prokind IN ('f','p')`},
-			{"triggers", `SELECT json_build_array(c.relname,t.tgname,pg_get_triggerdef(t.oid))::text FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND NOT t.tgisinternal`},
-			{"views", `SELECT json_build_array(c.relname,pg_get_viewdef(c.oid),c.relacl::text)::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relkind IN ('v','m')`},
-		}
-	} else if dialect == "mysql" {
+
+	if dialect == "mysql" {
 		if err := mysqlVisibility(ctx, tx, name); err != nil {
 			return nil, err
 		}
@@ -160,10 +63,6 @@ func inspectProtection(ctx context.Context, tx *sql.Tx, dialect, name string, re
 		sort.Strings(values)
 		hash := sha256.Sum256([]byte(strings.Join(values, "\n")))
 		out = append(out, Protection{q.kind, len(values), hex.EncodeToString(hash[:])})
-	}
-	if len(newTables) > 0 {
-		h := sha256.Sum256([]byte(strings.Join(newTables, "\n")))
-		out = append(out, Protection{"new-app-tables-require-policy-review", len(newTables), hex.EncodeToString(h[:])})
 	}
 	return out, nil
 }

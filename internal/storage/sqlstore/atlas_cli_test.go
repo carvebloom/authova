@@ -11,8 +11,8 @@ import (
 )
 
 func TestAtlasPlanningCLI(t *testing.T) {
-	if os.Getenv("AUTHOVA_TEST_POSTGRES_DSN") == "" || os.Getenv("AUTHOVA_TEST_MYSQL_DSN") == "" {
-		t.Skip("dual-database fixture required")
+	if os.Getenv("AUTHOVA_TEST_MYSQL_DSN") == "" {
+		t.Skip("MySQL fixture required")
 	}
 	root, e := filepath.Abs("../../..")
 	if e != nil {
@@ -26,7 +26,7 @@ func TestAtlasPlanningCLI(t *testing.T) {
 	if b, e := build.CombinedOutput(); e != nil {
 		t.Fatalf("planner build: %v %s", e, b)
 	}
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		t.Run(dialect, func(t *testing.T) {
 			run := func(wantOK bool, args ...string) {
 				t.Helper()

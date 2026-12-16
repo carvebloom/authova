@@ -12,8 +12,8 @@ type OAuthClient struct{ ent.Schema }
 
 func (OAuthClient) Fields() []ent.Field {
 	return []ent.Field{
-		field.String("id").MaxLen(36).SchemaType(map[string]string{"postgres": "character varying(36)", "mysql": "varchar(36)"}), field.String("app_id").MaxLen(36).SchemaType(map[string]string{"postgres": "character varying(36)", "mysql": "varchar(36)"}), field.String("client_id").MaxLen(64).SchemaType(map[string]string{"postgres": "character varying(64)", "mysql": "varchar(64)"}),
-		field.String("status").MaxLen(16).SchemaType(map[string]string{"postgres": "character varying(16)", "mysql": "varchar(16)"}), field.Bytes("payload").SchemaType(map[string]string{"postgres": "bytea", "mysql": "longblob"}), field.String("kind").SchemaType(map[string]string{"postgres": "character varying(16)", "mysql": "varchar(16)"}).Annotations(entsql.DefaultExprs(map[string]string{"postgres": "'public'", "mysql": "\"public\""})), field.Int("introspection_count").SchemaType(map[string]string{"postgres": "integer", "mysql": "int"}).Annotations(entsql.DefaultExprs(map[string]string{"postgres": "0", "mysql": "0"})),
+		field.String("id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}), field.String("app_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}), field.String("client_id").MaxLen(64).SchemaType(map[string]string{"mysql": "varchar(64)"}),
+		field.String("status").MaxLen(16).SchemaType(map[string]string{"mysql": "varchar(16)"}), field.Bytes("payload").SchemaType(map[string]string{"mysql": "longblob"}), field.String("kind").SchemaType(map[string]string{"mysql": "varchar(16)"}).Annotations(entsql.DefaultExprs(map[string]string{"mysql": "\"public\""})), field.Int("introspection_count").SchemaType(map[string]string{"mysql": "int"}).Annotations(entsql.DefaultExprs(map[string]string{"mysql": "0"})),
 	}
 }
 

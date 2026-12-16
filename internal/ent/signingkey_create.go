@@ -107,7 +107,7 @@ func (_c *SigningKeyCreate) check() error {
 		return &ValidationError{Name: "retire_at", err: errors.New(`ent: missing required field "SigningKey.retire_at"`)}
 	}
 	switch _c.driver.Dialect() {
-	case dialect.SQLite:
+	case dialect.Postgres, dialect.SQLite:
 		if _, ok := _c.mutation.RevokedAt(); !ok {
 			return &ValidationError{Name: "revoked_at", err: errors.New(`ent: missing required field "SigningKey.revoked_at"`)}
 		}

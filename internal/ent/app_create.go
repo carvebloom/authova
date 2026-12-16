@@ -167,31 +167,31 @@ func (_c *AppCreate) check() error {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "App.created_at"`)}
 	}
 	switch _c.driver.Dialect() {
-	case dialect.SQLite:
+	case dialect.Postgres, dialect.SQLite:
 		if _, ok := _c.mutation.RequireMfa(); !ok {
 			return &ValidationError{Name: "require_mfa", err: errors.New(`ent: missing required field "App.require_mfa"`)}
 		}
 	}
 	switch _c.driver.Dialect() {
-	case dialect.SQLite:
+	case dialect.Postgres, dialect.SQLite:
 		if _, ok := _c.mutation.Issuer(); !ok {
 			return &ValidationError{Name: "issuer", err: errors.New(`ent: missing required field "App.issuer"`)}
 		}
 	}
 	switch _c.driver.Dialect() {
-	case dialect.SQLite:
+	case dialect.Postgres, dialect.SQLite:
 		if _, ok := _c.mutation.AuthenticationPolicy(); !ok {
 			return &ValidationError{Name: "authentication_policy", err: errors.New(`ent: missing required field "App.authentication_policy"`)}
 		}
 	}
 	switch _c.driver.Dialect() {
-	case dialect.SQLite:
+	case dialect.Postgres, dialect.SQLite:
 		if _, ok := _c.mutation.KeyEpoch(); !ok {
 			return &ValidationError{Name: "key_epoch", err: errors.New(`ent: missing required field "App.key_epoch"`)}
 		}
 	}
 	switch _c.driver.Dialect() {
-	case dialect.SQLite:
+	case dialect.Postgres, dialect.SQLite:
 		if _, ok := _c.mutation.ResourceLimits(); !ok {
 			return &ValidationError{Name: "resource_limits", err: errors.New(`ent: missing required field "App.resource_limits"`)}
 		}

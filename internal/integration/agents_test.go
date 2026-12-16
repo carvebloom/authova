@@ -24,7 +24,7 @@ import (
 func agentDatabases(t *testing.T, fn func(*testing.T, *fixture)) {
 	t.Helper()
 	configured := false
-	for _, db := range []string{"postgres", "mysql"} {
+	for _, db := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(db) + "_DSN")
 		if dsn == "" {
 			continue
@@ -33,7 +33,7 @@ func agentDatabases(t *testing.T, fn func(*testing.T, *fixture)) {
 		t.Run(db, func(t *testing.T) { fn(t, setup(t, db, dsn)) })
 	}
 	if !configured {
-		t.Skip("requires real PostgreSQL/MySQL DSNs")
+		t.Skip("requires real MySQL DSNs")
 	}
 }
 func agentJSON(t *testing.T, f *fixture, method, path string, in any) (int, []byte) {

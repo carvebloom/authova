@@ -27,7 +27,7 @@ import (
 
 func TestAlipayConnectionLifecycle(t *testing.T) {
 	configured := false
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(driver) + "_DSN")
 		if dsn == "" {
 			continue
@@ -36,7 +36,7 @@ func TestAlipayConnectionLifecycle(t *testing.T) {
 		t.Run(driver, func(t *testing.T) { setup(t, driver, dsn).alipayChecks(t) })
 	}
 	if !configured {
-		t.Skip("real PostgreSQL/MySQL required")
+		t.Skip("real MySQL required")
 	}
 }
 

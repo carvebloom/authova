@@ -12,7 +12,7 @@ import (
 )
 
 // Fault injection tests transaction ownership when a driver cannot confirm commit.
-// Real server isolation and rollback behavior are tested separately on both databases.
+// Real server isolation and rollback behavior are tested separately on MySQL.
 type commitFaultDriver struct{}
 type commitFaultConn struct{}
 type commitFaultTx struct{}

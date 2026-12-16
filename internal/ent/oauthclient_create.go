@@ -126,13 +126,13 @@ func (_c *OAuthClientCreate) check() error {
 		return &ValidationError{Name: "payload", err: errors.New(`ent: missing required field "OAuthClient.payload"`)}
 	}
 	switch _c.driver.Dialect() {
-	case dialect.SQLite:
+	case dialect.Postgres, dialect.SQLite:
 		if _, ok := _c.mutation.Kind(); !ok {
 			return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "OAuthClient.kind"`)}
 		}
 	}
 	switch _c.driver.Dialect() {
-	case dialect.SQLite:
+	case dialect.Postgres, dialect.SQLite:
 		if _, ok := _c.mutation.IntrospectionCount(); !ok {
 			return &ValidationError{Name: "introspection_count", err: errors.New(`ent: missing required field "OAuthClient.introspection_count"`)}
 		}

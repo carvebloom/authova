@@ -12,7 +12,7 @@ import (
 )
 
 // boundDriver has no pool: all generated Ent queries and native SQL share the
-// caller's exact transaction, connection, isolation level and PG app setting.
+// caller's exact transaction, connection, isolation level and App scope.
 // Nested transactions, close, commit and rollback remain owned by transaction().
 type boundDriver struct {
 	dialect string

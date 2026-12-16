@@ -7,7 +7,7 @@ import (
 	"github.com/carvebloom/authova/internal/domain"
 	mysql "github.com/go-sql-driver/mysql"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
+
 	"go.opentelemetry.io/otel/trace"
 	"log/slog"
 	"path/filepath"
@@ -183,18 +183,6 @@ func Inspect(err error) Info {
 			}
 		case *domain.RateLimitError:
 			d.RetryAfter = min(3600, max(1, v.RetryAfterSeconds))
-		case *pgconn.PgError:
-			d.Driver = "postgres"
-			d.Transient = v.Code == "40P01" || v.Code == "40001" || v.Code == "55P03"
-			if len(v.Code) == 5 {
-				valid := true
-				for _, c := range v.Code {
-					valid = valid && (c >= '0' && c <= '9' || c >= 'A' && c <= 'Z')
-				}
-				if valid {
-					d.Code = v.Code
-				}
-			}
 		case *mysql.MySQLError:
 			d.Driver = "mysql"
 			d.Transient = v.Number == 1205 || v.Number == 1213

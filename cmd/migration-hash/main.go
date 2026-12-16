@@ -7,7 +7,7 @@ import (
 )
 
 func main() {
-	for _, name := range []string{"postgres", "mysql"} {
+	for _, name := range []string{"mysql"} {
 		dir, err := migrate.NewLocalDir("internal/migrations/sql/" + name)
 		if err != nil {
 			log.Fatal(err)

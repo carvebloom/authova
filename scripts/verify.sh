@@ -11,4 +11,4 @@ npm --prefix console/web run lint
 npm --prefix console/web run format:check
 npm --prefix console/web test
 npm --prefix console/web run build
-printf '%s\n' 'Source, generated contracts, disposable PG/MySQL and frontend gates passed. Browser and opt-in TLS/endurance gates have separate evidence.'
+printf '%s\n' 'Source, generated contracts, disposable MySQL and frontend gates passed. Browser and opt-in TLS/endurance gates have separate evidence.'

@@ -10,7 +10,6 @@ import (
 
 	"ariga.io/atlas/sql/migrate"
 	"ariga.io/atlas/sql/mysql"
-	"ariga.io/atlas/sql/postgres"
 )
 
 // Executor uses Atlas's versioned execution engine over the exact connection
@@ -25,7 +24,10 @@ type Executor struct {
 }
 
 func NewExecutor(ctx context.Context, conn *sql.Conn, dialect string) (*Executor, error) {
-	dir, err := fs.Sub(Files, "sql/"+dialect)
+	if dialect != "mysql" {
+		return nil, fmt.Errorf("unsupported migration dialect")
+	}
+	dir, err := fs.Sub(Files, "sql/mysql")
 	if err != nil {
 		return nil, err
 	}
@@ -36,19 +38,11 @@ func NewExecutor(ctx context.Context, conn *sql.Conn, dialect string) (*Executor
 	if _, err = conn.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS authova_atlas_revisions (version VARCHAR(64) PRIMARY KEY, record TEXT NOT NULL)"); err != nil {
 		return nil, err
 	}
-	var driver migrate.Driver
-	switch dialect {
-	case "postgres":
-		driver, err = postgres.Open(conn)
-	case "mysql":
-		driver, err = mysql.Open(conn)
-	default:
-		return nil, fmt.Errorf("unsupported migration dialect")
-	}
+	driver, err := mysql.Open(conn)
 	if err != nil {
 		return nil, err
 	}
-	rrw := revisionStore{conn: conn, dialect: dialect}
+	rrw := revisionStore{conn: conn}
 	engine, err := migrate.NewExecutor(driver, catalog, rrw)
 	if err != nil {
 		return nil, err
@@ -116,18 +110,11 @@ type revisionJSON struct {
 	Type uint
 }
 type revisionStore struct {
-	conn    *sql.Conn
-	dialect string
+	conn *sql.Conn
 }
 
 func (r revisionStore) Ident() *migrate.TableIdent {
 	return &migrate.TableIdent{Name: "authova_atlas_revisions"}
-}
-func (r revisionStore) bind(q string) string {
-	if r.dialect == "postgres" {
-		return q + "$1"
-	}
-	return q + "?"
 }
 func decodeRevision(data string) (*migrate.Revision, error) {
 	var record revisionRecord
@@ -164,7 +151,7 @@ func (r revisionStore) ReadRevisions(ctx context.Context) ([]*migrate.Revision, 
 }
 func (r revisionStore) ReadRevision(ctx context.Context, version string) (*migrate.Revision, error) {
 	var data string
-	err := r.conn.QueryRowContext(ctx, r.bind("SELECT record FROM authova_atlas_revisions WHERE version="), version).Scan(&data)
+	err := r.conn.QueryRowContext(ctx, "SELECT record FROM authova_atlas_revisions WHERE version=?", version).Scan(&data)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, migrate.ErrRevisionNotExist
 	}
@@ -179,13 +166,11 @@ func (r revisionStore) WriteRevision(ctx context.Context, v *migrate.Revision) e
 		return err
 	}
 	q := "INSERT INTO authova_atlas_revisions(version,record) VALUES (?,?) ON DUPLICATE KEY UPDATE record=VALUES(record)"
-	if r.dialect == "postgres" {
-		q = "INSERT INTO authova_atlas_revisions(version,record) VALUES ($1,$2) ON CONFLICT(version) DO UPDATE SET record=EXCLUDED.record"
-	}
+
 	_, err = r.conn.ExecContext(ctx, q, v.Version, string(data))
 	return err
 }
 func (r revisionStore) DeleteRevision(ctx context.Context, version string) error {
-	_, err := r.conn.ExecContext(ctx, r.bind("DELETE FROM authova_atlas_revisions WHERE version="), version)
+	_, err := r.conn.ExecContext(ctx, "DELETE FROM authova_atlas_revisions WHERE version=?", version)
 	return err
 }

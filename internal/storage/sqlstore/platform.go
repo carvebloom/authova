@@ -17,11 +17,7 @@ func (p *platformTx) ProvisionApp(a domain.App, k domain.SigningKey, client doma
 	if e := p.PutApp(a); e != nil {
 		return e
 	}
-	if p.store.dialect == "postgres" {
-		if _, e := p.sql.ExecContext(p.ctx, "SELECT set_config('authova.app_id',$1,true)", a.ID); e != nil {
-			return classify(e)
-		}
-	}
+
 	u := *p.tx
 	u.app = a.ID
 	if e := u.PutKey(k); e != nil {
@@ -31,11 +27,6 @@ func (p *platformTx) ProvisionApp(a domain.App, k domain.SigningKey, client doma
 		return e
 	}
 
-	if p.store.dialect == "postgres" {
-		if _, e := p.sql.ExecContext(p.ctx, "SELECT set_config('authova.app_id','',true)"); e != nil {
-			return classify(e)
-		}
-	}
 	return p.Audit(event)
 }
 func (t *tx) ManagementOperator(digest string, lock bool) (domain.Operator, error) {

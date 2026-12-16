@@ -13,7 +13,7 @@ No general-purpose business permission engine is included.
 This is a **fresh Authova monorepo**. It preserves the three
 source workspaces including their uncommitted query API, SDK, CLI, MCP and Skill.
 Core and Console run on Kratos; management/query operations use generated
-Proto bindings, ordinary repositories use Ent mappings, and reviewed dual-dialect
+Proto bindings, ordinary repositories use Ent mappings, and reviewed MySQL
 migrations execute through OSS Atlas. See the validation report for verified gates
 and remaining acceptance limits.
 
@@ -25,7 +25,7 @@ and remaining acceptance limits.
 | `sdk/login` | Confidential Go OIDC login and organization admission |
 | `contracts` | derived OpenAPI, Go/TS clients, query CLI/MCP and Skill |
 | `internal/ent` | pinned generated typed repository entities |
-| `internal/migrations/sql` | reviewed PostgreSQL/MySQL migrations, RLS and Atlas sums |
+| `internal/migrations/sql` | reviewed MySQL migrations and Atlas sums |
 | `docs/migration` | provenance, decisions, compatibility and acceptance status |
 
 Requires Go 1.27.5; `make build-all` builds all three Go executables from this
@@ -34,7 +34,7 @@ builds the frontend. Core: `bin/authova serve`; Worker: `bin/authova worker`;
 Console: `bin/authova-console`. Each needs its own explicit runtime configuration.
 Console communicates only through Core HTTP API and has no Core database/master key.
 
-New server deployments default to **MySQL 8.4/InnoDB**; PostgreSQL remains an explicit compatibility option, with no fallback or in-place engine/data conversion. Start with [independent MySQL test setup](docs/local-test.md) and [database policy mapping](docs/mysql-first.md).
+Authova supports **MySQL 8.4/InnoDB only**. Use a fresh database for local development. No other engine or data directory is automatically converted. Start with [independent MySQL test setup](docs/local-test.md) and [database policy mapping](docs/mysql-first.md).
 
 Historical local migration instance: [isolated run instructions](docs/migration/RUN.md),
 [implementation decisions and capability matrix](docs/migration/IMPLEMENTATION.md),
@@ -46,10 +46,9 @@ not acceptance evidence for this repository.
 Production deployment and business-data migration remain separate work. Existing
 issuers, identities and keys are outside this repository migration.
 
-Schema engineering: [Ent → Atlas review planning](docs/migration/SCHEMA-PLANNING.md), including compound constraints, protected-object fingerprints and dual-dialect upgrade rehearsals.
+Schema engineering: [Ent → Atlas review planning](docs/migration/SCHEMA-PLANNING.md), including compound constraints, protected-object fingerprints and MySQL upgrade rehearsals.
 
 The v1 baseline (`001_initial.sql`) remains unchanged. This branch adds the
-**v2 candidate** `002_organizations.sql`; its dual-dialect runtime/upgrade qualification
-is pending. Old v1 binaries refuse a v2 database; this is not a same-schema rollout. [Versioning and prior test instances](docs/migration/VERSIONING.md).
+**v2 candidate** `002_organizations.sql`; production upgrade approval remains separate. Old v1 binaries refuse a v2 database; this is not a same-schema rollout. [Versioning and prior test instances](docs/migration/VERSIONING.md).
 
 Error handling: [organization v1.0.1 mappings and exceptions](docs/go-error-handling.md), [validation](docs/go-errors-validation.md).

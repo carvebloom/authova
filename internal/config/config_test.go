@@ -33,7 +33,7 @@ func TestDatabaseDefaultDoesNotFallback(t *testing.T) {
 		valid             bool
 	}{
 		{"", "authova_runtime:fixture@tcp(127.0.0.1:3306)/fixture", "mysql", true},
-		{"postgres", "postgres://fixture@localhost/fixture", "postgres", true},
+		{"postgres", "postgres://fixture@localhost/fixture", "postgres", false},
 		{"", "postgres://fixture@localhost/fixture", "mysql", false},
 		{"mysql", "postgres://fixture@localhost/fixture", "mysql", false},
 		{"unknown", "fixture", "unknown", false},

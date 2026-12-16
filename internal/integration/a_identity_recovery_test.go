@@ -18,7 +18,7 @@ import (
 // quarantines every identity in the fresh disposable database, never a demo DB.
 func TestIdentityRecoveryLifecycle(t *testing.T) {
 	configured := false
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(driver) + "_DSN")
 		if dsn == "" {
 			continue
@@ -194,7 +194,7 @@ func TestIdentityRecoveryLifecycle(t *testing.T) {
 		})
 	}
 	if !configured {
-		t.Skip("real PG/MySQL required")
+		t.Skip("real MySQL required")
 	}
 }
 

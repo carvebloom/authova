@@ -38,7 +38,7 @@ def init():
     write_once(STATE / '.env', defaults + '\nLOCAL_UID=' + str(os.getuid()) + '\nLOCAL_GID=' + str(os.getgid()) +
                '\nDB_MIGRATOR_PASSWORD=' + secrets.token_hex(24) + '\nDB_RUNTIME_PASSWORD=' + secrets.token_hex(24) + '\n')
     settings = env_values()
-    driver = database_driver(settings)
+    database_driver(settings)
     write_once(STATE / 'core/master.key', secrets.token_bytes(32))
     write_once(STATE / 'console/session.key', secrets.token_bytes(32))
     write_once(STATE / 'bootstrap/bootstrap.json', json.dumps(dict(Email='owner@local-test.example.invalid',
@@ -47,14 +47,8 @@ def init():
     password = settings['DB_RUNTIME_PASSWORD']
     if not re.fullmatch('[a-f0-9]{48}', password):
         raise RuntimeError('Keep the generated hexadecimal runtime password')
-    if driver == 'mysql':
-        roles = "CREATE USER IF NOT EXISTS 'authova_runtime'@'%' IDENTIFIED BY '" + password + "';\n" + \
+    roles = "CREATE USER IF NOT EXISTS 'authova_runtime'@'%' IDENTIFIED BY '" + password + "';\n" + \
                 "GRANT SELECT,INSERT,UPDATE,DELETE ON authova_test.* TO 'authova_runtime'@'%';\n"
-    else:
-        roles = "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='authova_runtime') THEN " + \
-                "CREATE ROLE authova_runtime LOGIN PASSWORD '" + password + "' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT; END IF; END $$;\n" + \
-                "GRANT CONNECT ON DATABASE authova_test TO authova_runtime; GRANT USAGE ON SCHEMA public TO authova_runtime;\n" + \
-                "ALTER DEFAULT PRIVILEGES FOR ROLE authova_migrator IN SCHEMA public GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO authova_runtime;\n"
     write_once(STATE / 'roles.sql', roles)
     pki = STATE / 'pki'
 
@@ -107,11 +101,8 @@ def env_values():
 def database_driver(settings=None):
     settings = env_values() if settings is None else settings
     driver = os.environ.get('AUTHOVA_LOCAL_TEST_DATABASE_DRIVER', settings.get('LOCAL_TEST_DATABASE_DRIVER', ''))
-    if driver not in ('mysql', 'postgres'):
-        raise RuntimeError('Existing configuration has no database marker; explicitly select AUTHOVA_LOCAL_TEST_DATABASE_DRIVER=postgres for the preserved old instance. No automatic engine switch.')
-    recorded = settings.get('LOCAL_TEST_DATABASE_DRIVER')
-    if recorded and recorded != driver:
-        raise RuntimeError('Database marker and requested engine differ; use a new private state directory/project, not an in-place engine switch')
+    if driver != 'mysql' or settings.get('LOCAL_TEST_DATABASE_DRIVER') != 'mysql':
+        raise RuntimeError('MySQL requires a new private state directory with a mysql marker. No automatic engine switch.')
     return driver
 
 
@@ -120,7 +111,8 @@ def compose(*args, capture=False):
     project = os.environ.get('COMPOSE_PROJECT_NAME', 'authova-test')
     if project in ['authova', 'authova-migration'] or not re.fullmatch('[a-z0-9][a-z0-9_-]+', project):
         raise RuntimeError('Choose an independent local-test project name')
-    file = ROOT / ('compose.test.yaml' if database_driver() == 'mysql' else 'compose.test.postgres.yaml')
+    database_driver()
+    file = ROOT / 'compose.test.yaml'
     child_env = os.environ | {'AUTHOVA_LOCAL_TEST_STATE_DIR': str(STATE)}
     p = subprocess.run(cli + ['--project-name', project, '--env-file', str(STATE / '.env'), '-f', str(file), *args],
                        cwd=ROOT, env=child_env, check=True, capture_output=capture, text=True)
@@ -199,12 +191,9 @@ def smoke():
             headers={'Origin': env['AUTHOVA_CONSOLE_URL']}, expected=403)
     request(console, '/bff/logout', 'POST', {}, opener=browser,
             headers={'Origin': env['AUTHOVA_CONSOLE_URL'], 'X-CSRF-Token': bff_login['csrf_token']}, expected=204)
-    if database_driver() == 'mysql':
-        version = compose('exec', '-T', 'mysql', '/bin/sh', '-ec',
+    database_driver()
+    version = compose('exec', '-T', 'mysql', '/bin/sh', '-ec',
                           'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -B authova_test -e "SELECT version FROM authova_schema WHERE dirty=0"', capture=True).strip()
-    else:
-        version = compose('exec', '-T', 'postgres', 'psql', '-U', 'authova_migrator', '-d', 'authova_test',
-                          '-At', '-v', 'ON_ERROR_STOP=1', '-c', 'SELECT version FROM authova_schema WHERE dirty=0', capture=True).strip()
     assert version == '2', 'Unexpected migration baseline'
     request(console, '/bff/me', expected=401)
     request(console, '/bff/login', 'POST', {}, headers={'Origin': 'http://untrusted.invalid'}, expected=403)

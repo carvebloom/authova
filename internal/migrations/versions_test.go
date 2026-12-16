@@ -11,7 +11,7 @@ func TestVersionCatalog(t *testing.T) {
 			t.Fatalf("%v: %v", test.names, e)
 		}
 	}
-	names, e := Names("postgres")
+	names, e := Names("mysql")
 	if e != nil || len(names) == 0 || names[0] != "001_initial.sql" {
 		t.Fatal("missing v1 initial baseline", e)
 	}

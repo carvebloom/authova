@@ -64,7 +64,7 @@ Go 错误 v1.0.1 和 MySQL 优先的更严格规则继续适用，分别见
 
 唯一特殊 Go 标签是 `contractcombo`，3 个文件/3 个顶层用例，
 由 `make contract-combination` 显式运行；普通 Go profile 不假称包含它。
-组合入口新增非空/三消费者完成核验，沿用未指定 dialect 时选 both 的旧行为。
+组合验证默认且仅接受 mysql，要求三个消费者执行完成。
 没有新增 build tag 或全库重命名。当前无平台专用测试后缀；目标 CI 为 Linux，
 其他 OS/架构的 Go 编译/执行、race 支持另行核验。
 Python 的 `scripts/tests/go-errors.py` 是启动真实 DB 的 **runner**，不是 discover 测试文件；
@@ -108,7 +108,6 @@ Go 按 `go.mod` 固定 1.27.5；CI setup-go 读取该文件。Node CI 固定 26�
 | Python 单独 | `make test-python` | 全部 `scripts/tests/test_*.py`；纯逻辑与受控短子进程混合，保守归 component | checks，替代固定单文件命令 |
 | Web 单独 | `make test-web` | 按 Vitest 选集；maxWorkers=2，未配 passWithNoTests | console-and-generation |
 | integration | `make test-integration` | 已准备的独立 MySQL 8.4 + Valkey + runtime/migrator/key；4 包真实 race，native/完成/Skip 校验 | mysql-primary |
-| PG 兼容 | `make test-integration TEST_DATABASE_DIALECT=both` | PG + MySQL 独立受限账号；两库必需，绝非 PG 默认 | postgres-compatibility，在 mysql-primary 后 |
 | Valkey TLS/ACL | `python3 scripts/valkey-tls-gates.py --evidence .migration/tls-UNIQUE` | 显式独立 Docker/OpenSSL/mTLS/双 ACL/停复测；新目录必须不存在 | 独立发布门禁，当前无常设 CI job |
 | SDK/CLI/MCP 组合 | `make contract-combination` | 3 个 `contractcombo` 用例/所选方言叶子必须完成 + 固定契约生成检查；真实 DB 必需，构建 CLI/MCP | 两个 DB job |
 | race | `make test-race` | 兼容委托旧 `make test` 的全 module race/count=1；不是全 DB 通过证明 | checks 的 make check；DB job 另有真实 race |
@@ -119,7 +118,7 @@ Go 按 `go.mod` 固定 1.27.5；CI setup-go 读取该文件。Node CI 固定 26�
 | generate | `make generate-check` | api-check + ent-check + Console contract check，固定工具预备；无差异才通过 | 现有 generation steps + Ent git diff |
 
 `make integration` / `quality-local` 仍调用 `scripts/tests/go-errors.py`：创建**自有随机** MySQL+Valkey，
-构建/迁移/复迁/受限角色/全 module race/契约组合并清理；`--dialect both` 为显式兼容。
+构建、迁移、复迁、受限角色、全 module race、契约组合并清理，仅支持 mysql。
 `migration-test`、`schema-plan-test`、`migration-upgrade-test` 保持原专用语义和证据合同。
 `make test` 仍是 `go test -race -count=1 ./...`，`make verify` 仍是既有更重的边界、生成、vet、
 DB quality 与 Web 组合，二者均未改成较小集合。Contracts cwd 的 `make test` 仍是仅该子树
@@ -132,13 +131,13 @@ Contracts lint 的 `npx --yes @redocly/cli@2.54.3` 会联网，必须显式准�
 
 - `AUTHOVA_TEST_DISPOSABLE_DATABASE=authova_quality_<12位随机小写hex>`；只传本次 schema，
   不能借已有个人、Lab、迁移或 staging 实例。仅配置 marker 不构成资源归属证明。
-- 每个选定方言的 `AUTHOVA_TEST_MYSQL_DSN` / `AUTHOVA_TEST_POSTGRES_DSN`，以及对应
-  `AUTHOVA_TEST_MIGRATOR_MYSQL_DSN` / `AUTHOVA_TEST_MIGRATOR_POSTGRES_DSN`。
-  runtime 必须受限；PG NOSUPERUSER/NOBYPASSRLS + FORCE RLS；MySQL 不宣称 RLS。
+- MySQL 运行账号 `AUTHOVA_TEST_MYSQL_DSN` 和独立迁移账号
+  `AUTHOVA_TEST_MIGRATOR_MYSQL_DSN`。
+  runtime 仅本库 DML，禁止全局授权、授权转授和角色继承。
 - `AUTHOVA_TEST_VALKEY_ADDRESS`、本次新密钥 `AUTHOVA_MASTER_KEY_FILE`；配置不输出值。
   production mTLS/ACL 另跑上表 TLS 门禁，普通明文 Valkey DB fixture 不能代替它。
 
-未选方言仍存在 DSN 时拒绝，需明确选 both 或由 owner 构造隔离环境；不静默 fallback。
+拒绝其他引擎配置，不自动切换或转换旧数据。
 缺配置在运行 Go 前失败。实际连接/角色/表结构仍由真实用例验证。
 保持原 CI 两阶段顺序：先 integration 包完成，再 storage/delivery/runtimehttp，
 防止两个包并发操作同一 schema。Go -p=2 不等于数据库隔离。
@@ -147,9 +146,7 @@ Contracts lint 的 `npx --yes @redocly/cli@2.54.3` 会联网，必须显式准�
 没有 fail 事件。选定方言的 Databases/ProductionTLS/ReadOnlyAgentQueries/EntBoundTransactions/AgentConcurrentRefreshReplay/
 AgentRecoveryQuarantine/CredentialWriteConcurrency/IdentityRecoveryLifecycle（脚本 `INTEGRATION_CASES`），以及 Ent 映射、持久投递分类、
 公平/Worker 隔离、maintenance、Atlas 升级、key rotation 子用例还必须明确 PASS。
-仅允许 sqlstore 缺席方言的 8 个**精确叶子名称** Skip；单库 `TestAtlasPlanningCLI`
-可 Skip（双库 job 必需）；PG-only 的 `TestOutboxMySQLIdentifierCase` 可 Skip。
-完整名单在脚本 `OTHER_DIALECT_CASES` / `allowed_skip`，禁止通配环境 Skip。
+MySQL 下 TestAtlasPlanningCLI 和全部选中用例都必须通过，无允许跳过项。
 unit/component/contract profile 不接受 Skip；Python 必须非空、无 Skip/expected failure。14 个 opt-in campaign 是**未选中、尚未验收**，不算 PASS。
 旧 `go test ./...` 的可选 DB/Valkey Skip 行为保留，不能用其退出 0 认领必需真实层成绩。
 
@@ -239,13 +236,12 @@ selected Skip 被父 PASS 掩盖、tagged 消费者遗漏、Python 空发现、�
 3. 已有固定工具链与依赖后：`make test-unit`，再 `python3 -B scripts/test_profiles.py component`，
    Go 限并行 2；各提案 10m 外层/2GiB，cold 未知，不保证该预算内结束。
 4. `make test-web` + typecheck，既有 node_modules 后单独窗口，提案 3m/1GiB。
-5. 真实 MySQL/PG、mTLS/ACL、生成、构建产物/浏览器与远端 CI 单独排程，
+5. 真实 MySQL、mTLS/ACL、生成、构建产物/浏览器与远端 CI 单独排程，
    不将本轮静态盘点升级为这些运行成果。
 
 | 例外/未覆盖 | 替代与范围 | owner / 复核点 |
 | --- | --- | --- |
 | 14 个 opt-in 恢复/容量/soak/browser campaign 不在默认 DB profile | 保留原用例、runner 和历史失败，变更相关能力时单独选中真实资源验收 | Authova owner；相关发布前，最晚 2026-12-13 复核 |
-| 单库 Atlas CLI 和缺席库叶子允许 Skip | both 兼容 job 必须执行全部；未知/selected Skip 失败 | Authova owner；每次 DB/CI 变更 |
 | TLS/浏览器无常设 CI job | 保留独立真实门禁；普通 CI 不声称 production TLS/产品 E2E 全通过 | Authova owner；相关发布前，最晚 2026-12-13 复核 |
 | legacy check 的 gofmt 只查 cmd/internal | 保留旧合同；console/contracts 静态与生成分别登记，不推断已全量格式检查 | Authova owner；触及对应子树时 |
 
@@ -269,7 +265,7 @@ Only its fresh CI binding may exercise password/session/account mutations.
 
 The two `TestPlatformPassword*Storage` cases are mandatory in the database profile:
 their names must remain registered, and a Skip/missing completion fails that gate.
-They use the fresh MySQL side in both `mysql` and `both` profiles. Only the generic
+They use the fresh MySQL side in the `mysql` profile. Only the generic
 no-database Go sweep may skip them when **all** database marker/DSN/dialect inputs
 are absent; partial or invalid explicit configuration still fails. That sweep is
 not evidence of password-write/revocation/audit storage atomicity.

@@ -17,11 +17,10 @@ import (
 	"github.com/carvebloom/authova/internal/migrations"
 	"github.com/carvebloom/authova/internal/schemaplan"
 	_ "github.com/go-sql-driver/mysql"
-	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 func run() error {
-	dialect := flag.String("dialect", "", "postgres or mysql")
+	dialect := flag.String("dialect", "", "mysql")
 	env := flag.String("dsn-env", "AUTHOVA_PLAN_DATABASE_URL", "environment variable containing read-only source DSN")
 	out := flag.String("out", "", "new directory for review artifacts")
 	name := flag.String("name", "ent_change", "migration name")
@@ -29,17 +28,15 @@ func run() error {
 	verify := flag.String("verify", "", "verify an existing review.json against current database/model")
 	destructive := flag.Bool("review-destructive", false, "include destructive/backfill changes for explicit review, never apply")
 	flag.Parse()
-	if *dialect != "postgres" && *dialect != "mysql" {
-		return fmt.Errorf("--dialect must be postgres or mysql")
+	if *dialect != "mysql" {
+		return fmt.Errorf("--dialect must be mysql")
 	}
 	dsn := os.Getenv(*env)
 	if dsn == "" {
 		return fmt.Errorf("source DSN environment is missing")
 	}
 	driver := *dialect
-	if driver == "postgres" {
-		driver = "pgx"
-	}
+
 	db, err := sql.Open(driver, dsn)
 	if err != nil {
 		return diagnostic.Wrap(err, "storage", "connect")

@@ -23,10 +23,10 @@ import (
 // selected sibling Contracts module. Ordinary Core builds stay independent.
 // It checks selected real HTTP use cases, not full OpenAPI conformance.
 func TestPinnedContractCombination(t *testing.T) {
-	dialects := []string{"mysql", "postgres"}
+	dialects := []string{"mysql"}
 	switch selected := os.Getenv("AUTHOVA_TEST_DATABASE_DIALECT"); selected {
-	case "", "both":
-	case "mysql", "postgres":
+	case "":
+	case "mysql":
 		dialects = []string{selected}
 	default:
 		t.Fatal("invalid explicitly selected contract database dialect")

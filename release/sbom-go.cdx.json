@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:2886aa83-88fa-4cb9-a2ea-c79e0a8e2c50",
+  "serialNumber": "urn:uuid:eafe9a1e-6007-4971-b41b-e6f35615427e",
   "version": 1,
   "metadata": {
     "component": {
@@ -1124,58 +1124,6 @@
       "version": "v0.0.6",
       "bom-ref": "github.com/iris-contrib/schema@v0.0.6",
       "purl": "pkg:golang/github.com/iris-contrib/schema@v0.0.6"
-    },
-    {
-      "type": "library",
-      "name": "github.com/jackc/pgpassfile",
-      "version": "v1.0.0",
-      "bom-ref": "github.com/jackc/pgpassfile@v1.0.0",
-      "purl": "pkg:golang/github.com/jackc/pgpassfile@v1.0.0",
-      "properties": [
-        {
-          "name": "go:module:checksum",
-          "value": "h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM="
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "github.com/jackc/pgservicefile",
-      "version": "v0.0.0-20240606120523-5a60cdf6a761",
-      "bom-ref": "github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761",
-      "purl": "pkg:golang/github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761",
-      "properties": [
-        {
-          "name": "go:module:checksum",
-          "value": "h1:iCEnooe7UlwOQYpKFhBabPMi4aNAfoODPEFNiAnClxo="
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "github.com/jackc/pgx/v5",
-      "version": "v5.11.0",
-      "bom-ref": "github.com/jackc/pgx/v5@v5.11.0",
-      "purl": "pkg:golang/github.com/jackc/pgx/v5@v5.11.0",
-      "properties": [
-        {
-          "name": "go:module:checksum",
-          "value": "h1:IzBBtyK9AHqf98cctWFifYSci2hgQR/cd56wB4p+ogg="
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "github.com/jackc/puddle/v2",
-      "version": "v2.2.2",
-      "bom-ref": "github.com/jackc/puddle/v2@v2.2.2",
-      "purl": "pkg:golang/github.com/jackc/puddle/v2@v2.2.2",
-      "properties": [
-        {
-          "name": "go:module:checksum",
-          "value": "h1:PR8nw+E/1w0GLuRFSmiioY6UooMp6KJv0/61nB7icHo="
-        }
-      ]
     },
     {
       "type": "library",

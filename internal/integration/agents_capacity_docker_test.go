@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,14 +26,7 @@ func startDockerCapacityNode(t *testing.T, f *fixture, driver, dsn, directory st
 	if image == "" {
 		t.Fatal("Linux profile requires a locally built Core image")
 	}
-	if driver == "postgres" {
-		u, err := url.Parse(dsn)
-		if err != nil || u.Host != "127.0.0.1:55432" {
-			t.Fatal("Docker profile accepts only the owned local PostgreSQL endpoint")
-		}
-		u.Host = "postgres:5432"
-		dsn = u.String()
-	} else {
+	{
 		cfg, err := mysql.ParseDSN(dsn)
 		if err != nil || cfg.Addr != "127.0.0.1:53306" {
 			t.Fatal("Docker profile accepts only the owned local MySQL endpoint")

@@ -213,7 +213,7 @@ func restoredAgentFixture(t *testing.T, driver, dsn string, saved agentRecoveryF
 func TestAgentRecoveredAuthority(t *testing.T) {
 	directory := os.Getenv("AUTHOVA_AGENT_ACCEPTANCE_DIR")
 	configured := false
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_RESTORE_" + strings.ToUpper(driver) + "_DSN")
 		if directory == "" || dsn == "" {
 			continue
@@ -327,7 +327,7 @@ func TestAgentRevokeAfterBackup(t *testing.T) {
 	if directory == "" || os.Getenv("AUTHOVA_AGENT_POST_BACKUP_REVOKE") != "1" {
 		t.Skip("requires explicit post-backup revocation rehearsal")
 	}
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		t.Run(driver, func(t *testing.T) {
 			var saved agentRecoveryFixture
 			raw, err := os.ReadFile(filepath.Join(directory, driver+"-fixture.json"))
@@ -360,7 +360,7 @@ func TestAgentRestoredQuarantineCLI(t *testing.T) {
 	if directory == "" || binary == "" {
 		t.Skip("requires actual restored databases and compiled Core CLI")
 	}
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		t.Run(driver, func(t *testing.T) {
 			var saved agentRecoveryFixture
 			raw, err := os.ReadFile(filepath.Join(directory, driver+"-fixture.json"))

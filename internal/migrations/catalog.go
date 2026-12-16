@@ -14,7 +14,7 @@ import (
 var Files embed.FS
 
 func Validate(dialect string) error {
-	if dialect != "postgres" && dialect != "mysql" {
+	if dialect != "mysql" {
 		return fmt.Errorf("unsupported migration dialect")
 	}
 	dir, err := fs.Sub(Files, "sql/"+dialect)

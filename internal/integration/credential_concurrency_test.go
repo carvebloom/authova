@@ -81,7 +81,7 @@ func awaitReview(t *testing.T, b *reviewBarrier) {
 	}
 }
 func TestCredentialWriteConcurrency(t *testing.T) {
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(dialect) + "_DSN")
 		if dsn == "" {
 			t.Log("real DB not configured: " + dialect)
@@ -288,7 +288,7 @@ func (t challengeCaptureTx) Enqueue(m domain.Message) error {
 	return t.AppTx.Enqueue(m)
 }
 func TestResetProofLifecycle(t *testing.T) {
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(dialect) + "_DSN")
 		if dsn == "" {
 			continue
@@ -469,7 +469,7 @@ func TestResetProofLifecycle(t *testing.T) {
 }
 
 func TestSensitiveWritesRejectSingleSessionRevocation(t *testing.T) {
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(dialect) + "_DSN")
 		if dsn == "" {
 			continue

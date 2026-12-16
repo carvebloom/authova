@@ -19,7 +19,7 @@ import (
 
 func TestIdentityReviewRegression(t *testing.T) {
 	configured := false
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(dialect) + "_DSN")
 		if dsn == "" {
 			continue
@@ -305,6 +305,6 @@ func TestIdentityReviewRegression(t *testing.T) {
 		})
 	}
 	if !configured {
-		t.Skip("real PG/MySQL required")
+		t.Skip("real MySQL required")
 	}
 }

@@ -10,7 +10,7 @@ The poller supplies **both** `CI_COMMIT_SHA` and `CI_EXPECTED_SHA`. Nonempty exa
 `main` authority is checked by the trusted poller/API, never inferred from a caller
 branch string. An untrusted PR has no release/promotion credentials or host socket.
 
-## Frozen command interface (four serial workflows)
+## Frozen command interface (three serial workflows)
 
 All outputs must be in the workflow's private/shared workspace sibling of the
 checkout, e.g. `/woodpecker/authova-ci-out`, not inside the Git repository. No
@@ -28,23 +28,20 @@ Hard dependency chain and exact product argv:
 2. `authova-mysql`:
    `python3 scripts/ci/fixture.py --dialect mysql --out /woodpecker/authova-ci-out/mysql-fixture`
    then `python3 scripts/ci/driver.py mysql-primary --fixture-context /woodpecker/authova-ci-out/mysql-fixture/context.json --out /woodpecker/authova-ci-out/mysql`
-3. `authova-postgres`:
-   `python3 scripts/ci/fixture.py --dialect both --out /woodpecker/authova-ci-out/both-fixture`
-   then `python3 scripts/ci/driver.py postgres-both --fixture-context /woodpecker/authova-ci-out/both-fixture/context.json --out /woodpecker/authova-ci-out/postgres`
-4. `authova-build`:
+3. `authova-build`:
    `python3 scripts/ci/driver.py console-generation --out /woodpecker/authova-ci-out/console`
    then `python3 scripts/ci/driver.py bundle --receipts /woodpecker/authova-ci-out/console --out /woodpecker/authova-ci-out/compile`
 
 The final upload-only artifact root is `/woodpecker/authova-ci-out/compile/bundle`.
 Only its local console-generation native receipt is in the compile manifest.
-The trusted host verifies **all four actual workflows in the same pipeline/source**
+The trusted host verifies **all three actual workflows in the same pipeline/source**
 via Woodpecker API; commands do not fabricate copies of another workflow's receipts.
 The final step builds Linux core/console binaries once and consumes the exact
 web/legal output hashes from console-generation, without a second UI build.
 
 Gates preserve existing Actions: boundaries/gofmt/vet/full Go race/Python/discovery/
 scanners/build; Proto/Ent/Console generation plus full UI checks/audit/tests/build;
-strict MySQL integration/contract; then both-DB compatibility. Each command records
+strict MySQL integration/contract. Each command records
 native exit, known-return flag, original UTC I and elapsed; first failure stops.
 Raw logs and fixture context stay private0600 and are never upload artifacts.
 Preparation is explicitly networked. This is not an offline guarantee.
@@ -55,7 +52,7 @@ Manifest `authova-compile-bundle/v1` exact fields:
 `legal/`; manifest itself is excluded from its member list. No env/config/key/DB.
 `native_build` records each original binary compile exit/time; buildinfo must prove
 Go1.27.5/Linux/arm64/CGO0. The trusted packager augments (not forges/rewrites) the
-compile manifest provenance with API-verified four-workflow gates and image/archive
+compile manifest provenance with API-verified three-workflow gates and image/archive
 bindings. Test and production subsequently use those identical image IDs.
 
 ## Optional failed database-profile observation
@@ -74,7 +71,7 @@ The summary is a closed nine-field object:
 | --- | --- |
 | `schema` | `authova-test-profile-summary/v1` |
 | `profile` | `database` for this driver consumer |
-| `dialect` | `mysql` for `mysql-primary`, `both` for `postgres-both` |
+| `dialect` | `mysql` for `mysql-primary` |
 | `native_exits` | Original attempted Go-group exit codes, 1–2 integers in -255..255; booleans rejected |
 | `verification` | Original `PASS` or `FAIL`, independent of outer make status |
 | `verification_failure` | `NONE`, `INVALID_GO_JSON`, `INVALID_EVENT_SHAPE`, `UNEXPECTED_SKIP`, `NATIVE_OR_TEST_FAILURE`, `PACKAGE_INCOMPLETE`, `REQUIRED_TEST_INCOMPLETE`, or `UNKNOWN` |
@@ -109,7 +106,7 @@ present summaries. Existing seven-value `diagnostic` semantics are unchanged.
 ## Tool image interface
 
 Go **1.27.5**, Node **26.13.0** and its npm, Python >=3.9 (platform image 3.11.2), make/git/OpenSSL,
-CC+race runtime, protoc **36.2** with includes, mysql/psql clients.
+CC+race runtime, protoc **36.2** with includes, mysql client.
 Preinstall scanner `govulncheck` **1.9.0**, `staticcheck` **0.8.2**;
 generator pins: protobuf **1.36.11**, Kratos HTTP plugin
 **v3.0.0-20261026152050-dd0fb7df1e32**, oapi-codegen **2.8.0**,
@@ -149,36 +146,35 @@ DB or generated-output compatibility. Those gates still run in fresh CI.
 Use `authova-ci-test-<sha12>-<runID>`, fresh outside-checkout state, random
 `authova_quality_<12lowerhex>` schema, new keys and accounts, no production mounts,
 no existing authova-test/Lab/production resources. MySQL 8.4.11 digest from current
-Actions; Valkey 9.1; PG17 only for explicit both-DB compatibility. Runtime users are
-DML-only, migrator is fixture-only; PG NOSUPERUSER/NOBYPASSRLS + FORCE RLS.
+Actions; Valkey 9.1. Runtime users are
+DML-only, migrator is fixture-only.
 Pass the exact `AUTHOVA_TEST_*` DSNs/marker/Valkey/key contract from TESTING.md
 privately to the DB stages. Existing `scripts/tests/go-errors.py` demonstrates
 fixture lifecycle but is not the new CI fixture installer: its CLI secret transport
 and fixed evidence paths are not suitable as a public pipeline adapter.
 
 `scripts/ci/fixture.py` supplies bootstrap/migrate for these **new** CI services:
-- aliases `authova-ci-mysql`, `authova-ci-postgres`, `authova-ci-valkey`, never loopback;
-- fixture-only environment inputs `AUTHOVA_CI_MYSQL_ROOT_PASSWORD` and, for both,
-  `AUTHOVA_CI_POSTGRES_PASSWORD`; no production secret refs;
-- mysql CLI defaults-extra-file and PGPASSFILE0600; SQL/password only private stdin;
+- aliases `authova-ci-mysql`, `authova-ci-valkey`, never loopback;
+- fixture-only environment input `AUTHOVA_CI_MYSQL_ROOT_PASSWORD`; no production secrets;
+- MySQL CLI defaults-extra-file 0600; SQL/password only private stdin;
 - random new schema/runtime role, separate DML-only runtime identity, fresh master key;
 - migrate then private `context.json` passed directly to the DB gate, never uploaded.
 
-MariaDB10.11.19 mysql client / psql15.20 image interfaces are source-compatible with
-these argv (`--defaults-extra-file`, `--batch`, psql `ON_ERROR_STOP`), without
-`--ssl-mode` or a claimed MySQL8/PG17 *client* grade; real server compatibility is
+MariaDB10.11.19 mysql client image interfaces are source-compatible with
+these argv (`--defaults-extra-file`, `--batch`), without
+`--ssl-mode` or a claimed MySQL8 *client* grade; real server compatibility is
 still a required native run. Platform must ensure bounded readiness before init;
 mutations are not retried. Workflow teardown owns only its service containers and
 fresh anonymous volumes; record teardown failures, no prune/production cleanup.
 
-Services are workflow-local, only mysql+Valkey for mysql and mysql+PG+Valkey for
-both. Memory quotas come from the selected Authova agent configuration, not
+Services are workflow-local, MySQL and Valkey only.
+Memory quotas come from the selected Authova agent configuration, not
 unsupported per-service backend_options. The next Authova-only candidate targets
 1536MiB per step, CPU1.5 and one workflow inside the existing 2CPU/3GiB VM; other
 agents and application-daemon budgets are separate. Constrain server internals:
 MySQL bufferpool192MiB,
-performance_schema OFF/max_connections32; PG shared_buffers64MiB/max_connections16/
-work_mem4MiB; Valkey maxmemory64MiB/no persistence. Command Go heap256MiB/Node512MiB,
+performance_schema OFF/max_connections32;
+Valkey maxmemory64MiB/no persistence. Command Go heap256MiB/Node512MiB,
 GOMAXPROCS1/-p1 under the fixed `serial768` CI profile. These are candidate limits,
 **not** 3GiB headroom or cold-fit evidence;
 platform must qualify the actual 3GiB VM serially before activation.

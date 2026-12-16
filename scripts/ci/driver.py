@@ -9,9 +9,8 @@ PHASES = {
  'generation': [['make','generate-check'],['make','build-all','ent-check'],['git','diff','--exit-code','--','internal/ent','api','contracts/generated','contracts/openapi','console/contract-inputs','console/web/src/api/generated']],
  'web': [['npm','--prefix','console/web','ci'],['npm','--prefix','console/web','run','typecheck'],['npm','--prefix','console/web','run','lint'],['npm','--prefix','console/web','run','format:check'],['npm','--prefix','console/web','audit'],['make','test-web'],['npm','--prefix','console/web','run','build']],
  'mysql': [['make','test-integration','TEST_DATABASE_DIALECT=mysql'],['python3','scripts/verify-contract-combination.py']],
- 'postgres-compatibility': [['make','test-integration','TEST_DATABASE_DIALECT=both'],['python3','scripts/verify-contract-combination.py']],
 }
-PHASES = {'checks':PHASES['checks'], 'console-generation':PHASES['generation']+PHASES['web'], 'mysql-primary':PHASES['mysql'], 'postgres-both':PHASES['postgres-compatibility']}
+PHASES = {'checks':PHASES['checks'], 'console-generation':PHASES['generation']+PHASES['web'], 'mysql-primary':PHASES['mysql']}
 REQUIRED = tuple(PHASES)
 class Refused(Exception): pass
 def need(ok, code):
@@ -91,7 +90,7 @@ def command_diagnostic(path,argv):
 def profile_summary(path,phase):
  # The frame has no evidence locator; registered identifiers come from this
  # guarded checkout, never from a dynamic subtest or the private log itself.
- if phase not in ('mysql-primary','postgres-both'):return None
+ if phase != 'mysql-primary':return None
  try:
   body=closed_log_bytes(path)
   if body is None:return None
@@ -108,7 +107,7 @@ def profile_summary(path,phase):
    return result
   value=json.loads(frames[0].decode('utf-8'),object_pairs_hook=pairs,parse_constant=lambda _:(_ for _ in ()).throw(ValueError('NONFINITE')))
   selected,_=module.selection('database',module.source_tests())
-  dialect='mysql' if phase=='mysql-primary' else 'both'
+  dialect='mysql'
   return value if module.valid_safe_summary(value,selected,'database',dialect) else None
  except BaseException:return None
 
@@ -116,8 +115,8 @@ def run_gate(phase,sha,out,runner=subprocess.run,fixture=None):
  env={k:v for k,v in os.environ.items() if not k.startswith(('AUTHOVA_','COMPOSE_'))};env.update(GOTOOLCHAIN='local',GOWORK='off',AUTHOVA_WEB_RELEASE_DIR=str(out/'web-release'),NODE_OPTIONS='--max-old-space-size=512')
  if fixture is not None:env.update(fixture)
  env=ci_environment(env)
- if phase in ('mysql-primary','postgres-both'):
-  dialect='mysql' if phase=='mysql-primary' else 'both'
+ if phase == 'mysql-primary':
+  dialect='mysql'
   need(env.get('AUTHOVA_TEST_DATABASE_DIALECT')==dialect,'FIXTURE_DIALECT')
   need(re.fullmatch('authova_quality_[0-9a-f]{12}',env.get('AUTHOVA_TEST_DISPOSABLE_DATABASE','')) is not None,'OWNED_FIXTURE_REQUIRED')
   # Existing test_profiles preflight checks required DSNs/keys and no unselected engine.
@@ -131,12 +130,12 @@ def run_gate(phase,sha,out,runner=subprocess.run,fixture=None):
    if p.returncode:
     first='COMMAND_EXIT'
     if phase=='checks':diagnostic=command_diagnostic(path,argv)
-    if phase in ('mysql-primary','postgres-both') and number==0:test_profile=profile_summary(path,phase)
+    if phase == 'mysql-primary' and number==0:test_profile=profile_summary(path,phase)
     break
   except subprocess.TimeoutExpired:
    commands.append({'ordinal':number,'exit_code':None,'known_return':False,'I':I,'elapsed':time.monotonic()-M});first='UNKNOWN_TIMEOUT'
    if phase=='checks':diagnostic=command_diagnostic(path,argv)
-   if phase in ('mysql-primary','postgres-both') and number==0:test_profile=profile_summary(path,phase)
+   if phase == 'mysql-primary' and number==0:test_profile=profile_summary(path,phase)
    break
  result={'schema':'authova-ci-gate/v1','repo':REPO,'source':sha,'gate':phase,'result':'PASS' if first is None else 'FAIL','failure':first,'commands':commands,'I':started,'elapsed':time.monotonic()-mono}
  if first is not None:result['diagnostic']=diagnostic
@@ -197,7 +196,7 @@ def bundle(sha,out,receipts,runner=subprocess.run):
    rel=p.relative_to(dest).as_posix();need(rel in ('core','console') or rel.startswith(('web/','legal/')),'BUNDLE_PATH')
    data=p.read_bytes();files.append({'path':rel,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()})
  need(not git('diff','--name-only','HEAD'),'SOURCE_AFTER')
- manifest={'schema':'authova-compile-bundle/v1','repo':REPO,'source':sha,'main':sha,'platform':'linux/arm64','checks':gates,'native_build':build_records,'tools':versions,'schemaDigest':schema_digest(),'files':files,'console_assets':'/opt/authova-console/web','configuration_included':False,'required_workflows':['authova-checks','authova-mysql','authova-postgres','authova-build'],'cross_workflow_gate_authority':'TRUSTED_HOST_WOODPECKER_API_NOT_COMMAND_SELF_ATTESTATION'}
+ manifest={'schema':'authova-compile-bundle/v1','repo':REPO,'source':sha,'main':sha,'platform':'linux/arm64','checks':gates,'native_build':build_records,'tools':versions,'schemaDigest':schema_digest(),'files':files,'console_assets':'/opt/authova-console/web','configuration_included':False,'required_workflows':['authova-checks','authova-mysql','authova-build'],'cross_workflow_gate_authority':'TRUSTED_HOST_WOODPECKER_API_NOT_COMMAND_SELF_ATTESTATION'}
  dump(dest/'manifest.json',manifest);return manifest
 
 def main():
@@ -206,14 +205,14 @@ def main():
  if a.phase=='bundle':need(a.receipts is not None,'RECEIPTS_REQUIRED');bundle(sha,a.out,a.receipts)
  else:
   context=None
-  if a.phase in ('mysql-primary','postgres-both'):
+  if a.phase == 'mysql-primary':
    need(a.fixture_context is not None,'FIXTURE_CONTEXT_REQUIRED')
    import stat
    fd=os.open(a.fixture_context,os.O_RDONLY|os.O_NOFOLLOW)
    try:
     st=os.fstat(fd);need(stat.S_ISREG(st.st_mode) and stat.S_IMODE(st.st_mode)==0o600 and st.st_uid==os.geteuid() and st.st_nlink==1 and st.st_size<16384,'FIXTURE_CONTEXT_TYPE');data=os.read(fd,16385);need(len(data)==st.st_size,'FIXTURE_CONTEXT_LENGTH')
    finally:os.close(fd)
-   v=json.loads(data);need(v['schema']=='authova-ci-private-fixture/v1' and v['source']==sha,'FIXTURE_CONTEXT_BINDING');context=v['env'];allowed={'AUTHOVA_MODE','AUTHOVA_BASE_URL','AUTHOVA_CONSOLE_URL','AUTHOVA_MASTER_KEY_FILE','AUTHOVA_TEST_DATABASE_DIALECT','AUTHOVA_TEST_DISPOSABLE_DATABASE','AUTHOVA_TEST_VALKEY_ADDRESS','AUTHOVA_TEST_MYSQL_DSN','AUTHOVA_TEST_MIGRATOR_MYSQL_DSN','AUTHOVA_TEST_POSTGRES_DSN','AUTHOVA_TEST_MIGRATOR_POSTGRES_DSN'};need(type(context) is dict and set(context)<=allowed and all(type(x) is str for x in context.values()),'FIXTURE_CONTEXT_KEYS')
+   v=json.loads(data);need(v['schema']=='authova-ci-private-fixture/v1' and v['source']==sha,'FIXTURE_CONTEXT_BINDING');context=v['env'];allowed={'AUTHOVA_MODE','AUTHOVA_BASE_URL','AUTHOVA_CONSOLE_URL','AUTHOVA_MASTER_KEY_FILE','AUTHOVA_TEST_DATABASE_DIALECT','AUTHOVA_TEST_DISPOSABLE_DATABASE','AUTHOVA_TEST_VALKEY_ADDRESS','AUTHOVA_TEST_MYSQL_DSN','AUTHOVA_TEST_MIGRATOR_MYSQL_DSN'};need(type(context) is dict and set(context)<=allowed and all(type(x) is str for x in context.values()),'FIXTURE_CONTEXT_KEYS')
   run_gate(a.phase,sha,a.out,fixture=context)
 if __name__=='__main__':
  try:main()

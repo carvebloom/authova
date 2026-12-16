@@ -165,7 +165,7 @@ func (t *tx) PutOrganizationAdmission(g domain.OrganizationClientAdmission, expe
 }
 func (t *tx) OrganizationOwnerCount() (int, error) {
 	var count int
-	e := t.sql.QueryRowContext(t.ctx, t.store.bind("SELECT count(*) FROM organization_members m JOIN users u ON u.app_id=m.app_id AND u.id=m.user_id WHERE m.app_id=? AND m.role='owner' AND m.status='active' AND u.status='active'"), t.app).Scan(&count)
+	e := t.sql.QueryRowContext(t.ctx, "SELECT count(*) FROM organization_members m JOIN users u ON u.app_id=m.app_id AND u.id=m.user_id WHERE m.app_id=? AND m.role='owner' AND m.status='active' AND u.status='active'", t.app).Scan(&count)
 	return count, classify(e)
 }
 func organizationCAS(n int, e error) error {

@@ -36,7 +36,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, required=True, help="Prepared private Agent acceptance directory")
     parser.add_argument("--output", type=Path, required=True, help="New private directory below this checkout's .dev")
-    parser.add_argument("--driver", choices=["postgres", "mysql"], required=True)
+    parser.add_argument("--driver", choices=["mysql"], required=True)
     parser.add_argument("--duration", default="1h")
     parser.add_argument("--valkey-fixture",type=Path,help="Owned scripts/valkey-tls-gates.py fixture directory, for verified mTLS/ACL")
     parser.add_argument("--qps", type=int, default=5100)
@@ -65,8 +65,7 @@ def main():
     dsn = plan["backends"][args.driver]["source"]
     # The owned development topology is deliberately fixed. Never forward an
     # arbitrary production DSN into a benchmark container or print credentials.
-    old, new = (("127.0.0.1:55432", "postgres:5432") if args.driver == "postgres"
-                else ("tcp(127.0.0.1:53306)", "tcp(mysql:3306)"))
+    old, new = ("tcp(127.0.0.1:53306)", "tcp(mysql:3306)")
     if old not in dsn or "/" + database + "?" not in dsn:
         parser.error("source DSN does not match the owned development topology")
     dsn = dsn.replace(old, new)

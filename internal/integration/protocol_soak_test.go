@@ -18,7 +18,7 @@ func TestProtocolSoak(t *testing.T) {
 	if duration > 24*time.Hour {
 		t.Fatal("duration exceeds local gate limit")
 	}
-	for _, driver := range []string{"postgres", "mysql"} {
+	for _, driver := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(driver) + "_DSN")
 		if dsn == "" {
 			t.Fatal("both real database DSNs required")

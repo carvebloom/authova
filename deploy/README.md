@@ -8,7 +8,7 @@
 2. 在仓库之外建立仅管理员可访问的私有目录。分别生成 32 字节二进制 `master.key`、`console.key`，另准备 CA、Core/Console 各自的 Valkey 客户端证书/私钥和不同的密码文件，两个 32 字节密钥文件不能写为 Base64 文本。把文件所有者设为 10001:10001、权限 0400，或使用能按该 UID 注入文件的 secret manager。数据库备份和密钥副本分别保管。
 3. 分别复制 `production.env.example` 和 `console.env.example` 至两个私有 env 文件（0600）；Console 文件不得放 Core 的 DB、SMTP、主密钥和 SMS 凭据。Valkey 生产强制验证证书的 TLS 和命名 ACL，模板启用 mTLS；参照 `valkey.conf.example`/`valkey.acl.example` 配置服务端，给两个角色不同密码与最小命令/键空间权限。不可原样使用 ACL hash 占位符。细节及轮换见 [运维说明](../docs/implementation/OUTBOX-VALKEY-2026-10-18.md)。生产不能使用开发示例密码。
 4. 配置 TLS 入口：identity 域名转发 Core 8080，console 域名转发 Console 8090；Console 必须能访问 identity 的 HTTPS 地址。默认宿主端口仅绑定 loopback。不要公开 `/metrics`；不要依赖未受信转发头识别用户 IP。
-5. 单独创建 migrator 与 runtime 数据库账号。PostgreSQL runtime 不是表 owner/superuser/BYPASSRLS，授 schema usage 与表 DML/default privilege；MySQL runtime 仅 DML。数据库 TLS 配置和迁移备份依部署验证。
+5. 单独创建 migrator 与 runtime 数据库账号。仅支持 MySQL 8.4。runtime 只授本库 SELECT、INSERT、UPDATE、DELETE，不使用全局权限或继承角色。数据库 TLS 配置和迁移备份依部署验证。
 
 ## 迁移、引导和运行
 

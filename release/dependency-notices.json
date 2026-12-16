@@ -726,30 +726,6 @@
     "sha256": "4819582701f150b28a563a6cd8ed0bf5a754e3c67b90ad38d78ba4131bf77795"
   },
   {
-    "module": "github.com/jackc/pgpassfile",
-    "version": "v1.0.0",
-    "file": "notices/2c19d7822f5b0132/LICENSE",
-    "sha256": "adb1663fda031df8f4344aa68f299fd87d80353e31339406742ded21dae65702"
-  },
-  {
-    "module": "github.com/jackc/pgservicefile",
-    "version": "v0.0.0-20240606120523-5a60cdf6a761",
-    "file": "notices/5453b8def606ef73/LICENSE",
-    "sha256": "fc505773403fe869ed64cc2235cdd13988a427bb7e3a7e7004a3f4b27420f8fc"
-  },
-  {
-    "module": "github.com/jackc/pgx/v5",
-    "version": "v5.11.0",
-    "file": "notices/9a6bb1e5d13313f4/LICENSE",
-    "sha256": "467f95e074fe23079a5623ed652619682692041b8551da27e3c2ddb9659a1507"
-  },
-  {
-    "module": "github.com/jackc/puddle/v2",
-    "version": "v2.2.2",
-    "file": "notices/80d35ea5c9a9a06f/LICENSE",
-    "sha256": "2d50e98a4900b4d6457a38d39c1432fdc156fc2f7b365f2e33ec9344acbb0057"
-  },
-  {
     "module": "github.com/jeremija/gosubmit",
     "version": "v0.2.8",
     "file": "notices/e23c65cdaadc3ab0/LICENSE",

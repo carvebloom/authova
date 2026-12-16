@@ -11,15 +11,15 @@ import (
 var (
 	// AccessTokensColumns holds the columns for the "access_tokens" table.
 	AccessTokensColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "user_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "session_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "family_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "revoked", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint", "postgres": "smallint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "user_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "session_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "family_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "revoked", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// AccessTokensTable holds the schema information for the "access_tokens" table.
 	AccessTokensTable = &schema.Table{
@@ -36,9 +36,9 @@ var (
 	}
 	// AdminGrantsColumns holds the columns for the "admin_grants" table.
 	AdminGrantsColumns = []*schema.Column{
-		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "role", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
+		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "role", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
 	}
 	// AdminGrantsTable holds the schema information for the "admin_grants" table.
 	AdminGrantsTable = &schema.Table{
@@ -48,12 +48,12 @@ var (
 	}
 	// AgentsColumns holds the columns for the "agents" table.
 	AgentsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// AgentsTable holds the schema information for the "agents" table.
 	AgentsTable = &schema.Table{
@@ -70,15 +70,15 @@ var (
 	}
 	// AgentGrantsColumns holds the columns for the "agent_grants" table.
 	AgentGrantsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "agent_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "installation_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "user_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "agent_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "installation_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "user_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// AgentGrantsTable holds the schema information for the "agent_grants" table.
 	AgentGrantsTable = &schema.Table{
@@ -110,15 +110,15 @@ var (
 	}
 	// AgentInstallationsColumns holds the columns for the "agent_installations" table.
 	AgentInstallationsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "agent_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "tenant_id", Type: field.TypeString, Size: 128, SchemaType: map[string]string{"mysql": "varchar(128)", "postgres": "character varying(128)"}},
-		{Name: "user_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "agent_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "tenant_id", Type: field.TypeString, Size: 128, SchemaType: map[string]string{"mysql": "varchar(128)"}},
+		{Name: "user_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// AgentInstallationsTable holds the schema information for the "agent_installations" table.
 	AgentInstallationsTable = &schema.Table{
@@ -145,17 +145,17 @@ var (
 	}
 	// AgentTokensColumns holds the columns for the "agent_tokens" table.
 	AgentTokensColumns = []*schema.Column{
-		{Name: "token_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "agent_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "installation_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "grant_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "tenant_id", Type: field.TypeString, Size: 128, SchemaType: map[string]string{"mysql": "varchar(128)", "postgres": "character varying(128)"}},
-		{Name: "mode", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "agent_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "installation_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "grant_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
+		{Name: "token_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "agent_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "installation_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "grant_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "tenant_id", Type: field.TypeString, Size: 128, SchemaType: map[string]string{"mysql": "varchar(128)"}},
+		{Name: "mode", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "agent_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "installation_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "grant_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 	}
 	// AgentTokensTable holds the schema information for the "agent_tokens" table.
 	AgentTokensTable = &schema.Table{
@@ -172,18 +172,18 @@ var (
 	}
 	// AppsColumns holds the columns for the "apps" table.
 	AppsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_key", Type: field.TypeString, Size: 48, SchemaType: map[string]string{"mysql": "varchar(48)", "postgres": "character varying(48)"}},
-		{Name: "slug", Type: field.TypeString, Size: 63, SchemaType: map[string]string{"mysql": "varchar(63)", "postgres": "character varying(63)"}},
-		{Name: "name", Type: field.TypeString, Size: 200, SchemaType: map[string]string{"mysql": "varchar(200)", "postgres": "character varying(200)"}},
-		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "created_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "require_mfa", Type: field.TypeInt16, Default: map[string]schema.Expr{"mysql": "0", "postgres": "0"}, SchemaType: map[string]string{"mysql": "smallint", "postgres": "smallint"}},
-		{Name: "issuer", Type: field.TypeString, Default: map[string]schema.Expr{"mysql": "\"\"", "postgres": "''"}, SchemaType: map[string]string{"mysql": "varchar(512)", "postgres": "character varying(512)"}},
-		{Name: "authentication_policy", Type: field.TypeString, Default: map[string]schema.Expr{"mysql": "\"{\\\"registration_enabled\\\":true,\\\"password_login_enabled\\\":true,\\\"email_otp_enabled\\\":true,\\\"phone_otp_enabled\\\":true,\\\"federation_enabled\\\":true,\\\"external_registration_enabled\\\":true,\\\"passkey_enabled\\\":false}\"", "postgres": "'{\"registration_enabled\":true,\"password_login_enabled\":true,\"email_otp_enabled\":true,\"phone_otp_enabled\":true,\"federation_enabled\":true,\"external_registration_enabled\":true,\"passkey_enabled\":false}'"}, SchemaType: map[string]string{"mysql": "varchar(1024)", "postgres": "text"}},
-		{Name: "key_epoch", Type: field.TypeInt64, Default: map[string]schema.Expr{"mysql": "1", "postgres": "1"}, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "resource_limits", Type: field.TypeString, Default: map[string]schema.Expr{"mysql": "\"{\\\"http_concurrency\\\":256,\\\"kdf_concurrency\\\":2,\\\"db_concurrency\\\":32,\\\"requests_per_second\\\":20000,\\\"email_challenges_per_hour\\\":100000,\\\"sms_challenges_per_hour\\\":10000}\"", "postgres": "'{\"http_concurrency\":256,\"kdf_concurrency\":2,\"db_concurrency\":32,\"requests_per_second\":20000,\"email_challenges_per_hour\":100000,\"sms_challenges_per_hour\":10000}'"}, SchemaType: map[string]string{"mysql": "varchar(1024)", "postgres": "text"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_key", Type: field.TypeString, Size: 48, SchemaType: map[string]string{"mysql": "varchar(48)"}},
+		{Name: "slug", Type: field.TypeString, Size: 63, SchemaType: map[string]string{"mysql": "varchar(63)"}},
+		{Name: "name", Type: field.TypeString, Size: 200, SchemaType: map[string]string{"mysql": "varchar(200)"}},
+		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "created_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "require_mfa", Type: field.TypeInt16, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "issuer", Type: field.TypeString, Default: map[string]schema.Expr{"mysql": "\"\""}, SchemaType: map[string]string{"mysql": "varchar(512)"}},
+		{Name: "authentication_policy", Type: field.TypeString, Default: map[string]schema.Expr{"mysql": "\"{\\\"registration_enabled\\\":true,\\\"password_login_enabled\\\":true,\\\"email_otp_enabled\\\":true,\\\"phone_otp_enabled\\\":true,\\\"federation_enabled\\\":true,\\\"external_registration_enabled\\\":true,\\\"passkey_enabled\\\":false}\""}, SchemaType: map[string]string{"mysql": "varchar(1024)"}},
+		{Name: "key_epoch", Type: field.TypeInt64, Default: map[string]schema.Expr{"mysql": "1"}, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "resource_limits", Type: field.TypeString, Default: map[string]schema.Expr{"mysql": "\"{\\\"http_concurrency\\\":256,\\\"kdf_concurrency\\\":2,\\\"db_concurrency\\\":32,\\\"requests_per_second\\\":20000,\\\"email_challenges_per_hour\\\":100000,\\\"sms_challenges_per_hour\\\":10000}\""}, SchemaType: map[string]string{"mysql": "varchar(1024)"}},
 	}
 	// AppsTable holds the schema information for the "apps" table.
 	AppsTable = &schema.Table{
@@ -205,10 +205,10 @@ var (
 	}
 	// AuditEventsColumns holds the columns for the "audit_events" table.
 	AuditEventsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "created_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "created_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// AuditEventsTable holds the schema information for the "audit_events" table.
 	AuditEventsTable = &schema.Table{
@@ -225,11 +225,11 @@ var (
 	}
 	// CodesColumns holds the columns for the "codes" table.
 	CodesColumns = []*schema.Column{
-		{Name: "digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "flow_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "used", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint", "postgres": "smallint"}},
+		{Name: "digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "flow_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "used", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
 	}
 	// CodesTable holds the schema information for the "codes" table.
 	CodesTable = &schema.Table{
@@ -239,11 +239,11 @@ var (
 	}
 	// ChallengesColumns holds the columns for the "challenges" table.
 	ChallengesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "flow_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "flow_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// ChallengesTable holds the schema information for the "challenges" table.
 	ChallengesTable = &schema.Table{
@@ -260,9 +260,9 @@ var (
 	}
 	// ConnectionsColumns holds the columns for the "connections" table.
 	ConnectionsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// ConnectionsTable holds the schema information for the "connections" table.
 	ConnectionsTable = &schema.Table{
@@ -272,10 +272,10 @@ var (
 	}
 	// ExternalIdentitiesColumns holds the columns for the "external_identities" table.
 	ExternalIdentitiesColumns = []*schema.Column{
-		{Name: "subject_digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "connection_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "subject_digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "connection_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 	}
 	// ExternalIdentitiesTable holds the schema information for the "external_identities" table.
 	ExternalIdentitiesTable = &schema.Table{
@@ -292,11 +292,11 @@ var (
 	}
 	// FlowsColumns holds the columns for the "flows" table.
 	FlowsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// FlowsTable holds the schema information for the "flows" table.
 	FlowsTable = &schema.Table{
@@ -313,11 +313,11 @@ var (
 	}
 	// IdempotencyColumns holds the columns for the "idempotency" table.
 	IdempotencyColumns = []*schema.Column{
-		{Name: "idem_key", Type: field.TypeString, Size: 128, SchemaType: map[string]string{"mysql": "varchar(128)", "postgres": "character varying(128)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "fingerprint", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "idem_key", Type: field.TypeString, Size: 128, SchemaType: map[string]string{"mysql": "varchar(128)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "fingerprint", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// IdempotencyTable holds the schema information for the "idempotency" table.
 	IdempotencyTable = &schema.Table{
@@ -327,10 +327,10 @@ var (
 	}
 	// IdentifiersColumns holds the columns for the "identifiers" table.
 	IdentifiersColumns = []*schema.Column{
-		{Name: "digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "kind", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "kind", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 	}
 	// IdentifiersTable holds the schema information for the "identifiers" table.
 	IdentifiersTable = &schema.Table{
@@ -340,11 +340,11 @@ var (
 	}
 	// ManagementSessionsColumns holds the columns for the "management_sessions" table.
 	ManagementSessionsColumns = []*schema.Column{
-		{Name: "digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "operator_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "revoked", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint", "postgres": "smallint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "operator_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "revoked", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// ManagementSessionsTable holds the schema information for the "management_sessions" table.
 	ManagementSessionsTable = &schema.Table{
@@ -354,13 +354,13 @@ var (
 	}
 	// ClientsColumns holds the columns for the "clients" table.
 	ClientsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
-		{Name: "kind", Type: field.TypeString, Default: map[string]schema.Expr{"mysql": "\"public\"", "postgres": "'public'"}, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "introspection_count", Type: field.TypeInt, Default: map[string]schema.Expr{"mysql": "0", "postgres": "0"}, SchemaType: map[string]string{"mysql": "int", "postgres": "integer"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
+		{Name: "kind", Type: field.TypeString, Default: map[string]schema.Expr{"mysql": "\"public\""}, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "introspection_count", Type: field.TypeInt, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "int"}},
 	}
 	// ClientsTable holds the schema information for the "clients" table.
 	ClientsTable = &schema.Table{
@@ -377,10 +377,10 @@ var (
 	}
 	// OauthConsentsColumns holds the columns for the "oauth_consents" table.
 	OauthConsentsColumns = []*schema.Column{
-		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// OauthConsentsTable holds the schema information for the "oauth_consents" table.
 	OauthConsentsTable = &schema.Table{
@@ -390,11 +390,11 @@ var (
 	}
 	// OperatorsColumns holds the columns for the "operators" table.
 	OperatorsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "email_digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "role", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "email_digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "role", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// OperatorsTable holds the schema information for the "operators" table.
 	OperatorsTable = &schema.Table{
@@ -411,12 +411,12 @@ var (
 	}
 	// OrganizationsColumns holds the columns for the "organizations" table.
 	OrganizationsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "slug", Type: field.TypeString, Size: 63, SchemaType: map[string]string{"mysql": "varchar(63)", "postgres": "character varying(63)"}},
-		{Name: "name", Type: field.TypeString, Size: 200, SchemaType: map[string]string{"mysql": "varchar(200)", "postgres": "character varying(200)"}},
-		{Name: "status", Type: field.TypeString, Size: 24, SchemaType: map[string]string{"mysql": "varchar(24)", "postgres": "character varying(24)"}},
-		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "slug", Type: field.TypeString, Size: 63, SchemaType: map[string]string{"mysql": "varchar(63)"}},
+		{Name: "name", Type: field.TypeString, Size: 200, SchemaType: map[string]string{"mysql": "varchar(200)"}},
+		{Name: "status", Type: field.TypeString, Size: 24, SchemaType: map[string]string{"mysql": "varchar(24)"}},
+		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 	}
 	// OrganizationsTable holds the schema information for the "organizations" table.
 	OrganizationsTable = &schema.Table{
@@ -443,13 +443,13 @@ var (
 	}
 	// OrganizationClientAdmissionsColumns holds the columns for the "organization_client_admissions" table.
 	OrganizationClientAdmissionsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "organization_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "member_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "organization_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "member_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 	}
 	// OrganizationClientAdmissionsTable holds the schema information for the "organization_client_admissions" table.
 	OrganizationClientAdmissionsTable = &schema.Table{
@@ -471,13 +471,13 @@ var (
 	}
 	// OrganizationMembersColumns holds the columns for the "organization_members" table.
 	OrganizationMembersColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "organization_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "role", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "organization_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "role", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 	}
 	// OrganizationMembersTable holds the schema information for the "organization_members" table.
 	OrganizationMembersTable = &schema.Table{
@@ -499,11 +499,11 @@ var (
 	}
 	// OrganizationTokensColumns holds the columns for the "organization_tokens" table.
 	OrganizationTokensColumns = []*schema.Column{
-		{Name: "token_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "organization_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "member_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "admission_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
+		{Name: "token_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "organization_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "member_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "admission_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "organization_version", Type: field.TypeInt64},
 		{Name: "member_version", Type: field.TypeInt64},
 		{Name: "admission_version", Type: field.TypeInt64},
@@ -528,16 +528,16 @@ var (
 	}
 	// OutboxColumns holds the columns for the "outbox" table.
 	OutboxColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "delivery_state", Type: field.TypeString, Size: 16, Default: "unknown", SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "failure_phase", Type: field.TypeString, Size: 16, Default: "unknown", SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "failure_code", Type: field.TypeString, Size: 32, Default: "unknown", SchemaType: map[string]string{"mysql": "varchar(32)", "postgres": "character varying(32)"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "delivery_state", Type: field.TypeString, Size: 16, Default: "unknown", SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "failure_phase", Type: field.TypeString, Size: 16, Default: "unknown", SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "failure_code", Type: field.TypeString, Size: 32, Default: "unknown", SchemaType: map[string]string{"mysql": "varchar(32)"}},
 		{Name: "outcome_unknown", Type: field.TypeInt16, Default: 0},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "available_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "attempts", Type: field.TypeInt, SchemaType: map[string]string{"mysql": "int", "postgres": "integer"}},
-		{Name: "completed", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint", "postgres": "smallint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "available_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "attempts", Type: field.TypeInt, SchemaType: map[string]string{"mysql": "int"}},
+		{Name: "completed", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// OutboxTable holds the schema information for the "outbox" table.
 	OutboxTable = &schema.Table{
@@ -559,14 +559,14 @@ var (
 	}
 	// PasskeysColumns holds the columns for the "passkeys" table.
 	PasskeysColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "credential_hash", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "created_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "updated_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "credential_hash", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "created_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "updated_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// PasskeysTable holds the schema information for the "passkeys" table.
 	PasskeysTable = &schema.Table{
@@ -588,11 +588,11 @@ var (
 	}
 	// PasskeyCeremoniesColumns holds the columns for the "passkey_ceremonies" table.
 	PasskeyCeremoniesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// PasskeyCeremoniesTable holds the schema information for the "passkey_ceremonies" table.
 	PasskeyCeremoniesTable = &schema.Table{
@@ -609,11 +609,11 @@ var (
 	}
 	// PlatformIdempotencyColumns holds the columns for the "platform_idempotency" table.
 	PlatformIdempotencyColumns = []*schema.Column{
-		{Name: "idem_key", Type: field.TypeString, Size: 128, SchemaType: map[string]string{"mysql": "varchar(128)", "postgres": "character varying(128)"}},
-		{Name: "operator_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "fingerprint", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "idem_key", Type: field.TypeString, Size: 128, SchemaType: map[string]string{"mysql": "varchar(128)"}},
+		{Name: "operator_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "fingerprint", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// PlatformIdempotencyTable holds the schema information for the "platform_idempotency" table.
 	PlatformIdempotencyTable = &schema.Table{
@@ -623,12 +623,12 @@ var (
 	}
 	// RefreshFamiliesColumns holds the columns for the "refresh_families" table.
 	RefreshFamiliesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "session_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "revoked", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint", "postgres": "smallint"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "session_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "revoked", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
 	}
 	// RefreshFamiliesTable holds the schema information for the "refresh_families" table.
 	RefreshFamiliesTable = &schema.Table{
@@ -638,13 +638,13 @@ var (
 	}
 	// RefreshTokensColumns holds the columns for the "refresh_tokens" table.
 	RefreshTokensColumns = []*schema.Column{
-		{Name: "digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "family_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "generation", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "used", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint", "postgres": "smallint"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "family_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "generation", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "used", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// RefreshTokensTable holds the schema information for the "refresh_tokens" table.
 	RefreshTokensTable = &schema.Table{
@@ -666,14 +666,14 @@ var (
 	}
 	// SessionsColumns holds the columns for the "sessions" table.
 	SessionsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "handle_digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)", "postgres": "character varying(64)"}},
-		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "session_epoch", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "user_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "handle_digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "session_epoch", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// SessionsTable holds the schema information for the "sessions" table.
 	SessionsTable = &schema.Table{
@@ -700,12 +700,12 @@ var (
 	}
 	// SigningKeysColumns holds the columns for the "signing_keys" table.
 	SigningKeysColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "current_key", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint", "postgres": "smallint"}},
-		{Name: "retire_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "revoked_at", Type: field.TypeInt64, Default: map[string]schema.Expr{"mysql": "0", "postgres": "0"}, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "current_key", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "retire_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "revoked_at", Type: field.TypeInt64, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// SigningKeysTable holds the schema information for the "signing_keys" table.
 	SigningKeysTable = &schema.Table{
@@ -715,12 +715,12 @@ var (
 	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)", "postgres": "character varying(36)"}},
-		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)", "postgres": "character varying(16)"}},
-		{Name: "session_epoch", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "created_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint", "postgres": "bigint"}},
-		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob", "postgres": "bytea"}},
+		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
+		{Name: "session_epoch", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "created_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// UsersTable holds the schema information for the "users" table.
 	UsersTable = &schema.Table{

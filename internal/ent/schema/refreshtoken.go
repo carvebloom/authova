@@ -11,13 +11,13 @@ import (
 type RefreshToken struct{ ent.Schema }
 
 func (RefreshToken) Fields() []ent.Field {
-	return []ent.Field{field.String("id").MaxLen(64).StorageKey("digest").SchemaType(map[string]string{"postgres": "character varying(64)", "mysql": "varchar(64)"}),
-		field.String("app_id").MaxLen(36).SchemaType(map[string]string{"postgres": "character varying(36)", "mysql": "varchar(36)"}),
-		field.String("family_id").MaxLen(36).SchemaType(map[string]string{"postgres": "character varying(36)", "mysql": "varchar(36)"}),
-		field.Int64("generation").SchemaType(map[string]string{"postgres": "bigint", "mysql": "bigint"}),
-		field.Int16("used").SchemaType(map[string]string{"postgres": "smallint", "mysql": "smallint"}),
-		field.Int64("expires_at").SchemaType(map[string]string{"postgres": "bigint", "mysql": "bigint"}),
-		field.Bytes("payload").SchemaType(map[string]string{"postgres": "bytea", "mysql": "longblob"})}
+	return []ent.Field{field.String("id").MaxLen(64).StorageKey("digest").SchemaType(map[string]string{"mysql": "varchar(64)"}),
+		field.String("app_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}),
+		field.String("family_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}),
+		field.Int64("generation").SchemaType(map[string]string{"mysql": "bigint"}),
+		field.Int16("used").SchemaType(map[string]string{"mysql": "smallint"}),
+		field.Int64("expires_at").SchemaType(map[string]string{"mysql": "bigint"}),
+		field.Bytes("payload").SchemaType(map[string]string{"mysql": "longblob"})}
 }
 func (RefreshToken) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "refresh_tokens"}}

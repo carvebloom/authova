@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/go-sql-driver/mysql"
 	"log/slog"
 	"reflect"
 	"strings"
@@ -19,9 +19,9 @@ type cycle struct{}
 func (*cycle) Error() string   { panic("must not format") }
 func (e *cycle) Unwrap() error { return e }
 func TestSafeTreeAndRoles(t *testing.T) {
-	c := &pgconn.PgError{Code: "23505", Message: "SECRET-SQL-DSN"}
+	c := &mysql.MySQLError{Number: 1062, Message: "SECRET-SQL-DSN"}
 	e := Wrap(fmt.Errorf("SECRET-TOKEN: %w", c), "storage", "query")
-	var got *pgconn.PgError
+	var got *mysql.MySQLError
 	if !errors.As(e, &got) || got != c || !errors.Is(e, c) {
 		t.Fatal("lost cause")
 	}
@@ -53,7 +53,7 @@ func TestSafeTreeAndRoles(t *testing.T) {
 			t.Fatal("unsafe log")
 		}
 	}
-	for _, v := range []string{"req-123", "23505", "postgres", "first_application_contact", "error_test.go", "query"} {
+	for _, v := range []string{"req-123", "1062", "mysql", "first_application_contact", "error_test.go", "query"} {
 		if !strings.Contains(s, v) {
 			t.Fatal("missing diagnostic", v, s)
 		}
@@ -98,8 +98,8 @@ func TestLeaseAndExpiryKindsRemainUseful(t *testing.T) {
 
 func TestTypedNilAndMalformedCauseDoNotHideUnknownCommit(t *testing.T) {
 	var c *cycle
-	var pg *pgconn.PgError
-	for _, e := range []error{errors.Join(c, domain.ErrCommitUnknown, context.Canceled), errors.Join(pg, domain.ErrCommitUnknown)} {
+	var dbErr *mysql.MySQLError
+	for _, e := range []error{errors.Join(c, domain.ErrCommitUnknown, context.Canceled), errors.Join(dbErr, domain.ErrCommitUnknown)} {
 		if Inspect(e).Kind != "outcome_unknown" || !Has(e, domain.ErrCommitUnknown) {
 			t.Fatal("nil cause hid commit fact")
 		}

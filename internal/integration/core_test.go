@@ -1,4 +1,4 @@
-// Package integration exercises the same semantics on real PostgreSQL and MySQL.
+// Package integration exercises the same semantics on real MySQL.
 package integration
 
 import (
@@ -334,7 +334,7 @@ func (f *fixture) active(token string) bool {
 }
 func TestDatabases(t *testing.T) {
 	configured := false
-	for _, dialect := range []string{"postgres", "mysql"} {
+	for _, dialect := range []string{"mysql"} {
 		dsn := os.Getenv("AUTHOVA_TEST_" + strings.ToUpper(dialect) + "_DSN")
 		if dsn == "" {
 			continue
@@ -369,21 +369,14 @@ func TestDatabases(t *testing.T) {
 				if !errors.Is(e, domain.ErrConflict) {
 					t.Fatal("duplicate primary key accepted")
 				}
-				driver := "pgx"
-				if dialect == "mysql" {
-					driver = "mysql"
-				}
+				driver := "mysql"
+
 				db, e := sql.Open(driver, dsn)
 				if e != nil {
 					t.Fatal(e)
 				}
 				defer db.Close()
-				if dialect == "postgres" {
-					var n int
-					if e = db.QueryRow("SELECT COUNT(*) FROM users").Scan(&n); e != nil || n != 0 {
-						t.Fatal("unset PG scope bypassed RLS")
-					}
-				}
+
 			})
 			t.Run("OIDC-interoperability-and-revocation", func(t *testing.T) {
 				code, verifier := f.code()
@@ -541,6 +534,6 @@ func TestDatabases(t *testing.T) {
 		})
 	}
 	if !configured {
-		t.Skip("set AUTHOVA_TEST_POSTGRES_DSN and AUTHOVA_TEST_MYSQL_DSN for real database tests")
+		t.Skip("set AUTHOVA_TEST_MYSQL_DSN for real database tests")
 	}
 }

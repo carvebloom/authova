@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"ariga.io/atlas/sql/mysql"
-	"ariga.io/atlas/sql/postgres"
+
 	"ariga.io/atlas/sql/schema"
 )
 
@@ -27,14 +27,8 @@ type Report struct {
 }
 
 func hash(data []byte) string { h := sha256.Sum256(data); return hex.EncodeToString(h[:]) }
-func stateHash(dialect string, s *schema.Schema) (string, error) {
-	var data []byte
-	var err error
-	if dialect == "postgres" {
-		data, err = postgres.MarshalHCL(s)
-	} else {
-		data, err = mysql.MarshalHCL(s)
-	}
+func stateHash(s *schema.Schema) (string, error) {
+	data, err := mysql.MarshalHCL(s)
 	return hash(data), err
 }
 func BuildReport(ctx context.Context, tx *sql.Tx, dialect, name string, reviewDestructive bool) (*Report, error) {
@@ -50,7 +44,7 @@ func BuildReport(ctx context.Context, tx *sql.Tx, dialect, name string, reviewDe
 	if err != nil {
 		return nil, err
 	}
-	protected, err := inspectProtection(ctx, tx, dialect, name, reviewDestructive)
+	protected, err := InspectProtection(ctx, tx, dialect, name)
 	if err != nil {
 		return nil, err
 	}
@@ -58,11 +52,11 @@ func BuildReport(ctx context.Context, tx *sql.Tx, dialect, name string, reviewDe
 	if err != nil {
 		return nil, err
 	}
-	sourceHash, err := stateHash(dialect, current)
+	sourceHash, err := stateHash(current)
 	if err != nil {
 		return nil, err
 	}
-	targetHash, err := stateHash(dialect, desired)
+	targetHash, err := stateHash(desired)
 	if err != nil {
 		return nil, err
 	}

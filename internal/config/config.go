@@ -101,11 +101,11 @@ func Load() (Config, error) {
 		return c, errors.New("AUTHOVA_SMS_TOKEN requires AUTHOVA_SMS_URL")
 	}
 
-	if c.Dialect != "mysql" && c.Dialect != "postgres" {
-		return c, errors.New("AUTHOVA_DATABASE_DRIVER must be mysql or postgres")
+	if c.Dialect != "mysql" {
+		return c, errors.New("AUTHOVA_DATABASE_DRIVER must be mysql")
 	}
 	if c.Dialect == "mysql" && (strings.HasPrefix(c.DSN, "postgres://") || strings.HasPrefix(c.DSN, "postgresql://")) {
-		return c, errors.New("PostgreSQL DSN requires explicit AUTHOVA_DATABASE_DRIVER=postgres; no engine fallback")
+		return c, errors.New("expected MySQL DSN")
 	}
 	if c.DSN == "" {
 		return c, errors.New("AUTHOVA_DATABASE_URL required")

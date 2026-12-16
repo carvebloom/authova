@@ -30,7 +30,7 @@ func TestAgentCapacityHTTP(t *testing.T) {
 	duration, err := time.ParseDuration(os.Getenv("AUTHOVA_AGENT_CAPACITY_DURATION"))
 	qps, parseErr := strconv.Atoi(os.Getenv("AUTHOVA_AGENT_CAPACITY_QPS"))
 	driver := os.Getenv("AUTHOVA_AGENT_CAPACITY_DRIVER")
-	if directory == "" || err != nil || parseErr != nil || (driver != "postgres" && driver != "mysql") {
+	if directory == "" || err != nil || parseErr != nil || (driver != "mysql") {
 		t.Skip("requires private capacity fixture, duration, QPS and one driver")
 	}
 	if duration < time.Second || duration > 24*time.Hour || qps < 1 || qps > 20000 {
