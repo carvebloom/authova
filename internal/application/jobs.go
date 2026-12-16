@@ -26,7 +26,7 @@ type JobInfo struct {
 	ID       string            `json:"id"`
 	Revision int64             `json:"revision"`
 	Kind     string            `json:"kind"`
-	State    string            `json:"state"`
+	State    domain.WorkState  `json:"state"`
 	Expires  int64             `json:"expires"`
 	Maker    string            `json:"maker"`
 	Platform bool              `json:"platform"`
@@ -49,17 +49,27 @@ type JobPage struct {
 	Owner     bool      `json:"owner"`
 }
 
-func newJob(a domain.Operator, kind, state string, now time.Time) job {
+func newJob(a domain.Operator, kind string, state domain.WorkState, now time.Time) job {
 	return job{JobInfo: JobInfo{ID: ID(), Kind: kind, State: state, Maker: a.ID, Platform: a.AppID == "", Expires: now.Add(24 * time.Hour).Unix()}}
 }
 func readJob(raw ports.Work) (job, error) {
 	var w job
-	if json.Unmarshal(raw.Payload, &w) != nil || w.ID != raw.ID || w.Revision != raw.Revision || w.State != raw.State || w.Kind != raw.Kind || w.Expires != raw.Expires || w.Kind == "review" && w.Command == nil {
+	if json.Unmarshal(raw.Payload, &w) != nil || !w.State.ValidFor(w.Kind) || w.Maker == "" || w.ID != raw.ID || w.Revision != raw.Revision || w.State != raw.State || w.Kind != raw.Kind || w.Expires != raw.Expires || w.Kind == "review" && w.Command == nil {
 		return job{}, domain.ErrUnavailable
 	}
 	return w, nil
 }
-func saveJob(t ports.AppTx, app, actor, action, reason string, w *job) error {
+
+type jobWriter interface {
+	SaveWork(ports.Work) error
+	Audit(domain.Audit) error
+}
+type jobReader interface {
+	ruleReader
+	WorkList(ports.WorkFilter) ([]ports.Work, error)
+}
+
+func saveJob(t jobWriter, app, actor, action, reason string, w *job) error {
 	w.Revision++
 	data, err := json.Marshal(w)
 	if err != nil {
@@ -71,7 +81,7 @@ func saveJob(t ports.AppTx, app, actor, action, reason string, w *job) error {
 	}
 	return t.Audit(audit(app, actor, "work."+action, w.ID, reason))
 }
-func (s *Service) Jobs(t ports.AppTx, a domain.Operator, cursor string) (JobPage, error) {
+func (s *Service) Jobs(t jobReader, a domain.Operator, cursor string) (JobPage, error) {
 	page := JobPage{Items: []JobInfo{}, Viewer: a.ID, Owner: a.Role == "owner"}
 	if cursor != "" && !canonicalID(cursor) {
 		return page, domain.ErrInvalid
@@ -84,7 +94,16 @@ func (s *Service) Jobs(t ports.AppTx, a domain.Operator, cursor string) (JobPage
 		return page, e
 	}
 	page.CanExport = profile == "default"
-	rows, err := t.WorkList(cursor, s.Now().Unix())
+	filter := ports.WorkFilter{Before: cursor, Now: s.Now().Unix()}
+	if !page.Owner {
+		if a.ID == "" {
+			return page, domain.ErrForbidden
+		}
+		filter.Maker = a.ID
+		filter.Platform = a.AppID == ""
+		filter.ReviewsOnly = !page.CanExport
+	}
+	rows, err := t.WorkList(filter)
 	if err != nil {
 		return page, err
 	}
@@ -95,6 +114,8 @@ func (s *Service) Jobs(t ports.AppTx, a domain.Operator, cursor string) (JobPage
 		}
 		if page.Owner || w.Maker == a.ID && w.Platform == (a.AppID == "") && (page.CanExport || w.Kind == "review") {
 			page.Items = append(page.Items, w.JobInfo)
+		} else {
+			return JobPage{}, domain.ErrUnavailable
 		}
 	}
 	if len(rows) > 20 {
@@ -119,7 +140,7 @@ func (s *Service) ChangeJob(t ports.AppTx, a domain.Operator, app string, c JobC
 		if c.ID != "" || c.Revision != 0 || c.Days < 1 || c.Days > 90 {
 			return zero, domain.ErrInvalid
 		}
-		n, e := t.ActiveReports()
+		n, e := t.ActiveReports(now.Unix())
 		if e != nil {
 			return zero, e
 		}
@@ -150,40 +171,54 @@ func (s *Service) ChangeJob(t ports.AppTx, a domain.Operator, app string, c JobC
 	if a.Role != "owner" && (a.ID != w.Maker || w.Platform != (a.AppID == "")) {
 		return zero, domain.ErrForbidden
 	}
-	switch c.Action {
-	case "cancel":
-		if w.State != "pending" && w.State != "queued" && w.State != "paused" {
-			return zero, domain.ErrConflict
-		}
-		w.State = "canceled"
-	case "approve", "reject":
-		if w.Kind != "review" || w.State != "pending" {
-			return zero, domain.ErrConflict
-		}
+	next, err := w.State.Transition(c.Action)
+	if err != nil {
+		return zero, err
+	}
+	if next == domain.Approved || next == domain.Rejected {
 		if a.Role != "owner" || w.Maker == a.ID {
 			return zero, domain.ErrForbidden
 		}
-		w.State = "rejected"
-		if c.Action == "approve" {
-			if e = s.makerAllowed(t, app, w, w.Command.Action); e != nil {
-				return zero, e
-			}
-			if e = s.applyUsers(t, a, app, *w.Command); e != nil {
-				return zero, e
-			}
-			w.State = "approved"
-		}
-	case "pause", "resume":
-		if w.Kind != "export" || c.Action == "pause" && w.State != "queued" || c.Action == "resume" && w.State != "paused" {
-			return zero, domain.ErrConflict
-		}
-		w.State = "queued"
-		if c.Action == "pause" {
-			w.State = "paused"
-		}
-	default:
-		return zero, domain.ErrInvalid
 	}
+	if next == domain.Approved {
+		if e = s.makerAllowed(t, app, w, w.Command.Action); e != nil {
+			return zero, e
+		}
+		if e = s.applyUsers(t, a, app, *w.Command); e != nil {
+			return zero, e
+		}
+	}
+	w.State = next
 	e = saveJob(t, app, a.ID, c.Action, c.Reason, &w)
 	return w.JobInfo, e
+}
+
+type reportReader interface {
+	ruleReader
+	Work(string, bool) (ports.Work, error)
+}
+
+// CompletedReport authorizes the selected record again, independent of pagination.
+func (s *Service) CompletedReport(t reportReader, a domain.Operator, id string) (JobInfo, error) {
+	if !canonicalID(id) {
+		return JobInfo{}, domain.ErrInvalid
+	}
+	if a.Role != "owner" && a.Role != "admin" || a.ID == "" {
+		return JobInfo{}, domain.ErrForbidden
+	}
+	if err := s.allowed(t, a, "work"); err != nil {
+		return JobInfo{}, err
+	}
+	raw, err := t.Work(id, false)
+	if err != nil {
+		return JobInfo{}, err
+	}
+	w, err := readJob(raw)
+	if err != nil {
+		return JobInfo{}, err
+	}
+	if w.Kind != "export" || w.State != domain.Completed || w.Expires <= s.Now().Unix() || a.Role != "owner" && (a.ID != w.Maker || w.Platform != (a.AppID == "")) {
+		return JobInfo{}, domain.ErrNotFound
+	}
+	return w.JobInfo, nil
 }

@@ -16,7 +16,7 @@ type Metrics struct {
 	registry                                                *prometheus.Registry
 	httpDuration, kdfDuration, dbDuration, deliveryDuration *prometheus.HistogramVec
 	rejections                                              *prometheus.CounterVec
-	resourceWait                                            *prometheus.HistogramVec
+	resourceWait, reportDuration                            *prometheus.HistogramVec
 }
 
 func NewMetrics() *Metrics {
@@ -25,9 +25,15 @@ func NewMetrics() *Metrics {
 	hist := func(name, help string, labels []string) *prometheus.HistogramVec {
 		return prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: name, Help: help, Buckets: buckets}, labels)
 	}
-	m := &Metrics{registry: r, httpDuration: hist("authova_http_request_duration_seconds", "HTTP request duration by bounded route class.", []string{"method", "route", "status_class"}), kdfDuration: hist("authova_kdf_duration_seconds", "Password proof work, including bounded admission.", []string{"outcome"}), dbDuration: hist("authova_db_transaction_duration_seconds", "Database transaction duration, not SQL text.", []string{"mode", "outcome"}), deliveryDuration: hist("authova_delivery_duration_seconds", "Outbox processing including provider and acknowledgement.", []string{"channel", "outcome"}), rejections: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "authova_resource_rejections_total", Help: "Rejected resource admissions without unbounded App labels."}, []string{"resource", "reason"})}
+	m := &Metrics{registry: r,
+		httpDuration:     hist("authova_http_request_duration_seconds", "HTTP request duration by bounded route class.", []string{"method", "route", "status_class"}),
+		kdfDuration:      hist("authova_kdf_duration_seconds", "Password proof work, including bounded admission.", []string{"outcome"}),
+		dbDuration:       hist("authova_db_transaction_duration_seconds", "Database transaction duration, not SQL text.", []string{"mode", "outcome"}),
+		deliveryDuration: hist("authova_delivery_duration_seconds", "Outbox processing including provider and acknowledgement.", []string{"channel", "outcome"}),
+		rejections:       prometheus.NewCounterVec(prometheus.CounterOpts{Name: "authova_resource_rejections_total", Help: "Rejected resource admissions without unbounded App labels."}, []string{"resource", "reason"})}
+	m.reportDuration = hist("authova_report_batch_duration_seconds", "Report worker transaction time including claim and checkpoint.", []string{"outcome"})
 	m.resourceWait = hist("authova_resource_wait_duration_seconds", "Bounded admission wait before owning a DB connection or permit.", []string{"resource", "outcome"})
-	r.MustRegister(m.httpDuration, m.kdfDuration, m.dbDuration, m.deliveryDuration, m.rejections, m.resourceWait, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	r.MustRegister(m.reportDuration, m.httpDuration, m.kdfDuration, m.dbDuration, m.deliveryDuration, m.rejections, m.resourceWait, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	return m
 }
 func (m *Metrics) Register(cs ...prometheus.Collector) { m.registry.MustRegister(cs...) }
@@ -70,4 +76,8 @@ func outcome(err error) string {
 		return "error"
 	}
 	return "success"
+}
+
+func (m *Metrics) ObserveReport(d time.Duration, err error) {
+	m.reportDuration.WithLabelValues(outcome(err)).Observe(d.Seconds())
 }

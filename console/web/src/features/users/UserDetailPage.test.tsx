@@ -59,6 +59,8 @@ function stubUserApi(user: User, putHandler?: () => Response) {
         actions: ['disable', 'enable', 'signout'],
         direct: true,
         review: false,
+        review_actions: [],
+        bulk_review_actions: [],
       })
     if (call.method === 'PUT')
       return putHandler
@@ -83,6 +85,8 @@ describe('UserDetailPage 固定管理员角色', () => {
           actions: ['disable', 'enable', 'signout'],
           direct: true,
           review: false,
+          review_actions: [],
+          bulk_review_actions: [],
         })
       if (call.method === 'POST' && call.url.endsWith('/disable')) {
         disabled = true
@@ -204,6 +208,8 @@ describe('UserDetailPage 固定管理员角色', () => {
           actions: ['disable', 'enable', 'signout'],
           direct: true,
           review: false,
+          review_actions: [],
+          bulk_review_actions: [],
         })
       if (call.method === 'PUT') return errorResponse(503, { code: 'outcome_unknown' })
       if (call.url === '/bff/apps/app-1/users/user-1') {
@@ -258,6 +264,8 @@ describe('UserDetailPage 恢复用户（enable）', () => {
           actions: ['disable', 'enable', 'signout'],
           direct: true,
           review: false,
+          review_actions: [],
+          bulk_review_actions: [],
         })
       if (call.method === 'POST' && call.url.endsWith('/enable')) {
         return jsonResponse({ ...disabledUser, status: 'active', session_epoch: 3 })
@@ -302,6 +310,8 @@ describe('UserDetailPage 恢复用户（enable）', () => {
           actions: ['disable', 'enable', 'signout'],
           direct: true,
           review: false,
+          review_actions: [],
+          bulk_review_actions: [],
         })
       if (call.method === 'POST' && call.url.endsWith('/enable')) {
         posts += 1
@@ -376,6 +386,8 @@ it('安全记录分别过滤退出、翻页，失效设备不提供下线操作'
         actions: ['disable', 'enable', 'signout'],
         direct: true,
         review: false,
+        review_actions: [],
+        bulk_review_actions: [],
       })
     if (q.get('view') === 'detail')
       return jsonResponse({
@@ -435,7 +447,13 @@ it('安全记录分别过滤退出、翻页，失效设备不提供下线操作'
 it('双人复核模式不提供直接禁用入口', async () => {
   stubFetch((c) =>
     c.url.includes('view=access')
-      ? jsonResponse({ actions: ['disable'], review: true, direct: false })
+      ? jsonResponse({
+          actions: ['disable'],
+          review: true,
+          review_actions: ['disable'],
+          bulk_review_actions: ['disable'],
+          direct: false,
+        })
       : c.url.includes('/sessions')
         ? jsonResponse({ items: [], next_cursor: null })
         : jsonResponse(baseUser),

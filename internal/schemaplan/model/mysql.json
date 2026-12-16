@@ -1954,6 +1954,12 @@
         "generated": "",
         "null": false
       },
+      "maker_key": {
+        "type": "varchar(36)",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
       "payload": {
         "type": "longblob",
         "default": "",
@@ -1961,6 +1967,12 @@
         "null": false
       },
       "revision": {
+        "type": "bigint",
+        "default": "",
+        "generated": "",
+        "null": false
+      },
+      "served_at": {
         "type": "bigint",
         "default": "",
         "generated": "",
@@ -1992,6 +2004,32 @@
         "columns": [
           "app_id",
           "expires_at",
+          "id"
+        ]
+      },
+      {
+        "name": "work_maker_idx",
+        "columns": [
+          "app_id",
+          "maker_key",
+          "id"
+        ]
+      },
+      {
+        "name": "work_review_idx",
+        "columns": [
+          "app_id",
+          "maker_key",
+          "kind",
+          "id"
+        ]
+      },
+      {
+        "name": "work_turn_idx",
+        "columns": [
+          "app_id",
+          "state",
+          "served_at",
           "id"
         ]
       }

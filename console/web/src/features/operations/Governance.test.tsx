@@ -23,6 +23,7 @@ function page(child: ReactElement) {
 it('复核只允许另一位所有者，保留审批对象和原始理由', async () => {
   const item = {
     kind: 'review',
+    rows: 0,
     state: 'pending',
     revision: 1,
     expires: 1999999999,
@@ -34,6 +35,8 @@ it('复核只允许另一位所有者，保留审批对象和原始理由', asyn
       : jsonResponse({
           owner: true,
           viewer: 'manager',
+          can_export: true,
+          next_cursor: '',
           items: [
             { ...item, id: 'one', maker: 'manager' },
             { ...item, id: 'two', maker: 'other' },
@@ -112,4 +115,64 @@ it('公开配置比对拒绝不同回调和越权 scope，不发送请求或保�
   check({ ...config, client_secret: 'synthetic-extra' })
   expect(screen.getByRole('status')).toHaveTextContent('只支持')
   expect(calls.calls).toHaveLength(0)
+})
+
+it('下载按 ID 重新核实，拒绝版本改变的报表', async () => {
+  const report = {
+    id: 'old',
+    kind: 'export',
+    maker: 'manager',
+    state: 'completed',
+    expires: 1999999999,
+    revision: 2,
+    rows: 0,
+  }
+  let checked = false
+  stubFetch((c) => {
+    const query = new URL(c.url, 'https://test.invalid').searchParams
+    if (query.get('view') === 'rule')
+      return jsonResponse({ profile: 'default', revision: 1, principal: '', expires: 0 })
+    if (query.get('id') === 'old') {
+      checked = !query.has('cursor')
+      return jsonResponse({ ...report, revision: 3 })
+    }
+    return jsonResponse({
+      items: [report],
+      owner: true,
+      viewer: 'manager',
+      can_export: true,
+      next_cursor: '',
+    })
+  })
+  page(<JobCenter />)
+  await userEvent.click(await screen.findByText('下载汇总 CSV'))
+  expect(await screen.findByText(/未能重新核对报表/)).toBeInTheDocument()
+  expect(checked).toBe(true)
+})
+
+it('未知任务状态不展示任何操作', async () => {
+  stubFetch((c) =>
+    c.url.includes('view=rule')
+      ? jsonResponse({ profile: 'default', revision: 1, principal: '', expires: 0 })
+      : jsonResponse({
+          items: [
+            {
+              id: 'bad',
+              maker: 'other',
+              kind: 'review',
+              state: 'waiting',
+              revision: 1,
+              rows: 0,
+              expires: 1999999999,
+            },
+          ],
+          owner: true,
+          viewer: 'manager',
+          can_export: true,
+          next_cursor: '',
+        }),
+  )
+  page(<JobCenter />)
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(screen.queryByText('批准并执行')).toBeNull()
 })

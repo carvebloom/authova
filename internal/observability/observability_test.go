@@ -30,6 +30,7 @@ func TestHistogramsAreValidAndRetainFailureOutcomes(t *testing.T) {
 	m.ObserveHTTP("secret-method", "authentication.passkey", 503, 25*time.Millisecond)
 	m.ObserveKDF(time.Millisecond, errors.New("password SECRET"))
 	m.ObserveDB(true, time.Millisecond, nil)
+	m.ObserveReport(time.Millisecond, errors.New("SECRET"))
 	m.ObserveDelivery("phone", "ack_failed", time.Millisecond)
 	m.ObserveRejection("kdf", "app")
 	r := httptest.NewRequest("GET", "/metrics", nil)

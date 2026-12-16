@@ -134,8 +134,8 @@ func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 		if e = executor.Apply(ctx, name); e != nil {
 			return fmt.Errorf("migration %d failed (dirty marker retained): %w", next, e)
 		}
-		if name == "003_operations.sql" || name == "004_governance.sql" {
-			if e = s.backfillOperations(ctx, c, name == "004_governance.sql"); e != nil {
+		if name == "003_operations.sql" || name == "004_governance.sql" || name == "005_work_queue.sql" {
+			if e = s.backfillOperations(ctx, c, name); e != nil {
 				return fmt.Errorf("operations projection failed (dirty marker retained): %w", e)
 			}
 		}

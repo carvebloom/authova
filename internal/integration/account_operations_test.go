@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -331,6 +332,10 @@ func exerciseGovernance(t *testing.T, f *fixture, call func(string, any, int) ma
 	process()
 	process()
 	report := call(work, nil, 200)["items"].([]any)[0].(map[string]any)
+	if call(work+"&id="+report["id"].(string), nil, 200)["rows"] != float64(46) {
+		t.Fatal("direct report")
+	}
+	call(work+"&id=invalid", nil, 400)
 	if report["state"] != "completed" || report["rows"] != float64(46) {
 		t.Fatal("report counts")
 	}
@@ -361,4 +366,59 @@ func exerciseGovernance(t *testing.T, f *fixture, call func(string, any, int) ma
 	f.operatorToken = firstToken
 	change("default", 1, 200)
 	call("", application.UserCommand{Action: "enable", Reason: "restore synthetic target", Targets: []application.UserTarget{{ID: id, Epoch: 2}}}, 200)
+	testQueueIsolation(t, f)
+}
+
+func testQueueIsolation(t *testing.T, f *fixture) {
+	mine, other := application.ID(), application.ID()
+	if err := f.store.App(context.Background(), f.scope1, true, func(tx ports.AppTx) error {
+		now := time.Now().Unix()
+		for i := 0; i < 25; i++ {
+			w := application.JobInfo{ID: fmt.Sprintf("f0000000-0000-4000-8000-%012d", i), Revision: 1, State: "queued", Kind: "export", Maker: other, Platform: true, Expires: now + 600}
+			if i == 0 {
+				w.Maker = mine
+			}
+			if i > 1 {
+				w.State = "completed"
+			}
+			b, err := json.Marshal(w)
+			if err != nil {
+				return err
+			}
+			if err = tx.SaveWork(ports.Work{ID: w.ID, Kind: w.Kind, State: w.State, Expires: w.Expires, Payload: b}); err != nil {
+				return err
+			}
+		}
+		a := domain.Operator{ID: mine, Role: "admin"}
+		page, err := f.service.Jobs(tx, a, "")
+		if err != nil {
+			return err
+		}
+		if len(page.Items) != 1 || page.Next != "" || page.Items[0].Maker != mine {
+			return errors.New("maker filtering must precede limit")
+		}
+		if _, err = f.service.CompletedReport(tx, a, "f0000000-0000-4000-8000-000000000002"); !errors.Is(err, domain.ErrNotFound) {
+			return errors.New("other manager report visible")
+		}
+		first, err := tx.NextWork(now)
+		if err != nil {
+			return err
+		}
+		if err = tx.DeferWork(first.ID, first.Revision+1, time.Now().Add(time.Minute).UnixMicro()); !errors.Is(err, domain.ErrConflict) {
+			return errors.New("stale scheduler CAS")
+		}
+		if err = tx.DeferWork(first.ID, first.Revision, time.Now().Add(time.Minute).UnixMicro()); err != nil {
+			return err
+		}
+		next, err := tx.NextWork(now)
+		if err != nil {
+			return err
+		}
+		if next.ID == first.ID {
+			return errors.New("deferred work blocked second report")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 }

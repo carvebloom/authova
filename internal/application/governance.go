@@ -2,12 +2,21 @@ package application
 
 import (
 	"errors"
+	"strings"
+	"time"
+
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
 	"github.com/google/uuid"
-	"strings"
-	"time"
 )
+
+type ruleReader interface {
+	Rule(string, bool) (ports.Rule, error)
+}
+type managerReader interface {
+	ruleReader
+	CurrentManager(string, bool) (string, error)
+}
 
 type RuleChange struct {
 	ports.Rule
@@ -72,14 +81,14 @@ func canonicalID(id string) bool {
 
 // Profiles can only narrow an active app admin's privileges. Expiry never
 // restores broader rights. Platform support and app owners have separate roles.
-func (s *Service) allowed(t ports.GovernanceTx, a domain.Operator, action string) error {
+func (s *Service) allowed(t ruleReader, a domain.Operator, action string) error {
 	p, err := s.effectiveProfile(t, a)
 	if err != nil {
 		return err
 	}
 	return permits(p, action)
 }
-func (s *Service) effectiveProfile(t ports.GovernanceTx, a domain.Operator) (string, error) {
+func (s *Service) effectiveProfile(t ruleReader, a domain.Operator) (string, error) {
 	if a.Role == "owner" || a.Role == "admin" && a.AppID == "" {
 		return "default", nil
 	}
@@ -97,13 +106,15 @@ func (s *Service) effectiveProfile(t ports.GovernanceTx, a domain.Operator) (str
 }
 
 type OperationAccess struct {
-	Direct  bool     `json:"direct"`
-	Review  bool     `json:"review"`
-	Actions []string `json:"actions"`
+	Direct            bool     `json:"direct"`
+	Review            bool     `json:"review"`
+	ReviewActions     []string `json:"review_actions"`
+	BulkReviewActions []string `json:"bulk_review_actions"`
+	Actions           []string `json:"actions"`
 }
 
-func (s *Service) OperationAccess(t ports.GovernanceTx, a domain.Operator) (OperationAccess, error) {
-	access := OperationAccess{Actions: []string{}}
+func (s *Service) OperationAccess(t ruleReader, a domain.Operator) (OperationAccess, error) {
+	access := OperationAccess{Actions: []string{}, ReviewActions: []string{}, BulkReviewActions: []string{}}
 	rule, e := t.Rule("", false)
 	if e != nil {
 		return access, e
@@ -117,6 +128,12 @@ func (s *Service) OperationAccess(t ports.GovernanceTx, a domain.Operator) (Oper
 	for _, k := range []string{"disable", "enable", "flag", "clear_flag", "appeal", "reject_appeal", "signout", "reset_password"} {
 		if permits(p, k) == nil {
 			access.Actions = append(access.Actions, k)
+			if access.Review && needsReview(k, 1) {
+				access.ReviewActions = append(access.ReviewActions, k)
+			}
+			if access.Review && needsReview(k, 2) {
+				access.BulkReviewActions = append(access.BulkReviewActions, k)
+			}
 		}
 	}
 	return access, nil
@@ -137,7 +154,7 @@ func permits(profile, action string) error {
 	return domain.ErrForbidden
 }
 
-func DirectBanAllowed(t ports.GovernanceTx) error {
+func DirectBanAllowed(t ruleReader) error {
 	r, e := t.Rule("", true)
 	if e != nil {
 		return e
@@ -159,7 +176,7 @@ func (s *Service) SubmitUsers(t ports.AppTx, a domain.Operator, app string, c Us
 	if e != nil {
 		return "", e
 	}
-	if rule.Profile == "default" || !needsReview(c) {
+	if rule.Profile == "default" || !needsReview(c.Action, len(c.Targets)) {
 		return "", s.applyUsers(t, a, app, c)
 	}
 	if e = validateCommand(c, s.Now()); e != nil {
@@ -183,17 +200,17 @@ func (s *Service) SubmitUsers(t ports.AppTx, a domain.Operator, app string, c Us
 	w.Command = &c
 	return w.ID, saveJob(t, app, a.ID, "submit", c.Reason, &w)
 }
-func needsReview(c UserCommand) bool {
-	switch c.Action {
+func needsReview(action string, count int) bool {
+	switch action {
 	case "disable", "enable", "reset_password", "clear_flag":
 		return true
 	case "flag", "appeal", "reject_appeal", "signout":
-		return len(c.Targets) > 1
+		return count > 1
 	}
 	return false
 }
 
-func (s *Service) makerAllowed(t ports.AppTx, app string, w job, action string) error {
+func (s *Service) makerAllowed(t managerReader, app string, w job, action string) error {
 	role, err := t.CurrentManager(w.Maker, w.Platform)
 	if errors.Is(err, domain.ErrNotFound) {
 		return domain.ErrForbidden

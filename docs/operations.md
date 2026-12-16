@@ -64,7 +64,9 @@
 
 ## MySQL 版本和容量验证
 
-本地当前目录要求 schema 4。空库执行 migrate。已有 v3 先停所有写入者，完成可独立恢复的备份并使用与原数据匹配的密钥，再由迁移角色执行 `authova migrate --expect-from=3 --expect-to=4`。更早的版本需分别使用对应发布包逐版升级。v3 到 v4 仅回填审计检索索引，每批读取最多 250 个事件，逐项解密建索引，耗时取决于全部存量，须单独评估维护窗口。失败保留 dirty 标记，禁止清标重试。退回旧版本要使用切换前的独立备份；一旦放开写入，不得直接覆盖新数据。未获得线上迁移资格。
+本地当前目录要求 schema 5。空库执行 `migrate`。从 v4 升级前停所有写入者，完成独立备份和恢复验证，使用原数据对应的密钥，由迁移角色执行 `authova migrate --expect-from=4 --expect-to=5`。更早版本先用对应发布包逐版升级。v5 增加任务申请人的带密钥摘要索引和轮转时间，每批解密至多 250 条旧任务。DDL 建索引的时间和临时磁盘占用须按存量评估。失败保留 dirty 标记，禁止清标重试。核对 `schema-check`、各应用 `check-operations` 及原权限下的任务可见性后再切换 Core、Worker 和 Console。旧程序不得连接 v5；有新写入后禁止用切换前备份直接覆盖。未获得线上迁移资格。
+
+报表 Worker 每批最多处理 5,000 行，按上次服务时间和 ID 轮转，保留锁内检查点。单批上下文 15 秒，失败后仅原版本且仍排队的任务可在单独 2 秒窗口内推迟 30 秒。监测 `authova_report_batch_duration_seconds` 的 outcome 分布和 `reports.poll_failed`、`reports.batch_failed`、`reports.defer_failed`。指标包含取任务及事务耗时，空取也可能成功，不作为完成报表数量。下载按任务 ID 重新核对权限、到期时间和完成状态，Console 再核对版本与日汇总计数。
 
 本地 MySQL 8.4.11 单次目录测量，容器 1.5 CPU、1250 MiB、InnoDB 缓冲池 384 MiB。全新空库执行真实 DDL，单应用写入 1,000 万条 users 及对应 ops_accounts 行。合成 ID 为左补零的 36 位序号，每 100 个账号一组注册秒，载荷为 256 字节占位，禁用率 10%、风险 4%、待复核 1%、MFA 50%。运行 ANALYZE TABLE 后，按目录查询使用 EXPLAIN ANALYZE 取 51 行，深页游标位于序号 20,000，其余筛选沿用同一游标。
 

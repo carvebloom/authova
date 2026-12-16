@@ -2,10 +2,12 @@ package application
 
 import (
 	"errors"
-	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/carvebloom/authova/internal/domain"
+	"github.com/carvebloom/authova/internal/ports"
 )
 
 type limitedAdmin struct {
@@ -45,5 +47,30 @@ func TestJobEnvelopeMismatch(t *testing.T) {
 		if _, e := readJob(ports.Work{ID: "a", Revision: 1, Kind: "review", State: "pending", Expires: 1, Payload: []byte(payload)}); !errors.Is(e, domain.ErrUnavailable) {
 			t.Fatal("accepted incomplete or mismatched envelope")
 		}
+	}
+}
+
+func TestReviewPolicyMatchesSubmission(t *testing.T) {
+	s := Service{}
+	for _, policy := range []string{"default", "strict"} {
+		rights, err := s.OperationAccess(limitedAdmin{rule: ports.Rule{Profile: policy}}, domain.Operator{Role: "owner"})
+		if err != nil || len(rights.Actions) != 8 || rights.Direct != (policy == "default") {
+			t.Fatal("owner policy")
+		}
+		for _, action := range rights.Actions {
+			individual := policy == "strict" && (action == "clear_flag" || action == "disable" || action == "enable" || action == "reset_password")
+			if slices.Contains(rights.ReviewActions, action) != individual || slices.Contains(rights.BulkReviewActions, action) != (policy == "strict") {
+				t.Errorf("wrong approval rule for %s/%s", policy, action)
+			}
+		}
+	}
+}
+
+func TestUnknownActionCannotEnterApprovalQueue(t *testing.T) {
+	if needsReview("not_an_operation", 2) {
+		t.Fatal("unknown action queued")
+	}
+	if err := permits("support", "not_an_operation"); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatal("unexpected access")
 	}
 }

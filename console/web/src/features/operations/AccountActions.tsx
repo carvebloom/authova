@@ -47,9 +47,8 @@ export function Actions({
     if (active && u.password && !u.reset) allowed.push('reset_password')
   }
   const requiresReview =
-    rights.review &&
-    (rows.length > 1 ||
-      (!!action && ['disable', 'enable', 'reset_password', 'clear_flag'].includes(action)))
+    !!action &&
+    (rows.length > 1 ? rights.bulk_review_actions : rights.review_actions).includes(action)
   const timed = action === 'disable'
   const confirm = action ? commands[action] : ''
   return (

@@ -29,6 +29,12 @@ func (t profileFacts) Client(string) (domain.Client, error) {
 func (t profileFacts) Token(string) (domain.Token, error) {
 	return domain.Token{ID: "token", Audiences: []string{"urn:api"}}, nil
 }
+
+// The benchmark models a regular OAuth client with no agent installation.
+func (profileFacts) AgentToken(string) (domain.AgentTokenBinding, error) {
+	return domain.AgentTokenBinding{}, domain.ErrNotFound
+}
+
 func signedProfileFixture(tb testing.TB, jti any) (context.Context, *Provider, []byte) {
 	tb.Helper()
 	key, e := rsa.GenerateKey(rand.Reader, 2048)
@@ -59,6 +65,19 @@ func TestSignedTokenWithoutStringIDFailsClosed(t *testing.T) {
 	rec.Body.Write(response)
 	if e := p.profile(ctx, rec); e == nil {
 		t.Fatal("non-string token ID accepted")
+	}
+}
+
+func TestSignedTokenProfileForOrdinaryClient(t *testing.T) {
+	ctx, p, response := signedProfileFixture(t, "token")
+	rec := httptest.NewRecorder()
+	rec.Body.Write(response)
+	if err := p.profile(ctx, rec); err != nil {
+		t.Fatal(err)
+	}
+	var result map[string]string
+	if json.Unmarshal(rec.Body.Bytes(), &result) != nil || result["access_token"] == "" || result["id_token"] == "" || result["access_token"] == result["id_token"] {
+		t.Fatal("missing rewritten token pair")
 	}
 }
 

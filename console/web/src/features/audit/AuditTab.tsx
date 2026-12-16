@@ -1,3 +1,4 @@
+import { CursorNavigation, useCursorHistory } from '../../shared/components/CursorNavigation'
 import { useState } from 'react'
 import { apiFetch } from '../../api/client'
 import { endpoint } from '../operations/accountTypes'
@@ -19,8 +20,8 @@ export function AuditTab() {
   const { app } = useAppContext()
   const [filters, filter] = useState(empty)
   const [draft, edit] = useState(empty)
-  const [pages, go] = useState<string[]>([])
-  const cursor = pages.at(-1) ?? ''
+  const navigation = useCursorHistory(JSON.stringify([app.id, filters]))
+  const { cursor } = navigation
   const state = useAsync(JSON.stringify([app.id, filters, cursor]), (signal) =>
     apiFetch<{ items: AuditEvent[]; next_cursor: string }>(endpoint(app.id), {
       signal,
@@ -45,7 +46,7 @@ export function AuditTab() {
         role="search"
         onSubmit={(e) => {
           e.preventDefault()
-          go([])
+          navigation.reset()
           filter(draft)
           if (draft === filters) void list.reload()
         }}
@@ -80,7 +81,7 @@ export function AuditTab() {
           onClick={() => {
             edit(empty)
             filter(empty)
-            go([])
+            navigation.reset()
           }}
         >
           重置
@@ -143,14 +144,7 @@ export function AuditTab() {
         </>
       )}
 
-      <div className="ops-controls">
-        {pages.length > 0 && <Button onClick={() => go(pages.slice(0, -1))}>上一页</Button>}
-        {next && (
-          <Button disabled={list.refreshing} onClick={() => go([...pages, next])}>
-            下一页
-          </Button>
-        )}
-      </div>
+      <CursorNavigation navigation={navigation} next={next} busy={list.refreshing} />
       <AuditDetailDialog event={detail} onClose={() => setDetail(null)} />
 
       <p className="field-hint section-gap">

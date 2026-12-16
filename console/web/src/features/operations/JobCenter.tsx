@@ -1,3 +1,4 @@
+import { CursorNavigation, useCursorHistory } from '../../shared/components/CursorNavigation'
 import { useState } from 'react'
 import { apiFetch, ApiError } from '../../api/client'
 import { useAppCapabilities } from '../../app/appContext'
@@ -7,30 +8,11 @@ import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { Loading } from '../../shared/components/States'
 import { useAsync } from '../../shared/hooks/useAsync'
 import { formatUnixSeconds } from '../../shared/utils/format'
-import { commands, endpoint, type Command } from './accountTypes'
+import { commands, endpoint } from './accountTypes'
 import { RulePanel } from './RulePanel'
 
-type Counts = { total: number; disabled: number; risk: number; mfa: number; appeals: number }
-type Job = {
-  id: string
-  revision: number
-  maker: string
-  state: string
-  expires: number
-  rows: number
-  kind: 'review' | 'export'
-  from?: number
-  to?: number
-  command?: { targets: { id: string }[]; reason: string; action: Command; until: number }
-  days?: Record<string, Counts>
-}
-type JobPage = {
-  can_export: boolean
-  items: Job[]
-  viewer: string
-  owner: boolean
-  next_cursor: string
-}
+import { downloadCurrent, listJobs, states, validJob, type Job } from './reportJobs'
+import { useEffect, useRef } from 'react'
 const labels = {
   approve: '批准并执行',
   reject: '拒绝',
@@ -39,35 +21,7 @@ const labels = {
   cancel: '取消任务',
   export: '创建报表',
 }
-const states: Record<string, string> = {
-  pending: '待复核',
-  approved: '已执行',
-  rejected: '已拒绝',
-  canceled: '已取消',
-  paused: '已暂停',
-  completed: '已完成',
-  queued: '处理中',
-}
 type Intent = { action: keyof typeof labels; job?: Job }
-function download(job: Job) {
-  const lines = ['注册日期,总计,已禁用,标记风险,多因素认证,申诉中']
-  for (const day of Object.keys(job.days ?? {}).sort()) {
-    const row = job.days![day]!
-    const values = [row.total, row.disabled, row.risk, row.mfa, row.appeals]
-    if (!/^\d{4}-\d\d-\d\d$/.test(day) || values.some((x) => !Number.isSafeInteger(x) || x < 0))
-      throw new Error('报表格式异常')
-    lines.push([day, ...values].join(','))
-  }
-  const link = document.createElement('a')
-  const url = URL.createObjectURL(
-    new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }),
-  )
-  link.href = url
-  link.download = 'authova-registration.csv'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 function Review({ job, expanded = false }: { job: Job; expanded?: boolean }) {
   const c = job.command
   if (!c) return null
@@ -94,17 +48,28 @@ function Review({ job, expanded = false }: { job: Job; expanded?: boolean }) {
 
 export function JobCenter() {
   const { app, session } = useAppCapabilities()
-  const [pages, setPages] = useState<string[]>([])
-  const cursor = pages.at(-1) ?? ''
+  return <JobPanel key={app.id} appId={app.id} owner={session.operator?.role === 'owner'} />
+}
+function JobPanel({ appId, owner }: { appId: string; owner: boolean }) {
+  const [busy, setBusy] = useState('')
+  const request = useRef<AbortController | null>(null)
+  const navigation = useCursorHistory(appId)
+  const { cursor } = navigation
   const [days, period] = useState(30)
   const [intent, ask] = useState<Intent | null>(null)
   const [notice, note] = useState('')
-  const path = endpoint(app.id)
-  const state = useAsync(JSON.stringify([app.id, cursor]), (signal) =>
-    apiFetch<JobPage>(path, { query: { view: 'work', cursor }, signal }),
+  const path = endpoint(appId)
+  const state = useAsync(JSON.stringify([appId, cursor]), (signal) =>
+    listJobs(path, cursor, signal),
   )
   const data = state.data
-  const locked = state.refreshing || !!state.error
+  useEffect(
+    () => () => {
+      request.current?.abort()
+    },
+    [],
+  )
+  const locked = !!busy || state.refreshing || !!state.error
   const refresh = async () => {
     const ok = await state.reload()
     if (ok) note('列表已更新。')
@@ -112,11 +77,11 @@ export function JobCenter() {
   }
   return (
     <section className="ops" aria-label="复核与报表">
-      {session.operator?.role === 'owner' && <RulePanel path={path} />}
+      {owner && <RulePanel path={path} />}
       <section className="panel ops">
         <div className="ops-line">
           <h3>复核与报表</h3>
-          <Button disabled={state.refreshing} onClick={refresh}>
+          <Button disabled={locked} onClick={refresh}>
             刷新进度
           </Button>
         </div>
@@ -198,42 +163,33 @@ export function JobCenter() {
                   <Button
                     disabled={locked}
                     onClick={async () => {
+                      if (request.current) return
+                      const ctrl = new AbortController()
+                      request.current = ctrl
+                      setBusy(job.id)
                       try {
-                        const current = await apiFetch<JobPage>(path, {
-                          query: { view: 'work', cursor },
-                        })
-                        const report = current.items.find(
-                          (row) =>
-                            row.id === job.id &&
-                            row.revision === job.revision &&
-                            row.state === 'completed',
-                        )
-                        if (!report) {
-                          note('报表已过期或列表有更新，请刷新进度。')
-                          return
-                        }
-                        download(report)
-                        note('汇总报表已生成。')
+                        await downloadCurrent(path, job, ctrl.signal)
+                        if (!ctrl.signal.aborted) note('汇总报表已生成。')
                       } catch {
-                        note('未能重新核对报表，请刷新进度。')
+                        if (!ctrl.signal.aborted) note('未能重新核对报表，请刷新进度。')
+                      } finally {
+                        request.current = null
+                        if (!ctrl.signal.aborted) setBusy('')
                       }
                     }}
                   >
-                    下载汇总 CSV
+                    {busy === job.id ? '核对报表中…' : '下载汇总 CSV'}
                   </Button>
                 )}
               </div>
             </article>
           )
         })}
-        <div className="ops-controls">
-          {pages.length > 0 && <Button onClick={() => setPages(pages.slice(0, -1))}>上一页</Button>}
-          {data?.next_cursor && (
-            <Button disabled={locked} onClick={() => setPages([...pages, data.next_cursor])}>
-              下一页
-            </Button>
-          )}
-        </div>
+        <CursorNavigation
+          navigation={navigation}
+          next={data?.next_cursor}
+          busy={!!busy || state.refreshing}
+        />
       </section>
       {intent && (
         <ReasonDialog
@@ -260,7 +216,11 @@ export function JobCenter() {
                 ...(intent.job ? { id: intent.job.id, revision: intent.job.revision } : { days }),
               },
             })
-            if (!result?.id || !result.revision || (intent.job && result.id !== intent.job.id))
+            if (
+              !validJob(result) ||
+              (intent.job &&
+                (result.id !== intent.job.id || result.revision !== intent.job.revision + 1))
+            )
               throw new ApiError({
                 status: 0,
                 code: 'outcome_unknown',
@@ -268,7 +228,7 @@ export function JobCenter() {
               })
             ask(null)
             note(labels[intent.action] + '已提交，进度以列表为准。')
-            if (pages.length) setPages([])
+            if (navigation.page > 1) navigation.reset()
             else await state.reload()
           }}
         />

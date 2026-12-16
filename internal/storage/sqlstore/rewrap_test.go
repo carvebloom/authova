@@ -128,7 +128,7 @@ func TestKeyRotationRehearsal(t *testing.T) {
 				if e := tx.Consent("user1", "client", []string{"openid"}); e != nil {
 					return e
 				}
-				if e := tx.SaveWork(ports.Work{ID: "test-work", Kind: "export", State: "queued", Expires: time.Now().Add(time.Hour).Unix(), Payload: []byte(`{"id":"test-work","revision":1}`)}); e != nil {
+				if e := tx.SaveWork(ports.Work{ID: "test-work", Kind: "export", State: "queued", Expires: time.Now().Add(time.Hour).Unix(), Payload: []byte(`{"id":"test-work","revision":1,"maker":"fixture"}`)}); e != nil {
 					return e
 				}
 				if e := tx.Audit(domain.Audit{ID: "audit", AppID: "app", ActorID: "user1", Action: "fixture", CreatedAt: time.Now()}); e != nil {

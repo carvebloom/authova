@@ -190,6 +190,7 @@ func run() error {
 	}()
 	store.ObserveTransaction = metrics.ObserveDB
 	service.ObserveKDF = metrics.ObserveKDF
+	service.ObserveReport = metrics.ObserveReport
 	var email, phone delivery.Sender
 	if c.SMTPAddress != "" {
 		email = delivery.SMTP{Address: c.SMTPAddress, Username: c.SMTPUsername, Password: c.SMTPPassword, From: c.SMTPFrom, Development: c.Development}

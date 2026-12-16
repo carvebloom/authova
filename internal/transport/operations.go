@@ -189,6 +189,12 @@ func (s *Server) governance(r *http.Request, call *managementCall, t ports.AppTx
 		return t.Rule(c.Principal, false)
 	}
 	if !call.write {
+		if q.Has("id") {
+			if q.Has("cursor") || len(q["id"]) != 1 {
+				return nil, domain.ErrInvalid
+			}
+			return s.Service.CompletedReport(t, actor, q.Get("id"))
+		}
 		return s.Service.Jobs(t, actor, q.Get("cursor"))
 	}
 	var c application.JobCommand

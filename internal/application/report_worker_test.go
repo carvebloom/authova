@@ -23,6 +23,7 @@ type reportFixture struct {
 	ports.AppTx
 	work     ports.Work
 	observed int
+	deferred int
 	role     string
 }
 
@@ -88,5 +89,51 @@ func TestReportResumesInTimestampTieAndChecksRole(t *testing.T) {
 		} else if check.State != "completed" || check.Rows != 5001 || check.Days["1970-01-01"].MFA != 5001 {
 			t.Fatal("lost or duplicated row")
 		}
+	}
+}
+
+func TestDailyBatchBoundaryAndAllocation(t *testing.T) {
+	midnight := DayStart(time.Now()).Unix()
+	rows := make([]ports.AccountFact, 5000)
+	for i := range rows {
+		rows[i] = ports.AccountFact{Created: midnight - 1, Disabled: true}
+	}
+	rows[4999] = ports.AccountFact{Created: midnight, ID: "last", MFA: true, Appeal: true, Risk: true}
+	var w job
+	n := testing.AllocsPerRun(10, func() { w = job{}; w.accumulate(rows) })
+	if n > 12 || w.LastID != "last" || w.Rows != 5000 || len(w.Days) != 2 || w.Days[time.Unix(midnight, 0).In(ReportingZone).Format(time.DateOnly)] != (Totals{Total: 1, MFA: 1, Appeals: 1, Risk: 1}) {
+		t.Fatalf("batch allocations %v, rows %d", n, w.Rows)
+	}
+}
+func BenchmarkReportBatch(b *testing.B) {
+	rows := make([]ports.AccountFact, 5000)
+	for i := range rows {
+		rows[i].Created = 1700000000 + int64(i)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		var w job
+		w.accumulate(rows)
+	}
+}
+
+func (f *reportFixture) DeferWork(id string, revision, until int64) error {
+	if id != f.work.ID || revision != f.work.Revision || until <= time.Now().UnixMicro() {
+		return domain.ErrInvalid
+	}
+	f.deferred++
+	return nil
+}
+func TestFailedReportDelaysOnlySelectedRevision(t *testing.T) {
+	scope, _ := domain.AppScope(ID())
+	f := &reportFixture{work: ports.Work{ID: ID(), Revision: 2, Payload: []byte("malformed")}}
+	s := Service{Store: reportStore{tx: f}}
+	if err := s.runBatch(context.Background(), scope); err != domain.ErrUnavailable || f.deferred != 1 || f.observed != 0 || f.work.Revision != 2 {
+		t.Fatal("invalid report retried or checkpoint advanced")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := s.runBatch(ctx, scope); err == nil || f.deferred != 1 {
+		t.Fatal("cancellation must not schedule a write")
 	}
 }

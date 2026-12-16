@@ -2,7 +2,9 @@ package sqlstore
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
@@ -74,11 +76,19 @@ func (t *tx) NextWork(now int64) (ports.Work, error) {
 	if !t.write {
 		return ports.Work{}, domain.ErrForbidden
 	}
-	return t.readWork(t.one(workSelect+" AND state='queued' AND expires_at>? ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED", t.app, now))
+	return t.readWork(t.one(workSelect+" AND state='queued' AND expires_at>? AND served_at<=? ORDER BY served_at,id LIMIT 1 FOR UPDATE SKIP LOCKED", t.app, now, time.Now().UnixMicro()))
 }
-func (t *tx) WorkList(before string, now int64) ([]ports.Work, error) {
+func (t *tx) WorkList(f ports.WorkFilter) ([]ports.Work, error) {
 	q := workSelect + " AND expires_at>?"
-	args := []any{t.app, now}
+	args := []any{t.app, f.Now}
+	before := f.Before
+	if f.Maker != "" {
+		q += " AND maker_key=?"
+		args = append(args, t.makerKey(f.Maker, f.Platform))
+	}
+	if f.ReviewsOnly {
+		q += " AND kind='review'"
+	}
 	if before != "" {
 		q += " AND id<?"
 		args = append(args, before)
@@ -107,9 +117,13 @@ func (t *tx) SaveWork(w ports.Work) error {
 		return err
 	}
 	if w.Revision == 0 {
-		return t.exec("INSERT INTO operation_work(app_id,id,kind,state,revision,expires_at,payload) VALUES(?,?,?,?,1,?,?)", t.app, w.ID, w.Kind, w.State, w.Expires, encrypted)
+		key, e := t.workKey(w.ID, w.Payload)
+		if e != nil {
+			return e
+		}
+		return t.exec("INSERT INTO operation_work(app_id,id,kind,state,revision,expires_at,payload,maker_key,served_at) VALUES(?,?,?,?,1,?,?,?,?)", t.app, w.ID, w.Kind, w.State, w.Expires, encrypted, key, time.Now().UnixMicro())
 	}
-	return t.casUpdate("UPDATE operation_work SET state=?,revision=revision+1,payload=? WHERE app_id=? AND id=? AND revision=?", w.State, encrypted, t.app, w.ID, w.Revision)
+	return t.casUpdate("UPDATE operation_work SET state=?,revision=revision+1,payload=?,served_at=? WHERE app_id=? AND id=? AND revision=?", w.State, encrypted, time.Now().UnixMicro(), t.app, w.ID, w.Revision)
 }
 func (t *tx) AccountFacts(after string, from, to int64, limit int) ([]ports.AccountFact, error) {
 	if limit < 1 || limit > 5001 || to <= from {
@@ -131,14 +145,14 @@ func (t *tx) AccountFacts(after string, from, to int64, limit int) ([]ports.Acco
 	return out, classify(rows.Err())
 }
 
-func (t *tx) ActiveReports() (int, error) {
+func (t *tx) ActiveReports(now int64) (int, error) {
 	var n int
-	err := t.one("SELECT COUNT(*) FROM operation_work WHERE app_id=? AND state IN ('queued','paused') AND expires_at>UNIX_TIMESTAMP()", t.app).Scan(&n)
+	err := t.one("SELECT COUNT(*) FROM operation_work WHERE app_id=? AND state IN ('queued','paused') AND expires_at>?", t.app, now).Scan(&n)
 	return n, classify(err)
 }
 
 func (p *platformTx) ReportApps(cursor string, now int64) ([]string, error) {
-	rows, e := p.rows("SELECT DISTINCT app_id FROM operation_work WHERE state='queued' AND app_id>? AND expires_at>? ORDER BY app_id LIMIT 50", cursor, now)
+	rows, e := p.rows("SELECT DISTINCT w.app_id FROM operation_work w JOIN apps a ON a.id=w.app_id WHERE a.status='active' AND w.state='queued' AND w.app_id>? AND w.expires_at>? AND w.served_at<=? ORDER BY w.app_id LIMIT 50", cursor, now, time.Now().UnixMicro())
 	if e != nil {
 		return nil, e
 	}
@@ -152,4 +166,41 @@ func (p *platformTx) ReportApps(cursor string, now int64) ([]string, error) {
 		ids = append(ids, id)
 	}
 	return ids, classify(rows.Err())
+}
+
+func (t *tx) makerKey(id string, platform bool) string {
+	kind := "app"
+	if platform {
+		kind = "platform"
+	}
+	return t.store.vault.Digest(t.app+":work-maker:"+kind, id)[:36]
+}
+func (t *tx) workKey(id string, data []byte) (string, error) {
+	var m struct {
+		ID, Maker string
+		Platform  bool
+	}
+	if json.Unmarshal(data, &m) != nil || m.ID != id || m.Maker == "" {
+		return "", domain.ErrUnavailable
+	}
+	return t.makerKey(m.Maker, m.Platform), nil
+}
+func (t *tx) backfillWorkKey(id string, sealed []byte) error {
+	data, e := t.store.vault.Open(t.app+":operation-work:"+id, sealed)
+	if e != nil {
+		return e
+	}
+	key, e := t.workKey(id, data)
+	if e != nil {
+		return e
+	}
+	return t.casUpdate("UPDATE operation_work SET maker_key=? WHERE app_id=? AND id=?", key, t.app, id)
+}
+
+// A committed batch changes revision. Never delay a newer checkpoint.
+func (t *tx) DeferWork(id string, revision, untilMicros int64) error {
+	if !t.write {
+		return domain.ErrForbidden
+	}
+	return t.casUpdate("UPDATE operation_work SET served_at=? WHERE app_id=? AND id=? AND revision=? AND state='queued'", untilMicros, t.app, id, revision)
 }

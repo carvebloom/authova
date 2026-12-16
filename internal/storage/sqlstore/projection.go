@@ -168,12 +168,19 @@ func (t *tx) projectEvent(a domain.Audit) error {
 // Run only under the migration lock with all writers stopped. No key material
 // or plaintext is persisted in the derived tables. A failed batch leaves the
 // schema dirty; restore the pre-upgrade backup rather than replaying deltas.
-func (s *Store) backfillOperations(ctx context.Context, c *sql.Conn, searchOnly bool) error {
-	for _, kind := range []string{"user", "audit"} {
-		if searchOnly && kind == "user" {
-			continue
-		}
+func (s *Store) backfillOperations(ctx context.Context, c *sql.Conn, migration string) error {
+	kinds := []string{"user", "audit"}
+	switch migration {
+	case "004_governance.sql":
+		kinds = []string{"audit"}
+	case "005_work_queue.sql":
+		kinds = []string{"work"}
+	}
+	for _, kind := range kinds {
 		table := "users"
+		if kind == "work" {
+			table = "operation_work"
+		}
 		if kind == "audit" {
 			table = "audit_events"
 		}
@@ -210,7 +217,9 @@ func (s *Store) backfillOperations(ctx context.Context, c *sql.Conn, searchOnly 
 						continue
 					}
 					t := &tx{store: s, sql: b, ctx: ctx, app: app, write: true}
-					if kind == "user" {
+					if kind == "work" {
+						err = t.backfillWorkKey(id, r.payload)
+					} else if kind == "user" {
 						var u domain.User
 						if err = t.open(kind, r.payload, &u); err == nil {
 							if u.ID != id || u.AppID != app {
@@ -225,7 +234,7 @@ func (s *Store) backfillOperations(ctx context.Context, c *sql.Conn, searchOnly 
 							if a.ID != id || a.AppID != app {
 								err = domain.ErrUnavailable
 							} else {
-								if searchOnly {
+								if migration == "004_governance.sql" {
 									err = t.indexAudit(a)
 								} else {
 									err = t.projectEvent(a)

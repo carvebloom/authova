@@ -13,6 +13,9 @@ import (
 // Report rows are observed in batches, not a long-lived snapshot. The
 // checkpoint and aggregate advance in the same locked MySQL transaction.
 func (s *Service) ProcessReports(ctx context.Context, scope domain.Scope) error {
+	return s.processReports(ctx, scope, &ports.Work{})
+}
+func (s *Service) processReports(ctx context.Context, scope domain.Scope, selected *ports.Work) error {
 	return s.Store.App(ctx, scope, true, func(t ports.AppTx) error {
 		app, err := t.App()
 		if err != nil {
@@ -22,6 +25,7 @@ func (s *Service) ProcessReports(ctx context.Context, scope domain.Scope) error 
 			return nil
 		}
 		raw, err := t.NextWork(s.Now().Unix())
+		*selected = raw
 		if errors.Is(err, domain.ErrNotFound) {
 			return nil
 		}
@@ -46,30 +50,7 @@ func (s *Service) ProcessReports(ctx context.Context, scope domain.Scope) error 
 		if err != nil {
 			return err
 		}
-		if w.Days == nil {
-			w.Days = map[string]Totals{}
-		}
-		for _, r := range rows[:min(batch, len(rows))] {
-			day := time.Unix(r.Created, 0).In(ReportingZone).Format(time.DateOnly)
-			v := w.Days[day]
-			v.Total++
-			if r.Disabled {
-				v.Disabled++
-			}
-			if r.MFA {
-				v.MFA++
-			}
-			if r.Appeal {
-				v.Appeals++
-			}
-			if r.Risk {
-				v.Risk++
-			}
-			w.Days[day] = v
-			w.Rows++
-			w.LastID = r.ID
-			w.LastTime = r.Created
-		}
+		w.accumulate(rows[:min(batch, len(rows))])
 		if len(rows) > batch {
 			return saveJob(t, scope.ID(), "", "", "", &w)
 		}
@@ -102,8 +83,7 @@ func (s *Service) RunReports(ctx context.Context) {
 		for _, id := range ids {
 			cursor = id
 			scope, e := domain.AppScope(id)
-			if e != nil || s.ProcessReports(ctx, scope) != nil {
-				delay = 3 * time.Second
+			if e != nil || s.runBatch(ctx, scope) != nil {
 				slog.Warn("reports.batch_failed")
 			}
 		}
@@ -111,4 +91,61 @@ func (s *Service) RunReports(ctx context.Context) {
 			cursor = ""
 		}
 	}
+}
+
+// AccountFacts is ordered by (created_at,user_id). Format once per reporting day.
+func (w *job) accumulate(rows []ports.AccountFact) {
+	if w.Days == nil {
+		w.Days = map[string]Totals{}
+	}
+	var day string
+	var end int64
+	for _, r := range rows {
+		if day == "" || r.Created >= end {
+			start := DayStart(time.Unix(r.Created, 0))
+			day = start.Format(time.DateOnly)
+			end = start.AddDate(0, 0, 1).Unix()
+		}
+		v := w.Days[day]
+		v.Total++
+		if r.Disabled {
+			v.Disabled++
+		}
+		if r.MFA {
+			v.MFA++
+		}
+		if r.Appeal {
+			v.Appeals++
+		}
+		if r.Risk {
+			v.Risk++
+		}
+		w.Days[day] = v
+		w.Rows++
+		w.LastID = r.ID
+		w.LastTime = r.Created
+	}
+}
+
+func (s *Service) runBatch(ctx context.Context, scope domain.Scope) error {
+	batch, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	var selected ports.Work
+	start := time.Now()
+	err := s.processReports(batch, scope, &selected)
+	if s.ObserveReport != nil {
+		s.ObserveReport(time.Since(start), err)
+	}
+	if err == nil || selected.ID == "" || ctx.Err() != nil {
+		return err
+	}
+	// No replay here. Only the scheduling timestamp may move, under the original revision.
+	guard, stop := context.WithTimeout(ctx, 2*time.Second)
+	defer stop()
+	if e := s.Store.App(guard, scope, true, func(t ports.AppTx) error {
+		return t.DeferWork(selected.ID, selected.Revision, time.Now().Add(30*time.Second).UnixMicro())
+	}); e != nil && !errors.Is(e, domain.ErrConflict) {
+		slog.Warn("reports.defer_failed")
+	}
+	return err
 }

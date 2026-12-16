@@ -4,17 +4,19 @@ package application
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
 	"github.com/carvebloom/authova/internal/resource"
 	"github.com/carvebloom/authova/internal/secure"
 	"github.com/google/uuid"
-	"net/http"
-	"strings"
-	"time"
 )
 
 type Service struct {
+	ObserveReport         func(time.Duration, error)
 	ChallengeLimiter      ports.RateLimiter
 	ObserveChallengeLimit func(string)
 	ObserveKDF            func(time.Duration, error)

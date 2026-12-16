@@ -3,8 +3,8 @@ build:
 	go build -trimpath -o bin/authova ./cmd/authova
 test:
 	go test -race -count=1 ./...
-check:
-	test -z "$$(gofmt -l cmd internal sdk)"
+check: quality-code
+	test -z "$$(gofmt -l cmd internal sdk scripts/quality)"
 	go vet ./...
 	go test -race -count=1 ./...
 dev-env:
@@ -95,3 +95,11 @@ test-e2e:
 	npm run test:e2e
 generate-check: api-check ent-check
 	python3 console/scripts/generate-contracts.py --check
+
+.PHONY: quality-code quality-coverage benchmark
+quality-code: boundaries
+	go run ./scripts/quality
+quality-coverage:
+	python3 -B scripts/quality/coverage.py
+benchmark:
+	go test -run '^$$' -bench '^(BenchmarkReportBatch|BenchmarkTokenProfileCPU)$$' -benchmem -count=3 -p=1 ./internal/application ./internal/protocol

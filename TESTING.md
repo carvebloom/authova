@@ -206,10 +206,13 @@ Python 本地与 CI 使用同一 discovery，命名匹配但没有 TestCase 也�
 当前没有 FuzzXxx 目标，故主动 fuzz **不适用现状**，不添加空命令假通过。
 将来若外部解析风险需要，先登记具体 target/语料/上界/资源，再在独立窗口
 `go test <包> -run '^$' -fuzz '^Fuzz目标$' -fuzztime=30s -parallel=2`；普通 go test 不算主动 fuzz。
-唯一 Go benchmark 是 `BenchmarkTokenProfileCPU`，显式命令：
-`GOMAXPROCS=2 go test ./internal/protocol -run '^$' -bench '^BenchmarkTokenProfileCPU$' -benchmem -count=5 -p=2`。
-不在快速集合运行，不据一次结果承诺容量。当前 coverage、warm/cold p50/p95、构建峰值均 UNKNOWN；
-保留构建缓存、不得借覆盖率目标新增低价值测试或沿用旧吞吐承诺。
+### 代码质量与性能回归
+
+- `make check` 包含 `make quality-code`。除原分层依赖检查，还解析 application、protocol 两层非测试 Go 文件。单函数上限 180 行、分支评分 40（初值 1，if、循环、非默认 case、&&、|| 各加 1）。六个已有超限函数在 `scripts/quality/main.go` 逐项锁住现状，只能收紧。至少 25 行的完全相同函数体会被拒绝。该检查不识别改名或部分重复。
+- `make quality-coverage` 用独立临时目录生成 Go 语句覆盖率。对状态机、权限、审批、批处理分别设最低值，缺失函数也失败。范围和阈值见 `scripts/quality/coverage.py`，不能据此推导全仓或集成覆盖率。
+- `make benchmark` 对 5,000 行有序账号的日汇总和签名令牌处理各运行三次，记录 CPU 耗时与内存分配。常规测试还限制两天跨午夜样例每批最多 12 次分配。微基准不含数据库与网络，不作吞吐或 P95 承诺。
+- Vite 构建时检查 gzip 字节数，单个 JS 块上限 135,000，单个 CSS 上限 15,000，含延迟加载块的总量上限 210,000。第三方许可清单仍由原生成流程单独校验。
+- MySQL 隔离门中的 `TestAccountOperations` 覆盖分页前申请人隔离、按任务 ID 重新鉴权、旧版本调度拒绝和延迟后其他任务可取。修改任务查询或调度时保留真实数据库验证。
 
 ## 本轮验收、调度与例外
 
