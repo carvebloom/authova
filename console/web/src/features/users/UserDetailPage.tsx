@@ -4,7 +4,7 @@ import { useProtection } from '../../app/protectionState'
 import { Link, useParams } from 'react-router-dom'
 import * as api from '../../api/endpoints'
 import { ApiError } from '../../api/client'
-import type { AdminRole, UserSession } from '../../api/types'
+import type { AdminRole } from '../../api/types'
 import { useAsync } from '../../shared/hooks/useAsync'
 import { usePagedList } from '../../shared/hooks/usePagedList'
 import { useAppCapabilities } from '../../app/appContext'
@@ -30,8 +30,9 @@ function UserDetail({ appId, userId }: { appId: string; userId: string }) {
   )
   const [disableOpen, setDisableOpen] = useState(false)
   const [enableOpen, setEnableOpen] = useState(false)
-  const [revoking, setRevoking] = useState<UserSession | null>(null)
+  const [revoking, setRevoking] = useState<{ id: string } | null>(null)
   const [roleOpen, setRoleOpen] = useState(false)
+  const [generation, renew] = useState(0)
   const [history, showHistory] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const refreshIdentity = async () => {
@@ -114,7 +115,15 @@ function UserDetail({ appId, userId }: { appId: string; userId: string }) {
         </div>
       ) : null}
 
-      {history && <UserHistory key={u.session_epoch} id={u.id} changed={refreshIdentity} />}
+      {history && (
+        <UserHistory
+          key={u.session_epoch}
+          generation={generation}
+          revoke={canMutate && u.status === 'active' ? (id) => setRevoking({ id }) : undefined}
+          id={u.id}
+          changed={refreshIdentity}
+        />
+      )}
       <div className="panel">
         <dl className="detail-grid">
           <div className="detail-item">
@@ -262,11 +271,15 @@ function UserDetail({ appId, userId }: { appId: string; userId: string }) {
         confirmLabel="确认撤销"
         danger
         onClose={() => setRevoking(null)}
-        onReconcile={sessions.reload}
+        onReconcile={() => {
+          renew((n) => n + 1)
+          return sessions.reload()
+        }}
         onSubmit={async (reason) => {
           if (!revoking) return
           await api.revokeUserSession(appId, userId, revoking.id, reason)
           setNotice('会话已撤销。')
+          renew((n) => n + 1)
           sessions.reload()
         }}
       />

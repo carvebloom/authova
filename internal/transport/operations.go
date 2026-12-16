@@ -169,15 +169,32 @@ func operationRow(u domain.User) map[string]any {
 func userRecord(t ports.AppTx, u domain.User, now time.Time) (any, error) {
 	out := operationRow(u)
 	out["appeal_text"] = u.Appeal
-	sessions, e := t.Sessions(u.ID, "", 101)
+	sessions, e := t.DeviceSessions(u.ID, "", 101)
 	if e != nil {
 		return nil, e
 	}
 	history := []map[string]any{}
 	for _, s := range sessions[:min(100, len(sessions))] {
-		history = append(history, map[string]any{"id": s.ID, "created": s.CreatedAt, "methods": s.AMR, "device": s.Device, "valid": s.Status == "active" && s.Epoch == u.Epoch && u.Status == "active" && s.ExpiresAt.After(now)})
+		history = append(history, deviceInfo(s, u, now))
 	}
 	out["devices"] = history
+	active := 0
+	if u.Status == "active" {
+		active, e = t.ActiveForUser(u.ID, u.Epoch, now.Unix())
+		if e != nil {
+			return nil, e
+		}
+	}
+	out["active_count"] = active
+	recent := 0
+	for _, s := range sessions {
+		if !s.CreatedAt.Before(now.Add(-10 * time.Minute)) {
+			recent++
+		}
+	}
+	out["burst"] = recent >= 3
+	out["changed_device"] = len(sessions) > 1 && sessions[0].Device != "" && sessions[1].Device != "" && sessions[0].Device != sessions[1].Device
+	out["changed_network"] = len(sessions) > 1 && sessions[0].Network != "" && sessions[1].Network != "" && sessions[0].Network != sessions[1].Network
 	out["more_devices"] = len(sessions) > 100
 	events, e := t.RecentAudits(dayStart(now).AddDate(0, 0, -89).Unix(), auditLimit+1)
 	if e != nil {
@@ -187,7 +204,7 @@ func userRecord(t ports.AppTx, u domain.User, now time.Time) (any, error) {
 	out["more_events"] = len(events) > auditLimit
 	failures := 0
 	for _, event := range events {
-		if event.ActorID != u.ID && event.SubjectID != u.ID {
+		if event.ActorID != u.ID && event.SubjectID != u.ID && event.RelatedUser != u.ID {
 			continue
 		}
 		if event.Action == "login.password_failed" && !event.CreatedAt.Before(dayStart(now)) {
@@ -238,6 +255,11 @@ func (s *Server) operations(w http.ResponseWriter, r *http.Request, call *manage
 	mode := q.Get("view")
 	err := s.Service.AppManage(call.ctx, bearer(r), call.scope, call.write, true, func(t ports.AppTx, actor domain.Operator) error {
 		now := s.Service.Now()
+		if mode == "sessions" {
+			var err error
+			output, err = sessionSettings(r, t, actor, call.write)
+			return err
+		}
 		if call.write {
 			if r.Method != "POST" || len(q) > 0 {
 				return domain.ErrInvalid
@@ -257,6 +279,16 @@ func (s *Server) operations(w http.ResponseWriter, r *http.Request, call *manage
 		case "summary":
 			n, _ := strconv.Atoi(q.Get("days"))
 			output, e = dashboard(t, now, n)
+		case "devices", "history":
+			u, err := t.User(q.Get("user"), false)
+			if err != nil {
+				return err
+			}
+			if mode == "devices" {
+				output, e = devicePage(t, u, q.Get("cursor"), now)
+			} else {
+				output, e = historyPage(t, u, q, now)
+			}
 		case "detail":
 			u, err := t.User(q.Get("user"), false)
 			if err != nil {

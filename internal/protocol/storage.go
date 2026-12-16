@@ -243,7 +243,7 @@ func (s *Storage) requestToken(ctx context.Context, r op.TokenRequest, family st
 		if e != nil {
 			return tok, e
 		}
-		session, e := info.Tx.Session(tok.SessionID, false)
+		session, e := info.Tx.Session(tok.SessionID, true)
 		if e != nil {
 			return tok, e
 		}
@@ -254,6 +254,11 @@ func (s *Storage) requestToken(ctx context.Context, r op.TokenRequest, family st
 			return tok, oidc.ErrInvalidGrant().WithDescription("session no longer valid")
 		}
 		tok.Epoch = u.Epoch
+		// Grants commit atomically with this marker. No writes on introspection.
+		session.LastGrant = time.Now().UTC()
+		if e = info.Tx.PutSession(session); e != nil {
+			return tok, e
+		}
 	}
 	proof, e := application.OrganizationProof(info.Tx, tok.UserID, tok.ClientID)
 	if e != nil {

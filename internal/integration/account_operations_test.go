@@ -58,6 +58,78 @@ func TestAccountOperations(t *testing.T) {
 				t.Fatal("aggregate mismatch")
 			}
 		}
+		policyURL := "?view=sessions"
+		settings := call(policyURL, nil, 200)
+		limit := map[string]any{"reason": "test concurrent sign-in", "limit": 1, "overflow": "oldest", "hours": 2, "version": settings["version"]}
+		call(policyURL, limit, 200)
+		call(policyURL, limit, 409)
+		got := call(policyURL, nil, 200)
+		if got["policy"].(map[string]any)["limit"] != float64(1) {
+			t.Fatal("policy lost")
+		}
+		limit["hours"] = 721
+		call(policyURL, limit, 400)
+		code, v = f.code()
+		st, newTokens := f.exchange(code, v)
+		if st != 200 || f.active(tokens.Access) || !f.active(newTokens.Access) {
+			t.Fatal("session replacement")
+		}
+		tokens = newTokens
+		devices := call("?view=devices&user="+id, nil, 200)["items"].([]any)
+		if len(devices) != 2 || devices[1].(map[string]any)["valid"] != false {
+			t.Fatal("old device")
+		}
+		latest := devices[0].(map[string]any)
+		expiry, _ := time.Parse(time.RFC3339Nano, latest["expires"].(string))
+		created, _ := time.Parse(time.RFC3339Nano, latest["created"].(string))
+		if latest["last_grant"] == nil || latest["valid"] != true || expiry.Sub(created) != 2*time.Hour || call("?view=detail&user="+id, nil, 200)["active_count"] != float64(1) {
+			t.Fatal("device metadata")
+		}
+		if e := f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error {
+			u, err := tx.User(id, true)
+			if err != nil {
+				return err
+			}
+			if _, err = tx.ApplySessionLimit(id, u.Epoch, time.Now().Unix(), domain.SessionPolicy{Limit: 1, Hours: 2, Overflow: "reject"}); !errors.Is(err, domain.ErrForbidden) {
+				return domain.ErrConflict
+			}
+			return nil
+		}); e != nil || !f.active(tokens.Access) {
+			t.Fatal("reject must retain existing session")
+		}
+		history := "?view=history&user=" + id + "&days=7&kind="
+		exits := call(history+"exit", nil, 200)["items"].([]any)
+		if len(exits) != 1 || exits[0].(map[string]any)["action"] != "session.limit" {
+			t.Fatal("replacement missing")
+		}
+		if len(call(history+"success", nil, 200)["items"].([]any)) != 2 {
+			t.Fatal("login history")
+		}
+		if err := f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error {
+			stamp := time.Now().UTC()
+			for i := 0; i < 24; i++ {
+				if err := tx.Audit(domain.Audit{AppID: f.app1.ID, ID: application.ID(), ActorID: "synthetic", RelatedUser: id, Action: "session.revoke", SubjectID: application.ID(), CreatedAt: stamp}); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			t.Fatal("audit fixture")
+		}
+		first := call(history+"exit", nil, 200)
+		second := call(history+"exit&cursor="+url.QueryEscape(first["next"].(string)), nil, 200)
+		seen := map[string]bool{}
+		for _, page := range []map[string]any{first, second} {
+			for _, item := range page["items"].([]any) {
+				seen[item.(map[string]any)["id"].(string)] = true
+			}
+		}
+		if len(first["items"].([]any)) != 20 || len(second["items"].([]any)) != 5 || len(seen) != 25 {
+			t.Fatal("unstable audit paging")
+		}
+		call(history+"unknown", nil, 400)
+		call(history+"all&cursor=bad", nil, 400)
+		call("?view=devices&user="+f.user2.ID, nil, 404)
 		target := application.UserTarget{ID: id, Epoch: 1}
 		cmd := application.UserCommand{Action: "disable", Targets: []application.UserTarget{target}, Reason: "synthetic moderation", Until: time.Now().Unix() + 60}
 		cmd.Targets = append(cmd.Targets, application.UserTarget{ID: "zzzz", Epoch: 1})

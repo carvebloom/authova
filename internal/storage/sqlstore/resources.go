@@ -11,6 +11,21 @@ import (
 func decodeAppConfiguration(a *domain.App, policy, resources string) error {
 	var p domain.AuthenticationPolicy
 	var limits domain.ResourceLimits
+	var fields map[string]json.RawMessage
+	if json.Unmarshal([]byte(policy), &fields) != nil {
+		return domain.ErrUnavailable
+	}
+	if raw, ok := fields["sessions"]; ok {
+		if json.Unmarshal(raw, &a.SessionPolicy) != nil || !a.SessionPolicy.Valid() {
+			return domain.ErrUnavailable
+		}
+		delete(fields, "sessions")
+		encoded, err := json.Marshal(fields)
+		if err != nil {
+			return err
+		}
+		policy = string(encoded)
+	}
 	if json.Unmarshal([]byte(policy), &p) != nil || json.Unmarshal([]byte(resources), &limits) != nil || !limits.Valid() {
 		return domain.ErrUnavailable
 	}
@@ -45,4 +60,19 @@ func (s *Store) LoadResourceLimits(ctx context.Context, app string) (domain.Reso
 		return limits, domain.ErrUnavailable
 	}
 	return limits, nil
+}
+
+// Store the private Console setting separately from the seven public method
+// flags inside the same versioned configuration write.
+func encodePolicy(a domain.App) ([]byte, error) {
+	if a.SessionPolicy == (domain.SessionPolicy{}) {
+		return json.Marshal(a.AuthenticationPolicy())
+	}
+	if !a.SessionPolicy.Valid() {
+		return nil, domain.ErrInvalid
+	}
+	return json.Marshal(struct {
+		domain.AuthenticationPolicy
+		Sessions domain.SessionPolicy `json:"sessions"`
+	}{a.AuthenticationPolicy(), a.SessionPolicy})
 }

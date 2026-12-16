@@ -207,7 +207,9 @@ func (m *managementService) ListUserSessions(ctx context.Context, in *v1.ListUse
 		items, err := tx.Sessions(user.ID, after, limit+1)
 		now := m.server.Service.Now()
 		for index := range items {
-			if items[index].Status == "active" && !items[index].ExpiresAt.After(now) {
+			if items[index].Status == "active" && (items[index].Epoch != user.Epoch || user.Status != "active") {
+				items[index].Status = "revoked"
+			} else if items[index].Status == "active" && !items[index].ExpiresAt.After(now) {
 				items[index].Status = "expired"
 			}
 		}
@@ -235,11 +237,17 @@ func (m *managementService) RevokeUserSession(ctx context.Context, in *v1.Revoke
 		if session.UserID != user.ID {
 			return domain.ErrNotFound
 		}
+		if session.Status != "active" || !session.ExpiresAt.After(m.server.Service.Now()) || session.Epoch != user.Epoch {
+			return domain.ErrConflict
+		}
+		session.Ended = m.server.Service.Now().UTC()
 		session.Status = "revoked"
 		if err = tx.PutSession(session); err != nil {
 			return err
 		}
-		return tx.Audit(event(c.scope.ID(), actor.ID, "session.revoke", session.ID, reason))
+		a := event(c.scope.ID(), actor.ID, "session.revoke", session.ID, reason)
+		a.RelatedUser = user.ID
+		return tx.Audit(a)
 	})
 	return new(emptypb.Empty), err
 }

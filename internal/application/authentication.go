@@ -501,7 +501,20 @@ func (s *Service) complete(ctx context.Context, scope domain.Scope, flow string,
 
 		now := s.Now().UTC()
 		device, _ := ctx.Value(deviceKey{}).(string)
-		session := domain.Session{Device: device, ClientID: f.ClientID, ID: ID(), UserID: u.ID, Status: "active", CreatedAt: now, ExpiresAt: now.Add(30 * 24 * time.Hour), Epoch: u.Epoch, HandleDigest: s.Digest(scope.ID(), "session-handle", handle), AuthTime: f.AuthTime, MFATime: f.MFATime, AMR: f.AMR}
+		policy := a.EffectiveSessions()
+		if policy.Limit > 0 {
+			n, err := t.ApplySessionLimit(u.ID, u.Epoch, now.Unix(), policy)
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				if err = t.Audit(audit(scope.ID(), u.ID, "session.limit", u.ID)); err != nil {
+					return err
+				}
+			}
+		}
+		network, _ := ctx.Value(peerKey{}).(string)
+		session := domain.Session{Network: network, Device: device, ClientID: f.ClientID, ID: ID(), UserID: u.ID, Status: "active", CreatedAt: now, ExpiresAt: now.Add(time.Duration(policy.Hours) * time.Hour), Epoch: u.Epoch, HandleDigest: s.Digest(scope.ID(), "session-handle", handle), AuthTime: f.AuthTime, MFATime: f.MFATime, AMR: f.AMR}
 		if e = t.PutSession(session); e != nil {
 			return e
 		}

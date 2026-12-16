@@ -403,7 +403,7 @@ func (s *Server) loginUI(w http.ResponseWriter, r *http.Request, app domain.App)
 		}
 		page.RecoveryCodes, e = s.Service.ConfirmMFAReplacement(r.Context(), scope, id, r.Form.Get("code"))
 	case "complete", "organization-login":
-		r = r.WithContext(application.WithDevice(r.Context(), r.UserAgent()))
+		r = r.WithContext(application.WithDevice(application.WithPeer(r.Context(), remoteIP(r)), r.UserAgent()))
 		var handle string
 		if code := strings.TrimSpace(r.PostForm.Get("invitation")); action == "complete" && code != "" {
 			handle, e = s.Service.AcceptInvitation(r.Context(), scope, id, code)
@@ -518,6 +518,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, app domain.App, 
 		default:
 			return domain.ErrInvalid
 		}
+		session.Ended = s.Service.Now().UTC()
 		session.Status = "revoked"
 		if e = t.PutSession(session); e != nil {
 			return e

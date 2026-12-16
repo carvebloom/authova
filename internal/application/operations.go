@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -22,6 +23,12 @@ func WithDevice(ctx context.Context, ua string) context.Context {
 	for _, platform := range []string{"Android", "iPhone", "iPad", "Windows", "Macintosh", "Linux"} {
 		if strings.Contains(ua, platform) {
 			device = platform
+			break
+		}
+	}
+	for _, b := range []struct{ token, name string }{{"Edg/", "Edge"}, {"Firefox/", "Firefox"}, {"CriOS/", "Chrome"}, {"Chrome/", "Chrome"}, {"Safari/", "Safari"}} {
+		if strings.Contains(ua, b.token) {
+			device += " · " + b.name
 			break
 		}
 	}
@@ -246,4 +253,20 @@ func (s *Service) expireApp(ctx context.Context, scope domain.Scope) error {
 			return nil
 		}
 	}
+}
+
+// WithPeer stores only a masked transport peer, never a forwarded header.
+type peerKey struct{}
+
+func WithPeer(ctx context.Context, peer string) context.Context {
+	ip, err := netip.ParseAddr(peer)
+	if err != nil {
+		return ctx
+	}
+	ip = ip.Unmap()
+	bits := 48
+	if ip.Is4() {
+		bits = 24
+	}
+	return context.WithValue(ctx, peerKey{}, netip.PrefixFrom(ip, bits).Masked().String())
 }

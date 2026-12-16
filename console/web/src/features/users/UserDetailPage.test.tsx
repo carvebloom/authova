@@ -336,3 +336,62 @@ it('恢复隔离身份展示核验提示且不提供普通状态和角色变更�
   expect(screen.queryByRole('button', { name: '禁用用户' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /管理员角色/ })).not.toBeInTheDocument()
 })
+
+it('安全记录分别过滤退出、翻页，失效设备不提供下线操作', async () => {
+  const u = userEvent.setup()
+  stubFetch((c) => {
+    const q = new URL(c.url, 'http://localhost').searchParams
+    if (q.get('view') === 'detail')
+      return jsonResponse({
+        id: baseUser.id,
+        status: 'active',
+        active_count: 2,
+        failures: 0,
+        burst: true,
+      })
+    if (q.get('view') === 'history') {
+      const exit = q.get('kind') === 'exit'
+      return jsonResponse({
+        items: [
+          {
+            id: 'event',
+            subject_id: 'session-12345678',
+            created_at: '2026-12-16T08:00:00Z',
+            action: exit
+              ? q.get('cursor')
+                ? 'session.logout_all'
+                : 'session.logout'
+              : 'session.create',
+          },
+        ],
+        next: exit && !q.get('cursor') ? 'older' : '',
+      })
+    }
+    if (q.get('view') === 'devices')
+      return jsonResponse({
+        items: [true, false].map((valid) => ({
+          id: String(valid),
+          valid,
+          device: valid ? 'Macintosh' : 'Android',
+          status: valid ? 'active' : 'revoked',
+          created: baseUser.created_at,
+          expires: baseUser.created_at,
+        })),
+        next: '',
+      })
+    if (c.url.includes('/sessions')) return jsonResponse({ items: [], next_cursor: null })
+    return jsonResponse(baseUser)
+  })
+  renderDetail(makeSession({ operator: { id: 'op', role: 'owner', email: 'test@example.com' } }))
+  await u.click(await screen.findByText('安全与历史'))
+  expect(await screen.findByText('2 个有效会话')).toBeInTheDocument()
+  await u.click(screen.getByText('登录记录'))
+  await screen.findByText('登录成功', { selector: 'strong' })
+  await u.selectOptions(screen.getByLabelText('事件类型'), 'exit')
+  await screen.findByText('用户退出登录')
+  await u.click(screen.getByText('更早记录'))
+  await screen.findByText('用户退出全部设备')
+  await u.click(screen.getByText('设备'))
+  await screen.findByText('Android')
+  expect(screen.getAllByText('下线此会话')).toHaveLength(1)
+})

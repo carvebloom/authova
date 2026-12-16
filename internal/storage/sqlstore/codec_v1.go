@@ -60,6 +60,9 @@ type userV1 struct {
 	TOTPLast        int64
 }
 type sessionV1 struct {
+	Network      string    `json:"-"`
+	LastGrant    time.Time `json:"-"`
+	Ended        time.Time `json:"-"`
 	Device       string
 	ClientID     string
 	ID           string
@@ -135,13 +138,14 @@ type managementSessionV1 struct {
 	Revoked                   bool
 }
 type auditV1 struct {
-	Reason    string
-	ID        string
-	AppID     string
-	ActorID   string
-	Action    string
-	SubjectID string
-	CreatedAt time.Time
+	RelatedUser string `json:"-"`
+	Reason      string
+	ID          string
+	AppID       string
+	ActorID     string
+	Action      string
+	SubjectID   string
+	CreatedAt   time.Time
 }
 type messageV1 struct {
 	ID, AppID, Kind, Destination, Body string

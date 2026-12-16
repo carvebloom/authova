@@ -33,7 +33,7 @@ func (t *tx) UpdateAppConfig(a domain.App) error {
 	if !t.write || a.ID != t.app {
 		return domain.ErrForbidden
 	}
-	policy, e := json.Marshal(a.AuthenticationPolicy())
+	policy, e := encodePolicy(a)
 	if e != nil {
 		return e
 	}
@@ -714,7 +714,14 @@ func (t *tx) FilterUsers(after, status string, from, to int64, n int) ([]domain.
 	return out, nil
 }
 func (t *tx) RecentAudits(since int64, n int) ([]domain.Audit, error) {
-	rows, e := t.entities().AuditEvent.Query().Where(auditevent.AppIDEQ(t.app), auditevent.CreatedAtGTE(since)).Order(ent.Desc(auditevent.FieldCreatedAt), ent.Desc(auditevent.FieldID)).Limit(n).All(t.ctx)
+	return t.AuditWindow(since, 0, "", n)
+}
+func (t *tx) AuditWindow(since, before int64, id string, n int) ([]domain.Audit, error) {
+	q := t.entities().AuditEvent.Query().Where(auditevent.AppIDEQ(t.app), auditevent.CreatedAtGTE(since))
+	if id != "" {
+		q = q.Where(auditevent.Or(auditevent.CreatedAtLT(before), auditevent.And(auditevent.CreatedAtEQ(before), auditevent.IDLT(id))))
+	}
+	rows, e := q.Order(ent.Desc(auditevent.FieldCreatedAt), ent.Desc(auditevent.FieldID)).Limit(n).All(t.ctx)
 	if e != nil {
 		return nil, classify(e)
 	}
@@ -729,4 +736,50 @@ func (t *tx) RecentAudits(since int64, n int) ([]domain.Audit, error) {
 func (t *tx) LiveSessionCount(at int64) (int, error) {
 	n, e := t.entities().Session.Query().Where(session.AppIDEQ(t.app), session.StatusEQ("active"), session.ExpiresAtGT(at)).Count(t.ctx)
 	return n, classify(e)
+}
+
+func (t *tx) DeviceSessions(userID, before string, limit int) ([]domain.Session, error) {
+	if limit < 1 || limit > 101 {
+		return nil, domain.ErrInvalid
+	}
+	q := t.entities().Session.Query().Where(session.AppIDEQ(t.app), session.UserIDEQ(userID))
+	if before != "" {
+		q = q.Where(session.IDLT(before))
+	}
+	rows, err := q.Order(ent.Desc(session.FieldID)).Limit(limit).All(t.ctx)
+	if err != nil {
+		return nil, classify(err)
+	}
+	items := make([]domain.Session, len(rows))
+	for i, row := range rows {
+		if err = t.open("session", row.Payload, &items[i]); err != nil {
+			return nil, err
+		}
+		items[i].Status = row.Status
+	}
+	return items, nil
+}
+func (t *tx) ActiveForUser(userID string, epoch, at int64) (int, error) {
+	n, err := t.entities().Session.Query().Where(session.AppIDEQ(t.app), session.UserIDEQ(userID), session.SessionEpochEQ(epoch), session.StatusEQ("active"), session.ExpiresAtGT(at)).Count(t.ctx)
+	return n, classify(err)
+}
+
+// The caller already holds the user row lock. Read current (locking) rows
+// ordered by UUIDv7, keeping room for the session in this same transaction.
+func (t *tx) ApplySessionLimit(userID string, epoch, at int64, p domain.SessionPolicy) (int, error) {
+	if !t.write || !p.Valid() || p.Limit == 0 {
+		return 0, domain.ErrInvalid
+	}
+	ids, err := t.entities().Session.Query().Where(session.AppIDEQ(t.app), session.UserIDEQ(userID), session.SessionEpochEQ(epoch), session.StatusEQ("active"), session.ExpiresAtGT(at)).Order(ent.Desc(session.FieldID)).Limit(p.Limit).ForUpdate().IDs(t.ctx)
+	if err != nil {
+		return 0, classify(err)
+	}
+	if len(ids) < p.Limit {
+		return 0, nil
+	}
+	if p.Overflow == "reject" {
+		return 0, domain.ErrForbidden
+	}
+	n, err := t.entities().Session.Update().Where(session.AppIDEQ(t.app), session.UserIDEQ(userID), session.SessionEpochEQ(epoch), session.StatusEQ("active"), session.ExpiresAtGT(at), session.IDLTE(ids[len(ids)-1])).SetStatus("revoked").Save(t.ctx)
+	return n, classify(err)
 }

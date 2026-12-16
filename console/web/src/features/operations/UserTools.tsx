@@ -8,7 +8,7 @@ import { ReasonDialog } from '../../shared/components/ReasonDialog'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { Loading } from '../../shared/components/States'
 import { formatTime, formatUnixSeconds } from '../../shared/utils/format'
-import { auditActionLabel } from '../audit/auditLabels'
+import { SecurityTimeline } from './SecurityTimeline'
 
 type RecordRow = {
   id: string
@@ -28,14 +28,10 @@ type Detail = RecordRow & {
   last?: string
   failures: number
   appeal_text: string
-  events: { id: string; action: string; reason?: string; created_at: string; actor_id: string }[]
-  devices: {
-    id: string
-    device: string
-    created: string
-    methods: string[]
-    valid: boolean
-  }[]
+  active_count: number
+  burst: boolean
+  changed_device: boolean
+  changed_network: boolean
   member?: { organization: string; role: string; status: string }
   projects?: { id: string; name: string; status: string }[]
   more_devices: boolean
@@ -370,9 +366,19 @@ function statusLabel(u: RecordRow) {
   )
 }
 
-export function UserHistory({ id, changed }: { id: string; changed: Reload }) {
+export function UserHistory({
+  id,
+  changed,
+  generation,
+  revoke,
+}: {
+  id: string
+  changed: Reload
+  generation: number
+  revoke?: (id: string) => void
+}) {
   const { app } = useAppCapabilities()
-  const data = useAsync(app.id + ':' + id, async () => {
+  const data = useAsync(app.id + ':' + id + ':' + generation, async () => {
     const d = await apiFetch<Detail>(endpoint(app.id), { query: { view: 'detail', user: id } })
     if (d.id !== id) throw new ApiError({ status: 502, detail: '账号不匹配' })
     return d
@@ -381,15 +387,25 @@ export function UserHistory({ id, changed }: { id: string; changed: Reload }) {
   if (data.error) return <ErrorNotice error={data.error} onRetry={data.reload} />
   if (!data.data || data.refreshing) return <Loading />
   const d = data.data
-  const events = d.events.filter(
-    (e) =>
-      tab === '审计' ||
-      (tab === '登录记录'
-        ? ['session.create', 'login.password_failed'].includes(e.action)
-        : ['user.enable', 'user.disable', 'user.appeal', 'user.reject_appeal'].includes(e.action)),
-  )
   return (
     <section className="panel ops">
+      <div className="ops-controls">
+        <strong>{d.active_count} 个有效会话</strong>
+        <span className="form-help">有效会话数不代表在线设备数</span>
+        <Button size="sm" onClick={data.reload}>
+          刷新概况
+        </Button>
+      </div>
+      {d.burst && <p className="ops-warning">最近 10 分钟内登录至少 3 次，请核对设备。</p>}
+      {(d.changed_device || d.changed_network) && (
+        <p className="form-help">
+          最近两次登录的
+          {[d.changed_device ? '设备类型' : '', d.changed_network ? '连接网段' : '']
+            .filter(Boolean)
+            .join('、')}
+          不同，仅供复核。
+        </p>
+      )}
       <div className="ops-controls">
         {['安全', '登录记录', '设备', '组织与项目', '封禁与申诉', '审计'].map((k) => (
           <Button
@@ -411,28 +427,13 @@ export function UserHistory({ id, changed }: { id: string; changed: Reload }) {
           </p>
           <p>最近登录（90 天内） · {d.last ? formatTime(d.last) : '无可用记录'}</p>
           <p className={d.failures >= 5 ? 'ops-warning' : ''}>
-            今日已记录密码失败 {d.failures} 次 {d.failures >= 5 ? ' · 请复核异常登录' : ''}
+            今日已记录密码失败 {d.failures} 次{' '}
+            {d.more_events ? ' · 历史摘要有截断，请按时间翻页核对' : ''}{' '}
+            {d.failures >= 5 ? ' · 请复核异常登录' : ''}
           </p>
         </>
       )}
-      {tab === '设备' ? (
-        <>
-          <p className="form-help">设备类别来自浏览器声明，仅供参考。</p>
-          {!d.devices.length && '暂无记录'}
-          {d.devices.map((s) => (
-            <div className="ops-line" key={s.id}>
-              <div>
-                {s.device || '未记录'} · {s.methods?.join(' / ')}
-                <small>{s.id}</small>
-              </div>
-              <span>
-                {formatTime(s.created)} · {s.valid ? '有效' : '已失效'}
-              </span>
-            </div>
-          ))}
-          {d.more_devices && '仅显示前 100 条'}
-        </>
-      ) : tab === '组织与项目' ? (
+      {tab === '组织与项目' ? (
         <>
           {d.member ? (
             <p>
@@ -459,17 +460,13 @@ export function UserHistory({ id, changed }: { id: string; changed: Reload }) {
                 {statusLabel(d)} · {d.appeal_text || '无待处理申诉'}
               </p>
             )}
-            <p className="form-help">近 90 天内保留的记录 {d.more_events ? '· 已截断' : ''}</p>
-            {!events.length && '暂无匹配记录'}
-            {events.map((e) => (
-              <div className="ops-line" key={e.id}>
-                <div>
-                  {auditActionLabel(e.action) ?? e.action} · {e.reason || '—'}
-                  <small>{e.actor_id}</small>
-                </div>
-                {formatTime(e.created_at)}
-              </div>
-            ))}
+            <SecurityTimeline
+              key={tab}
+              tab={tab}
+              endpoint={endpoint(app.id)}
+              user={id}
+              revoke={revoke}
+            />
           </>
         )
       )}

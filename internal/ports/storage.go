@@ -95,6 +95,7 @@ type UserTx interface {
 	FindUser(string, string) (domain.User, error)
 	Users(string, int) ([]domain.User, error)
 	FilterUsers(string, string, int64, int64, int) ([]domain.User, error)
+	AuditWindow(since, before int64, id string, limit int) ([]domain.Audit, error)
 	RecentAudits(int64, int) ([]domain.Audit, error)
 	LiveSessionCount(int64) (int, error)
 	CreateUser(domain.User, string, string) error
@@ -107,6 +108,9 @@ type UserTx interface {
 type SessionTx interface {
 	Session(string, bool) (domain.Session, error)
 	SessionByHandle(string) (domain.Session, error)
+	DeviceSessions(userID, before string, limit int) ([]domain.Session, error)
+	ActiveForUser(userID string, epoch, at int64) (int, error)
+	ApplySessionLimit(userID string, epoch, at int64, policy domain.SessionPolicy) (int, error)
 	Sessions(string, string, int) ([]domain.Session, error)
 	PutSession(domain.Session) error
 	RevokeSessions(string) error

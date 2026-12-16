@@ -52,18 +52,19 @@ func (a App) AuthenticationPolicy() AuthenticationPolicy {
 }
 
 type App struct {
-	Resources  *ResourceLimits       `json:"-"`
-	Policy     *AuthenticationPolicy `json:"-"`
-	KeyEpoch   int64                 `json:"-"`
-	ID         string                `json:"id"`
-	Key        string                `json:"app_key"`
-	Name       string                `json:"name"`
-	Slug       string                `json:"slug"`
-	Status     string                `json:"status"`
-	Issuer     string                `json:"issuer"`
-	Version    int64                 `json:"config_version"`
-	CreatedAt  time.Time             `json:"created_at"`
-	RequireMFA bool                  `json:"require_mfa"`
+	SessionPolicy SessionPolicy         `json:"-"`
+	Resources     *ResourceLimits       `json:"-"`
+	Policy        *AuthenticationPolicy `json:"-"`
+	KeyEpoch      int64                 `json:"-"`
+	ID            string                `json:"id"`
+	Key           string                `json:"app_key"`
+	Name          string                `json:"name"`
+	Slug          string                `json:"slug"`
+	Status        string                `json:"status"`
+	Issuer        string                `json:"issuer"`
+	Version       int64                 `json:"config_version"`
+	CreatedAt     time.Time             `json:"created_at"`
+	RequireMFA    bool                  `json:"require_mfa"`
 }
 type SigningKey struct {
 	ID, AppID       string
@@ -113,6 +114,9 @@ type User struct {
 	TOTPLast        int64     `json:"-"`
 }
 type Session struct {
+	Network      string    `json:"-"`
+	LastGrant    time.Time `json:"-"`
+	Ended        time.Time `json:"-"`
 	Device       string    `json:"-"`
 	ClientID     string    `json:"-"`
 	ID           string    `json:"id"`
@@ -214,13 +218,14 @@ type ManagementSession struct {
 	Revoked                   bool
 }
 type Audit struct {
-	Reason    string    `json:"reason,omitempty"`
-	ID        string    `json:"id"`
-	AppID     string    `json:"app_id,omitempty"`
-	ActorID   string    `json:"actor_id"`
-	Action    string    `json:"action"`
-	SubjectID string    `json:"subject_id"`
-	CreatedAt time.Time `json:"created_at"`
+	RelatedUser string    `json:"-"`
+	Reason      string    `json:"reason,omitempty"`
+	ID          string    `json:"id"`
+	AppID       string    `json:"app_id,omitempty"`
+	ActorID     string    `json:"actor_id"`
+	Action      string    `json:"action"`
+	SubjectID   string    `json:"subject_id"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 type Message struct {
 	ID, AppID, Kind, Destination, Body string

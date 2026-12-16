@@ -1,3 +1,4 @@
+import { SessionPolicy } from './SessionPolicy'
 import { useProtection } from '../../app/protectionState'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import * as api from '../../api/endpoints'
@@ -44,6 +45,7 @@ export function AppSettingsTab() {
         </div>
         <p className="field-hint section-gap">当前账号为只读角色，不能修改配置。</p>
         <LoginPolicySection appId={app.id} canWrite={canManageLoginPolicy} />
+        <SessionPolicy />
         <ResourcePolicySection appId={app.id} canWrite={canManageLoginPolicy} />
       </div>
     )
@@ -53,6 +55,7 @@ export function AppSettingsTab() {
   return (
     <SettingsForm key={app.id} app={app} onSaved={reloadApp}>
       <LoginPolicySection appId={app.id} canWrite={canManageLoginPolicy} />
+      <SessionPolicy />
       <ResourcePolicySection appId={app.id} canWrite={canManageLoginPolicy} />
     </SettingsForm>
   )

@@ -104,7 +104,7 @@ func (p *platformTx) Apps(after string, n int) ([]domain.App, error) {
 	return out, nil
 }
 func (p *platformTx) PutApp(a domain.App) error {
-	policy, e := json.Marshal(a.AuthenticationPolicy())
+	policy, e := encodePolicy(a)
 	if e != nil {
 		return e
 	}
