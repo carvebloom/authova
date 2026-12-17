@@ -138,10 +138,20 @@ func TestAccountOperations(t *testing.T) {
 		}
 		tokens = newTokens
 		devices := call("?view=devices&user="+id, nil, 200)["items"].([]any)
-		if len(devices) != 2 || devices[1].(map[string]any)["valid"] != false {
+		if len(devices) != 2 || devices[1].(map[string]any)["valid"] != false || devices[1].(map[string]any)["status"] != "revoked" {
 			t.Fatal("old device")
 		}
 		latest := devices[0].(map[string]any)
+		for _, key := range []string{"handle_digest", "user_id", "epoch", "ended"} {
+			if _, found := latest[key]; found {
+				t.Fatalf("unexpected device field %s", key)
+			}
+		}
+		call("?view=devices&user="+id+"&cursor=00000000000000000000000000000000", nil, 400)
+		older := call("?view=devices&user="+id+"&cursor="+latest["id"].(string), nil, 200)["items"].([]any)
+		if len(older) != 1 || older[0].(map[string]any)["id"] != devices[1].(map[string]any)["id"] {
+			t.Fatal("device cursor repeated or skipped a session")
+		}
 		expiry, _ := time.Parse(time.RFC3339Nano, latest["expires"].(string))
 		created, _ := time.Parse(time.RFC3339Nano, latest["created"].(string))
 		if latest["last_grant"] == nil || latest["valid"] != true || expiry.Sub(created) != 2*time.Hour || call("?view=detail&user="+id, nil, 200)["active_count"] != float64(1) {

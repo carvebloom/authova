@@ -210,11 +210,7 @@ func (m *managementService) ListUserSessions(ctx context.Context, in *v1.ListUse
 		items, err := tx.Sessions(user.ID, after, limit+1)
 		now := m.server.Service.Now()
 		for index := range items {
-			if items[index].Status == "active" && (items[index].Epoch != user.Epoch || user.Status != "active") {
-				items[index].Status = "revoked"
-			} else if items[index].Status == "active" && !items[index].ExpiresAt.After(now) {
-				items[index].Status = "expired"
-			}
+			items[index].Status = items[index].EffectiveStatus(user, now)
 		}
 		return page(items, limit, func(s domain.Session) string { return s.ID }), err
 	})

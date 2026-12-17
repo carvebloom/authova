@@ -23,7 +23,22 @@ func (u *User) ChangeBan(disable bool, until, expectedEpoch int64) error {
 }
 
 func (s Session) ActiveFor(u User, now time.Time) bool {
-	return u.Status == "active" && s.UserID == u.ID && s.Epoch == u.Epoch && s.Status == "active" && s.ExpiresAt.After(now)
+	return s.EffectiveStatus(u, now) == "active"
+}
+
+// EffectiveStatus keeps stored terminal states and distinguishes revocation
+// from expiry. An epoch change wins even if the session has since expired.
+func (s Session) EffectiveStatus(u User, now time.Time) string {
+	switch {
+	case s.Status != "active":
+		return s.Status
+	case s.UserID != u.ID || s.Epoch != u.Epoch || u.Status != "active":
+		return "revoked"
+	case !s.ExpiresAt.After(now):
+		return "expired"
+	default:
+		return "active"
+	}
 }
 
 func (c Client) AllowsToken(scopes, audiences []string) bool {

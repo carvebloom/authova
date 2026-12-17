@@ -290,7 +290,7 @@ func (t *tx) UserEvents(user, kind string, since, before int64, id string, limit
 	// the requested category spans multiple kinds. Merge at most 3 small pages.
 	out := []domain.Audit{}
 	for _, k := range filters {
-		q := "SELECT a.payload FROM ops_events e STRAIGHT_JOIN audit_events a ON a.app_id=e.app_id AND a.id=e.event_id WHERE e.app_id=? AND e.user_id=? AND e.created_at>=?"
+		q := "SELECT e.event_id,e.created_at,e.kind,a.created_at,a.payload FROM ops_events e STRAIGHT_JOIN audit_events a ON a.app_id=e.app_id AND a.id=e.event_id WHERE e.app_id=? AND e.user_id=? AND e.created_at>=?"
 		args := []any{t.app, t.eventKey(user), since}
 		if k != 0 {
 			q += " AND e.kind=?"
@@ -307,18 +307,17 @@ func (t *tx) UserEvents(user, kind string, since, before int64, id string, limit
 		}
 		for rows.Next() {
 			var data []byte
-			if err = rows.Scan(&data); err != nil {
+			var event string
+			var indexedAt, storedAt int64
+			var indexedKind int
+			if err = rows.Scan(&event, &indexedAt, &indexedKind, &storedAt, &data); err != nil {
 				rows.Close()
 				return nil, classify(err)
 			}
-			var a domain.Audit
-			if err = t.open("audit", data, &a); err != nil {
+			a, err := t.decodeUserEvent(data, user, event, indexedAt, storedAt, indexedKind)
+			if err != nil {
 				rows.Close()
 				return nil, err
-			}
-			if a.AppID != t.app || (a.ActorID != user && a.SubjectID != user && a.RelatedUser != user) || k != 0 && eventKind(a.Action) != k {
-				rows.Close()
-				return nil, domain.ErrUnavailable
 			}
 			out = append(out, a)
 		}
@@ -334,6 +333,21 @@ func (t *tx) UserEvents(user, kind string, since, before int64, id string, limit
 	})
 	return out[:min(limit, len(out))], nil
 }
+
+// The timeline cursor is built from the decrypted audit row. Do not paginate
+// with a timestamp or event ID that differs from the index used by MySQL.
+func (t *tx) decodeUserEvent(data []byte, user, event string, indexedAt, storedAt int64, kind int) (domain.Audit, error) {
+	var a domain.Audit
+	if err := t.open("audit", data, &a); err != nil {
+		return domain.Audit{}, err
+	}
+	if a.AppID != t.app || a.ID != event || a.CreatedAt.Unix() != indexedAt || storedAt != indexedAt ||
+		eventKind(a.Action) != kind || (a.ActorID != user && a.SubjectID != user && a.RelatedUser != user) {
+		return domain.Audit{}, domain.ErrUnavailable
+	}
+	return a, nil
+}
+
 func (t *tx) UserSignals(id string, today int64) (last int64, failures int, err error) {
 	err = t.one("SELECT a.last_login,COALESCE(d.failures,0) FROM ops_accounts a LEFT JOIN ops_activity d ON d.app_id=a.app_id AND d.user_id=a.user_id AND d.bucket=? WHERE a.app_id=? AND a.user_id=?", today, t.app, id).Scan(&last, &failures)
 	return last, failures, classify(err)

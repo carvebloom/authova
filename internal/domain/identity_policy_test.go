@@ -32,3 +32,27 @@ func TestTokenMustStayWithinClientPolicy(t *testing.T) {
 		t.Fatal("disabled client")
 	}
 }
+
+func TestEffectiveSessionStatusPrecedence(t *testing.T) {
+	now := time.Unix(100, 0)
+	user := User{ID: "user", Epoch: 2, Status: "active"}
+	session := Session{UserID: user.ID, Epoch: user.Epoch, Status: "active", ExpiresAt: now}
+	if session.EffectiveStatus(user, now) != "expired" {
+		t.Fatal("expiry must be exclusive")
+	}
+	user.Epoch++
+	if session.EffectiveStatus(user, now) != "revoked" {
+		t.Fatal("epoch revocation takes precedence")
+	}
+	session.Status = "expired"
+	if session.EffectiveStatus(user, now) != "expired" {
+		t.Fatal("stored terminal state must be preserved")
+	}
+	session.Status = "active"
+	session.ExpiresAt = now.Add(time.Hour)
+	user.Epoch = session.Epoch
+	user.ID = "other"
+	if session.EffectiveStatus(user, now) != "revoked" {
+		t.Fatal("wrong owner")
+	}
+}

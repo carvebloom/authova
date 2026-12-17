@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-
 	"strconv"
 	"time"
 
@@ -63,9 +62,17 @@ func (s *Server) operations(w http.ResponseWriter, r *http.Request, call *manage
 				return err
 			}
 			if mode == "devices" {
-				output, e = devicePage(t, u, q.Get("cursor"), now)
+				output, e = application.ListDevices(t, u, q.Get("cursor"), now)
 			} else {
-				output, e = historyPage(t, u, q, now)
+				days, err := strconv.Atoi(q.Get("days"))
+				if err != nil {
+					return domain.ErrInvalid
+				}
+				before, id, err := pagePosition(q.Get("cursor"))
+				if err != nil {
+					return err
+				}
+				output, e = application.UserHistory(t, u.ID, q.Get("kind"), days, before, id, now)
 			}
 		case "detail":
 			u, err := t.User(q.Get("user"), false)
@@ -142,16 +149,11 @@ func auditPage(t ports.AuditTx, q url.Values) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var next string
-	if len(items) > 20 {
-		last := items[19]
-		next = strconv.FormatInt(last.CreatedAt.Unix(), 10) + "." + last.ID
-		items = items[:20]
-	}
+	page := application.AuditWindow(items)
 	return struct {
 		Items []domain.Audit `json:"items"`
 		Next  string         `json:"next_cursor"`
-	}{items, next}, nil
+	}{page.Items, page.Next}, nil
 }
 
 func (s *Server) governance(r *http.Request, call *managementCall, t ports.AppTx, actor domain.Operator, mode string) (any, error) {
