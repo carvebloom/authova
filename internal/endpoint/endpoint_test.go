@@ -27,3 +27,24 @@ func TestValidOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestRedirectPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		uri     string
+		dev, ok bool
+	}{
+		{"https://rp.test/callback?tenant=one", false, true},
+		{"https://rp.test/callback?path=%23", false, true},
+		{"http://localhost:8090/callback", true, true},
+		{"http://localhost:8090/callback", false, false},
+		{"http://rp.test/callback", true, false},
+		{"https://rp.test/callback#", false, false},
+		{"https://rp.test:65536/callback", false, false},
+		{"https://:443/callback", false, false},
+		{"https://user@rp.test/callback", false, false},
+	} {
+		if ValidRedirect(tc.uri, tc.dev) != tc.ok {
+			t.Errorf("unexpected redirect policy for %s", tc.uri)
+		}
+	}
+}
