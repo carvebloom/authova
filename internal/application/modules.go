@@ -141,13 +141,25 @@ func (s *Service) Recovery() RecoveryService {
 	return RecoveryService{signing: s.Signing(), store: s.Store, deps: s}
 }
 
-type passkeyTools interface {
+type selfCareTools interface {
 	loginTools
-	hasUsableLogin(loginReader, domain.Scope, domain.App, domain.User, loginExclusion, bool, bool) (bool, error)
+	passwordTools
+	HashPassword(context.Context, string) (string, error)
 }
+
+type SelfCareService struct {
+	store    appStore
+	deps     selfCareTools
+	sessions SessionsService
+}
+
+func (s *Service) SelfCare() SelfCareService {
+	return SelfCareService{store: s.Store, deps: s, sessions: s.Sessions()}
+}
+
 type PasskeysService struct {
 	store    appStore
-	deps     passkeyTools
+	deps     loginTools
 	sessions SessionsService
 	baseURL  string
 }

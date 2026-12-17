@@ -96,7 +96,7 @@ func TestWorkerExpiration(t *testing.T) {
 	now := time.Now().Unix()
 	items := []domain.Message{{ID: "expired", Created: now - 100, Expires: now - 1}, {ID: "legacy-expired", Created: now - 1000}, {ID: "exhausted", Created: now, Attempts: 9}}
 	for i := 0; i < 12; i++ {
-		items = append(items, domain.Message{ID: fmt.Sprint(i), Created: now, Expires: now + 60})
+		items = append(items, domain.Message{Kind: "email", ID: fmt.Sprint(i), Created: now, Expires: now + 60})
 	}
 	for _, m := range items {
 		w.processMessage(context.Background(), m)
@@ -127,7 +127,7 @@ func TestWorkerCancellationDrainsInFlight(t *testing.T) {
 	})}
 	items := make([]domain.Message, 20)
 	for i := range items {
-		items[i] = domain.Message{ID: fmt.Sprint(i), AppID: fmt.Sprint(i % 2), Attempts: 1, Created: time.Now().Unix()}
+		items[i] = domain.Message{Kind: "email", ID: fmt.Sprint(i), AppID: fmt.Sprint(i % 2), Attempts: 1, Created: time.Now().Unix()}
 	}
 	done := make(chan struct{})
 	q.pending = items
@@ -153,7 +153,7 @@ func TestWorkerSlowAppDoesNotBlockPeer(t *testing.T) {
 	q := &recordedQueue{outcomes: map[string]int{}, ack: make(chan string, 32)}
 	now := time.Now().Unix()
 	for i := 0; i < 12; i++ {
-		q.pending = append(q.pending, domain.Message{ID: fmt.Sprint(i), AppID: "slow", Attempts: 1, Created: now})
+		q.pending = append(q.pending, domain.Message{Kind: "email", ID: fmt.Sprint(i), AppID: "slow", Attempts: 1, Created: now})
 	}
 	started := make(chan string, 16)
 	release := make(chan struct{})
@@ -186,7 +186,7 @@ func TestWorkerSlowAppDoesNotBlockPeer(t *testing.T) {
 		}
 	}
 	q.mu.Lock()
-	q.pending = append(q.pending, domain.Message{ID: "quiet", AppID: "quiet", Attempts: 1, Created: now})
+	q.pending = append(q.pending, domain.Message{Kind: "email", ID: "quiet", AppID: "quiet", Attempts: 1, Created: now})
 	q.mu.Unlock()
 	select {
 	case id := <-q.ack:
@@ -255,5 +255,68 @@ func TestSMTPCancelClosesStalledGreeting(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("SMTP cancellation ignored")
+	}
+}
+
+type retryQueue struct {
+	recordedQueue
+	next    int64
+	outcome int
+}
+
+func (q *retryQueue) FinishMessage(_ context.Context, _ string, _ int, outcome int, next int64) error {
+	q.outcome, q.next = outcome, next
+	return nil
+}
+
+func TestWorkerSendBounds(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		ttl, parent time.Duration
+	}{
+		{"expiry", 5 * time.Second, time.Minute},
+		{"shutdown", time.Minute, 3 * time.Second},
+		{"provider limit", time.Minute, time.Minute},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			start := time.Now()
+			parent := start.Add(tc.parent)
+			ctx, cancel := context.WithDeadline(context.Background(), parent)
+			defer cancel()
+			expires := start.Add(tc.ttl).Unix()
+			q := &retryQueue{outcome: -1}
+			var deadline time.Time
+			w := Worker{Queue: q, Email: senderFunc(func(ctx context.Context, _ domain.Message) error {
+				deadline, _ = ctx.Deadline()
+				return errors.New("transient")
+			})}
+			w.processMessage(ctx, domain.Message{Kind: "email", Expires: expires, Attempts: 7})
+			switch tc.name {
+			case "expiry":
+				if !deadline.Equal(time.Unix(expires, 0)) {
+					t.Fatal("deadline must match message expiry")
+				}
+			case "shutdown":
+				if !deadline.Equal(parent) {
+					t.Fatal("parent deadline lost")
+				}
+			default:
+				if deadline.Before(start.Add(10*time.Second)) || deadline.After(time.Now().Add(10*time.Second)) {
+					t.Fatal("provider budget changed")
+				}
+			}
+			if q.outcome != 0 || q.next != expires {
+				t.Fatal("retry should wake at expiry")
+			}
+		})
+	}
+}
+func TestWorkerRejectsUnknownChannel(t *testing.T) {
+	q := &retryQueue{outcome: -1}
+	unexpected := senderFunc(func(context.Context, domain.Message) error { t.Fatal("unknown channel reached provider"); return nil })
+	w := Worker{Queue: q, Email: unexpected, Phone: unexpected}
+	w.processMessage(context.Background(), domain.Message{Kind: "unsupported", Created: time.Now().Unix(), Attempts: 1})
+	if q.outcome != 0 {
+		t.Fatal("missing provider should follow bounded retry policy")
 	}
 }

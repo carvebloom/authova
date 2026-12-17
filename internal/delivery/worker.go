@@ -270,15 +270,22 @@ func (w Worker) processMessage(ctx context.Context, m domain.Message) {
 	if m.Attempts > 8 || time.Now().Unix() >= expires {
 		outcome = 2
 	} else {
-		sender := w.Email
-		if m.Kind == "phone" {
+		var sender Sender
+		switch m.Kind {
+		case "email":
+			sender = w.Email
+		case "phone":
 			sender = w.Phone
 		}
 		if sender == nil {
 			err = &sendError{state: "not_sent", code: "provider_missing", cause: errors.New("delivery provider missing")}
 		} else {
-			deadline, cancel := context.WithTimeout(ctx, 10*time.Second)
-			err = sender.Send(deadline, m)
+			until := time.Unix(expires, 0)
+			if limit := time.Now().Add(10 * time.Second); limit.Before(until) {
+				until = limit
+			}
+			sendCtx, cancel := context.WithDeadline(ctx, until)
+			err = sender.Send(sendCtx, m)
 			cancel()
 		}
 		if err == nil {
@@ -287,6 +294,9 @@ func (w Worker) processMessage(ctx context.Context, m domain.Message) {
 	}
 	delay := time.Duration(1<<min(m.Attempts, 8)) * time.Second
 	next := time.Now().Add(delay).Unix()
+	if outcome == 0 {
+		next = min(next, expires)
+	}
 	completion, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	result = "retry"

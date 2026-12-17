@@ -46,20 +46,9 @@ func (s ConnectionsService) Create(t connectionCreator, actor, app string, in Co
 		}
 		in.Issuer = fixed
 	}
-	secret := ""
-	if in.ClientSecret != nil {
-		secret = *in.ClientSecret
-	}
-	if in.ProviderType == "alipay" {
-		if in.AlipayCredentials == nil || in.ClientSecret != nil || !federation.ValidAlipayAppID(in.ClientID) {
-			return c, domain.ErrInvalid
-		}
-		secret, err = federation.EncodeAlipayCredentials(*in.AlipayCredentials)
-		if err != nil {
-			return c, domain.ErrInvalid
-		}
-	} else if in.AlipayCredentials != nil || secret == "" || len(secret) > 4096 {
-		return c, domain.ErrInvalid
+	secret, err := federation.EncodeCredentials(in.ProviderType, in.ClientID, in.ClientSecret, in.AlipayCredentials)
+	if err != nil {
+		return c, err
 	}
 	if strings.TrimSpace(in.Name) == "" || len(in.Name) > 200 || in.ClientID == "" || len(in.ClientID) > 512 || !validConnectionIssuer(in.Issuer, s.insecure) {
 		return c, domain.ErrInvalid
@@ -113,20 +102,12 @@ func (s ConnectionsService) Update(t connectionEditor, actor, app, connectionID 
 		}
 		c.Status = *in.Status
 	}
-	if in.Secret != nil {
-		if c.ProviderType == "alipay" || *in.Secret == "" || len(*in.Secret) > 4096 {
-			return c, domain.ErrInvalid
+	if in.Secret != nil || in.AlipayCredentials != nil {
+		secret, err := federation.EncodeCredentials(c.ProviderType, c.ClientID, in.Secret, in.AlipayCredentials)
+		if err != nil {
+			return c, err
 		}
-		c.Secret = *in.Secret
-	}
-	if in.AlipayCredentials != nil {
-		if c.ProviderType != "alipay" {
-			return c, domain.ErrInvalid
-		}
-		c.Secret, e = federation.EncodeAlipayCredentials(*in.AlipayCredentials)
-		if e != nil {
-			return c, domain.ErrInvalid
-		}
+		c.Secret = secret
 	}
 	if in.Name == nil && in.Status == nil && in.Secret == nil && in.AlipayCredentials == nil {
 		return c, domain.ErrInvalid

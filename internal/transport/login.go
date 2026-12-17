@@ -262,7 +262,7 @@ func (s *Server) loginAction(w http.ResponseWriter, r *http.Request, scope domai
 	case "verify":
 		e = s.Service.Authentication().VerifyChallenge(r.Context(), scope, id, r.Form.Get("challenge_id"), r.Form.Get("code"))
 	case "bind":
-		e = s.Service.BindVerifiedIdentifier(r.Context(), scope, id)
+		e = s.Service.SelfCare().BindVerifiedIdentifier(r.Context(), scope, id)
 	case "register":
 		e = s.Service.Authentication().Register(r.Context(), scope, id, r.Form.Get("password"), r.Form.Get("display_name"))
 	case "reset":

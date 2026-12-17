@@ -421,7 +421,7 @@ func TestPasskeyLifecycle(t *testing.T) {
 				}); e != nil {
 					t.Fatal(e)
 				}
-				if e = f.service.EraseSelf(ctx, f.scope1, handle); e != nil {
+				if e = f.service.SelfCare().EraseSelf(ctx, f.scope1, handle); e != nil {
 					t.Fatal(e)
 				}
 				if e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {

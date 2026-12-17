@@ -323,7 +323,7 @@ func (f *fixture) unlinkChecks(t *testing.T) {
 	}
 
 	handle := f.sessionFor(t, u)
-	if e = f.service.UnlinkExternal(ctx, f.scope1, handle, c1.ID, false, false); !errors.Is(e, domain.ErrConflict) {
+	if e = f.service.SelfCare().UnlinkExternal(ctx, f.scope1, handle, c1.ID, false, false); !errors.Is(e, domain.ErrConflict) {
 		t.Fatal("same-connection count or profile email allowed lockout", e)
 	}
 	e = f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error { return tx.BindExternal(c2.ID, "subject-three", u.ID) })
@@ -334,7 +334,7 @@ func (f *fixture) unlinkChecks(t *testing.T) {
 	if status != 200 {
 		t.Fatal(status)
 	}
-	if e = f.service.UnlinkExternal(ctx, f.scope1, handle, c1.ID, false, false); !errors.Is(e, domain.ErrConflict) {
+	if e = f.service.SelfCare().UnlinkExternal(ctx, f.scope1, handle, c1.ID, false, false); !errors.Is(e, domain.ErrConflict) {
 		t.Fatal("disabled provider counted as usable", e)
 	}
 	status, _ = f.managementJSON("PATCH", "/connections/"+c2.ID, map[string]any{"config_version": 2, "reason": "restore alternative", "status": "active"})
@@ -342,7 +342,7 @@ func (f *fixture) unlinkChecks(t *testing.T) {
 		t.Fatal(status)
 	}
 
-	if e = f.service.UnlinkExternal(ctx, f.scope1, handle, c1.ID, false, false); e != nil {
+	if e = f.service.SelfCare().UnlinkExternal(ctx, f.scope1, handle, c1.ID, false, false); e != nil {
 		t.Fatal(e)
 	}
 	e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
@@ -354,7 +354,7 @@ func (f *fixture) unlinkChecks(t *testing.T) {
 	}
 	u.Epoch++
 	handle = f.sessionFor(t, u)
-	if e = f.service.UnlinkExternal(ctx, f.scope1, handle, c2.ID, false, false); !errors.Is(e, domain.ErrConflict) {
+	if e = f.service.SelfCare().UnlinkExternal(ctx, f.scope1, handle, c2.ID, false, false); !errors.Is(e, domain.ErrConflict) {
 		t.Fatal("last binding removed", e)
 	}
 	if e = f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error { return tx.BindExternal(c1.ID, "parallel-subject", u.ID) }); e != nil {
@@ -366,7 +366,7 @@ func (f *fixture) unlinkChecks(t *testing.T) {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			results <- f.service.UnlinkExternal(ctx, f.scope1, handle, connection, false, false)
+			results <- f.service.SelfCare().UnlinkExternal(ctx, f.scope1, handle, connection, false, false)
 		}()
 	}
 	group.Wait()
@@ -476,7 +476,23 @@ func (f *fixture) phoneChecks(t *testing.T) {
 	if e = f.service.Authentication().VerifyChallenge(ctx, f.scope1, bind.ID, id, "123456"); e != nil {
 		t.Fatal(e)
 	}
-	if e = f.service.BindVerifiedIdentifier(ctx, f.scope1, bind.ID); e != nil {
+	badID := secure.Random(32)
+	// An unsupported proof must not change the user or consume the valid session.
+	if e = f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error {
+		bad, err := tx.Flow(bind.ID, false)
+		if err != nil {
+			return err
+		}
+		bad.ID = badID
+		bad.VerifiedKind = "unsupported"
+		return tx.PutFlow(bad)
+	}); e != nil {
+		t.Fatal(e)
+	}
+	if e = f.service.SelfCare().BindVerifiedIdentifier(ctx, f.scope1, badID); !errors.Is(e, domain.ErrForbidden) {
+		t.Fatalf("unexpected binding result: %v", e)
+	}
+	if e = f.service.SelfCare().BindVerifiedIdentifier(ctx, f.scope1, bind.ID); e != nil {
 		t.Fatal(e)
 	}
 	if e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {

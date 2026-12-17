@@ -154,7 +154,7 @@ func TestCredentialWriteConcurrency(t *testing.T) {
 				done := make(chan error, 1)
 				go func() { done <- copyService.Authentication().ResetPassword(ctx, f.scope1, reset.ID, changed) }()
 				awaitReview(t, barrier)
-				bindErr := f.service.BindVerifiedIdentifier(ctx, f.scope1, bind.ID)
+				bindErr := f.service.SelfCare().BindVerifiedIdentifier(ctx, f.scope1, bind.ID)
 				close(barrier.resume)
 				resetErr := <-done
 				var u domain.User
@@ -199,7 +199,7 @@ func TestCredentialWriteConcurrency(t *testing.T) {
 				copyService.Store = reviewStore{Store: f.store, barrier: barrier, userLock: true}
 				changed := "Review pending self-password change phrase"
 				done := make(chan error, 1)
-				go func() { done <- copyService.SelfPassword(ctx, f.scope1, handle, password, changed) }()
+				go func() { done <- copyService.SelfCare().SelfPassword(ctx, f.scope1, handle, password, changed) }()
 				awaitReview(t, barrier)
 				codes, regenErr := f.service.Authentication().RegenerateRecoveryCodes(ctx, f.scope1, handle, secure.TOTP(seed, time.Now().Unix()/30))
 				close(barrier.resume)
@@ -501,15 +501,15 @@ func TestSensitiveWritesRejectSingleSessionRevocation(t *testing.T) {
 					var err error
 					switch operation {
 					case "password":
-						err = service.SelfPassword(ctx, f.scope1, handle, password, "Sensitive write new password phrase")
+						err = service.SelfCare().SelfPassword(ctx, f.scope1, handle, password, "Sensitive write new password phrase")
 					case "mfa-replace":
 						_, err = service.Authentication().BeginMFAReplacement(ctx, f.scope1, handle, secure.TOTP(seed, time.Now().Unix()/30), secure.Random(32))
 					case "recovery-codes":
 						_, err = service.Authentication().RegenerateRecoveryCodes(ctx, f.scope1, handle, secure.TOTP(seed, time.Now().Unix()/30))
 					case "erase":
-						err = service.EraseSelf(ctx, f.scope1, handle)
+						err = service.SelfCare().EraseSelf(ctx, f.scope1, handle)
 					case "unlink":
-						err = service.UnlinkExternal(ctx, f.scope1, handle, "absent", true, true)
+						err = service.SelfCare().UnlinkExternal(ctx, f.scope1, handle, "absent", true, true)
 					}
 					done <- err
 				}()

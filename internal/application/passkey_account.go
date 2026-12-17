@@ -30,7 +30,7 @@ func (s PasskeysService) DeletePasskey(ctx context.Context, scope domain.Scope, 
 		if a.Status != "active" {
 			return domain.ErrForbidden
 		}
-		usable, e := s.deps.hasUsableLogin(t, scope, a, user, loginExclusion{passkeyID: id}, emailReady, phoneReady)
+		usable, e := hasUsableLogin(s.deps, t, scope, a, user, loginExclusion{passkeyID: id}, emailReady, phoneReady)
 		if e != nil {
 			return e
 		}

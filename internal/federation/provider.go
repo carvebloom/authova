@@ -29,20 +29,11 @@ func New(kind string, client *http.Client) (Provider, error) {
 	if client == nil {
 		return nil, domain.ErrUnavailable
 	}
-	switch kind {
-	case "", "oidc":
-		return oidcProvider{client}, nil
-	case "github":
-		return githubProvider{client}, nil
-	case "wechat":
-		return wechatProvider{client}, nil
-	case "qq":
-		return qqProvider{client}, nil
-	case "alipay":
-		return alipayProvider{client}, nil
-	default:
+	d, ok := lookup(kind)
+	if !ok {
 		return nil, domain.ErrInvalid
 	}
+	return d.build(client), nil
 }
 
 type oidcProvider struct{ client *http.Client }

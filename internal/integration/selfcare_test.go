@@ -30,10 +30,10 @@ func (f *fixture) selfcareChecks(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if e = f.service.SelfPassword(ctx, f.scope1, handle, "wrong password", "a new valid selfcare password phrase"); !errors.Is(e, domain.ErrUnauthenticated) {
+	if e = f.service.SelfCare().SelfPassword(ctx, f.scope1, handle, "wrong password", "a new valid selfcare password phrase"); !errors.Is(e, domain.ErrUnauthenticated) {
 		t.Fatal("wrong old password accepted")
 	}
-	if e = f.service.SelfPassword(ctx, f.scope1, handle, password, "a new valid selfcare password phrase"); e != nil {
+	if e = f.service.SelfCare().SelfPassword(ctx, f.scope1, handle, password, "a new valid selfcare password phrase"); e != nil {
 		t.Fatal(e)
 	}
 	e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
@@ -59,7 +59,7 @@ func (f *fixture) selfcareChecks(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if e = f.service.EraseSelf(ctx, f.scope1, handle); e != nil {
+	if e = f.service.SelfCare().EraseSelf(ctx, f.scope1, handle); e != nil {
 		t.Fatal(e)
 	}
 	e = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {

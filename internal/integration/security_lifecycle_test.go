@@ -464,7 +464,7 @@ func (f *fixture) policyUnlink(t *testing.T) {
 	if status != 200 {
 		t.Fatal(status)
 	}
-	if e := f.service.UnlinkExternal(ctx, f.scope1, handle, c.ID, true, true); !errors.Is(e, domain.ErrConflict) {
+	if e := f.service.SelfCare().UnlinkExternal(ctx, f.scope1, handle, c.ID, true, true); !errors.Is(e, domain.ErrConflict) {
 		t.Fatal("disabled local methods counted as a usable alternative", e)
 	}
 	policy.EmailOTPEnabled = true
@@ -472,7 +472,7 @@ func (f *fixture) policyUnlink(t *testing.T) {
 	if status != 200 {
 		t.Fatal(status)
 	}
-	if e := f.service.UnlinkExternal(ctx, f.scope1, handle, c.ID, true, false); e != nil {
+	if e := f.service.SelfCare().UnlinkExternal(ctx, f.scope1, handle, c.ID, true, false); e != nil {
 		t.Fatal("usable allowed alias rejected", e)
 	}
 }

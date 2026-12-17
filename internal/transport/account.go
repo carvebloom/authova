@@ -97,12 +97,12 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 			!s.limit(w, r, "password-source:"+a.ID+":"+remoteIP(r), 20, time.Minute) {
 			return
 		}
-		e = s.Service.SelfPassword(r.Context(), scope, cookie.Value, r.Form.Get("old_password"), r.Form.Get("new_password"))
+		e = s.Service.SelfCare().SelfPassword(r.Context(), scope, cookie.Value, r.Form.Get("old_password"), r.Form.Get("new_password"))
 	case "erase":
 		if r.Form.Get("confirm") != "DELETE" {
 			e = domain.ErrInvalid
 		} else {
-			e = s.Service.EraseSelf(r.Context(), scope, cookie.Value)
+			e = s.Service.SelfCare().EraseSelf(r.Context(), scope, cookie.Value)
 		}
 	case "identifier", "link":
 		flow, handle, err := s.Service.Sessions().BeginAccountFlow(r.Context(), scope, session, user, action == "link")
@@ -133,7 +133,7 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, a domain.App, s
 			e = domain.ErrUnauthenticated
 			break
 		}
-		e = s.Service.UnlinkExternal(r.Context(), scope, cookie.Value, r.Form.Get("connection_id"), s.EmailConfigured, s.PhoneConfigured)
+		e = s.Service.SelfCare().UnlinkExternal(r.Context(), scope, cookie.Value, r.Form.Get("connection_id"), s.EmailConfigured, s.PhoneConfigured)
 
 	default:
 		e = domain.ErrNotFound
