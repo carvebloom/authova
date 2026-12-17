@@ -19,7 +19,7 @@ type AccountOverview struct {
 	Team        bool
 }
 
-func (s SessionsService) AccountOverview(ctx context.Context, scope domain.Scope, handle string, includeTeam bool) (AccountOverview, error) {
+func (s SessionsService) AccountOverview(ctx context.Context, scope domain.Scope, handle string, includeDetails bool) (AccountOverview, error) {
 	var result AccountOverview
 	err := s.store.App(ctx, scope, false, func(t ports.AppTx) error {
 		session, user, err := s.AuthenticatedSession(t, scope, handle, false)
@@ -27,10 +27,11 @@ func (s SessionsService) AccountOverview(ctx context.Context, scope domain.Scope
 			return err
 		}
 		result.Session, result.User = session, user
-		if includeTeam {
-			if member, lookup := t.OrganizationMember(user.ID); lookup == nil {
-				result.Team = member.Status == "active" && (member.Role == "owner" || member.Role == "admin")
-			}
+		if !includeDetails {
+			return nil
+		}
+		if member, lookup := t.OrganizationMember(user.ID); lookup == nil {
+			result.Team = member.Status == "active" && (member.Role == "owner" || member.Role == "admin")
 		}
 		result.Connections, err = t.Connections()
 		if err != nil {

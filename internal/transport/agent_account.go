@@ -7,9 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/carvebloom/authova/internal/application"
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
 	"github.com/carvebloom/authova/internal/secure"
 )
 
@@ -40,56 +38,35 @@ func (s *Server) accountAgents(w http.ResponseWriter, r *http.Request, a domain.
 		problem(w, r, domain.ErrForbidden)
 		return true
 	}
+	sessions := s.Service.Sessions()
+	if r.Method == "POST" {
+		parts := strings.Split(strings.TrimPrefix(r.URL.Path, base+"/"), "/")
+		version, err := strconv.ParseInt(r.Form.Get("config_version"), 10, 64)
+		switch {
+		case r.Form.Get("confirm") != "revoke":
+			problem(w, r, domain.ErrInvalid)
+		case len(parts) != 2 || parts[1] != "revoke":
+			problem(w, r, domain.ErrNotFound)
+		case err != nil:
+			problem(w, r, domain.ErrInvalid)
+		default:
+			if err = sessions.RevokeAccountGrant(r.Context(), scope, handle, parts[0], version); err != nil {
+				problem(w, r, err)
+				return true
+			}
+			http.Redirect(w, r, base, http.StatusSeeOther)
+		}
+		return true
+	}
 	after, limit := paging(r)
-	page := accountAgentPage{App: a, Base: base, CSRF: csrf, AssetVersion: loginAssetVersion, Items: []accountAgentGrant{}}
-	err := s.Service.Store.App(r.Context(), scope, r.Method == "POST", func(t ports.AppTx) error {
-		_, u, e := s.Service.Sessions().AuthenticatedSession(t, scope, handle, false)
-		if e != nil {
-			return e
-		}
-		if r.Method == "POST" {
-			if r.Form.Get("confirm") != "revoke" {
-				return domain.ErrInvalid
-			}
-			parts := strings.Split(strings.TrimPrefix(r.URL.Path, base+"/"), "/")
-			if len(parts) != 2 || parts[1] != "revoke" {
-				return domain.ErrNotFound
-			}
-			version, e := strconv.ParseInt(r.Form.Get("config_version"), 10, 64)
-			if e != nil {
-				return domain.ErrInvalid
-			}
-			_, e = s.Service.Agents().RevokeAgentGrant(t, u.ID, parts[0], application.AgentVersionedReason{Version: version, Reason: "user_revoked_from_account"}, u.ID)
-			return e
-		}
-		grants, e := t.AgentGrants(domain.AgentFilter{After: after, Limit: limit + 1, UserID: u.ID})
-		if e != nil {
-			return e
-		}
-		if len(grants) > limit {
-			page.Next = grants[limit-1].ID
-			grants = grants[:limit]
-		}
-		names := map[string]string{}
-		for _, g := range grants {
-			if names[g.AgentID] == "" {
-				agent, e := t.Agent(g.AgentID, false)
-				if e != nil {
-					return e
-				}
-				names[g.AgentID] = agent.Name
-			}
-			page.Items = append(page.Items, accountAgentGrant{Grant: g, Name: names[g.AgentID], Live: g.Status == "active" && g.Expires > s.Service.Now().Unix(), ExpiresAt: time.Unix(g.Expires, 0).UTC().Format(time.RFC3339)})
-		}
-		return nil
-	})
+	grants, err := sessions.AccountAgentGrants(r.Context(), scope, handle, after, limit)
 	if err != nil {
 		problem(w, r, err)
 		return true
 	}
-	if r.Method == "POST" {
-		http.Redirect(w, r, base, http.StatusSeeOther)
-		return true
+	page := accountAgentPage{App: a, Base: base, CSRF: csrf, AssetVersion: loginAssetVersion, Next: grants.Next, Items: make([]accountAgentGrant, 0, len(grants.Items))}
+	for _, item := range grants.Items {
+		page.Items = append(page.Items, accountAgentGrant{Grant: item.Grant, Name: item.Name, Live: item.Live, ExpiresAt: time.Unix(item.Grant.Expires, 0).UTC().Format(time.RFC3339)})
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	agentAccountTemplate.Execute(w, page)

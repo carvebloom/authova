@@ -179,6 +179,15 @@ func TestAgentCredentialAndInstallationCannotBeSubstituted(t *testing.T) {
 func TestAgentCrossAppHTTPBoundaries(t *testing.T) {
 	agentDatabases(t, func(t *testing.T, f *fixture) {
 		a, install := newAgentFixture(t, f, []string{domain.AgentAutonomous})
+		if err := f.store.App(context.Background(), f.scope2, false, func(tx ports.AppTx) error {
+			names, err := tx.AgentNames([]string{a.Agent.ID})
+			if err == nil && len(names) != 0 {
+				t.Fatal("account page resolved a foreign App's agent name")
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
 		for _, path := range []string{"/agents/" + a.Agent.ID, "/agent-installations/" + install.ID, "/agent-grants/" + install.AutonomousGrantID} {
 			status, _ := agentAPIAs(t, f, f.app2.ID, f.operatorToken, "GET", path, nil)
 			if status != 404 {

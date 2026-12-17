@@ -6,6 +6,7 @@ import "github.com/carvebloom/authova/internal/domain"
 // an App identifier, and no repository can select another App.
 type AgentTx interface {
 	Agent(string, bool) (domain.Agent, error)
+	AgentNames([]string) (map[string]string, error)
 	SharedAgent(string) (domain.Agent, error)
 	AgentByClient(string) (domain.Agent, error)
 	Agents(string, int) ([]domain.Agent, error)

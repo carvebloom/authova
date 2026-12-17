@@ -8,7 +8,6 @@ import (
 
 	"github.com/carvebloom/authova/internal/application"
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
 	"github.com/carvebloom/authova/internal/secure"
 )
 
@@ -74,36 +73,16 @@ func (s *Server) accountPasskeys(w http.ResponseWriter, r *http.Request, a domai
 		return false
 	}
 	if r.Method == "GET" && r.URL.Path == base {
-		items := []map[string]any{}
-		enabled := false
-		err := s.Service.Store.App(r.Context(), scope, false, func(t ports.AppTx) error {
-			_, current, e := s.Service.Sessions().AuthenticatedSession(t, scope, handle, false)
-			if e != nil {
-				return e
-			}
-			app, e := t.App()
-			if e != nil {
-				return e
-			}
-			enabled = app.AuthenticationPolicy().PasskeyEnabled
-			keys, e := t.Passkeys(current.ID)
-			if e != nil {
-				return e
-			}
-			for _, key := range keys {
-				var used any
-				if key.Version > 1 {
-					used = key.UpdatedAt
-				}
-				items = append(items, map[string]any{"id": key.ID, "name": key.Name, "config_version": key.Version, "created_at": key.CreatedAt, "last_used_at": used})
-			}
-			return nil
-		})
+		page, err := s.Service.Passkeys().AccountKeys(r.Context(), scope, handle)
 		if err != nil {
 			problem(w, r, err)
 			return true
 		}
-		jsonReply(w, 200, map[string]any{"enabled": enabled, "available": s.Service.Passkeys().PasskeyAvailable(a), "items": items})
+		items := make([]map[string]any, 0, len(page.Items))
+		for _, key := range page.Items {
+			items = append(items, map[string]any{"id": key.ID, "name": key.Name, "config_version": key.Version, "created_at": key.CreatedAt, "last_used_at": key.LastUsedAt})
+		}
+		jsonReply(w, 200, map[string]any{"enabled": page.Enabled, "available": page.Available, "items": items})
 		return true
 	}
 	if !s.sameOrigin(r) || !secure.Equal(csrf, r.Header.Get("X-CSRF-Token")) {

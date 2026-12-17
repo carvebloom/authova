@@ -60,6 +60,31 @@ func TestPasskeyHTTPCeremonies(t *testing.T) {
 				}
 				return response.StatusCode, out
 			}
+			checkList := func(want int) {
+				t.Helper()
+				res, err := f.http.Get(f.app1.Issuer + "/ui/account/passkeys")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer res.Body.Close()
+				var page map[string]any
+				if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&page) != nil || len(page) != 3 || page["enabled"] != true || page["available"] != true {
+					t.Fatalf("invalid passkey list response, HTTP %d", res.StatusCode)
+				}
+				rows, ok := page["items"].([]any)
+				if !ok || len(rows) != want {
+					t.Fatalf("want %d passkeys", want)
+				}
+				if want == 0 {
+					return
+				}
+				item, ok := rows[0].(map[string]any)
+				lastUsed, hasUsage := item["last_used_at"]
+				if !ok || len(item) != 5 || item["name"] != "Virtual device" || item["id"] == nil || item["created_at"] == nil || item["config_version"] != float64(1) || !hasUsage || lastUsed != nil {
+					t.Fatal("unexpected public metadata for new passkey")
+				}
+			}
+			checkList(0)
 			if status, _ := call("/ui/account/passkeys/register/begin", "missing", map[string]any{"name": "Virtual device"}); status != 403 {
 				t.Fatal("missing CSRF accepted", status)
 			}
@@ -76,6 +101,7 @@ func TestPasskeyHTTPCeremonies(t *testing.T) {
 			if status, _ = call("/ui/account/passkeys/register/finish", csrf, finish); status == 200 {
 				t.Fatal("registration replay accepted")
 			}
+			checkList(1)
 			flow := f.securityFlow(t, "authorize")
 			response, e := f.http.Get(f.app1.Issuer + "/ui/flows/" + flow.ID)
 			if e != nil {

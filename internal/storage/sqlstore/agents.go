@@ -130,13 +130,36 @@ func (t *tx) loadAgent(id, suffix string) (domain.Agent, error) {
 	if e != nil {
 		return domain.Agent{}, classify(e)
 	}
-	v, e := openAgent[agentValueV1](t, "agent", id, row.Payload)
+	return t.decodeAgent(id, row.Payload)
+}
+func (t *tx) decodeAgent(id string, payload []byte) (domain.Agent, error) {
+	v, e := openAgent[agentValueV1](t, "agent", id, payload)
 	out := domain.Agent(v)
 	if e == nil && (out.ID != id || out.AppID != t.app) {
 		e = domain.ErrUnavailable
 	}
 
 	return out, e
+}
+
+// AgentNames resolves one bounded account page, scoped and authenticated like Agent.
+func (t *tx) AgentNames(ids []string) (map[string]string, error) {
+	if len(ids) == 0 || len(ids) > 100 {
+		return nil, domain.ErrInvalid
+	}
+	rows, err := t.entities().Agent.Query().Where(agent.AppIDEQ(t.app), agent.IDIn(ids...)).Select(agent.FieldID, agent.FieldPayload).All(t.ctx)
+	if err != nil {
+		return nil, classify(err)
+	}
+	names := make(map[string]string, len(rows))
+	for _, row := range rows {
+		a, err := t.decodeAgent(row.ID, row.Payload)
+		if err != nil {
+			return nil, err
+		}
+		names[row.ID] = a.Name
+	}
+	return names, nil
 }
 
 func (t *tx) AgentByClient(client string) (domain.Agent, error) {
@@ -154,14 +177,11 @@ func (t *tx) Agents(after string, n int) ([]domain.Agent, error) {
 	}
 	out := make([]domain.Agent, 0, len(rows))
 	for _, row := range rows {
-		v, e := openAgent[agentValueV1](t, "agent", row.ID, row.Payload)
+		v, e := t.decodeAgent(row.ID, row.Payload)
 		if e != nil {
 			return nil, e
 		}
-		if v.ID != row.ID || v.AppID != t.app {
-			return nil, domain.ErrUnavailable
-		}
-		out = append(out, domain.Agent(v))
+		out = append(out, v)
 	}
 	return out, nil
 }
