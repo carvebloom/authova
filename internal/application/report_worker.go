@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
@@ -84,13 +85,13 @@ func (s ReportingService) RunReports(ctx context.Context) {
 			continue
 		}
 		delay = 250 * time.Millisecond
-		for _, id := range ids {
-			cursor = id
+		cursor = ids[len(ids)-1]
+		runReportRound(ctx, ids, func(ctx context.Context, id string) {
 			scope, e := domain.AppScope(id)
 			if e != nil || s.runBatch(ctx, scope) != nil {
 				slog.Warn("reports.batch_failed")
 			}
-		}
+		})
 		if len(ids) < 50 {
 			cursor = ""
 		}
@@ -152,4 +153,29 @@ func (s ReportingService) runBatch(ctx context.Context, scope domain.Scope) erro
 		slog.Warn("reports.defer_failed")
 	}
 	return err
+}
+
+// Each application gets one batch per round. Limit concurrency across apps
+// and join all work before polling again or releasing the store.
+func runReportRound(ctx context.Context, ids []string, run func(context.Context, string)) {
+	jobs := make(chan string)
+	var wg sync.WaitGroup
+	for range min(2, len(ids)) {
+		wg.Go(func() {
+			for id := range jobs {
+				if ctx.Err() == nil {
+					run(ctx, id)
+				}
+			}
+		})
+	}
+	defer wg.Wait()
+	defer close(jobs)
+	for _, id := range ids {
+		select {
+		case jobs <- id:
+		case <-ctx.Done():
+			return
+		}
+	}
 }

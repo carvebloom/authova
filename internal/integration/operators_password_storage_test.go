@@ -363,7 +363,7 @@ func TestLogoutBeforePlatformRoleWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatal("target changed after logout")
 	}
-	if err = f.service.AppManage(ctx, f.operatorToken, f.scope1, true, false, func(ports.AppTx, domain.Operator) error { return domain.ErrConflict }); !errors.Is(err, domain.ErrUnauthenticated) {
+	if err = f.service.AppManage(ctx, f.operatorToken, f.scope1, application.ManagementAccess{Write: true, Private: false}, func(ports.AppTx, domain.Operator) error { return domain.ErrConflict }); !errors.Is(err, domain.ErrUnauthenticated) {
 		t.Fatal("revoked platform session reached app management")
 	}
 	if actor.ID == target.ID {

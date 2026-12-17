@@ -79,19 +79,32 @@ func (s *Service) CreateApp(ctx context.Context, token, name, slug string, idem 
 	return
 }
 
+// ManagementAccess describes the operation selected by the route, never request data.
+type ManagementAccess struct {
+	Write   bool
+	Private bool
+}
+
+func (a ManagementAccess) authorize(o domain.Operator) error {
+	if o.Role == "auditor" && (a.Write || (a.Private && o.AppID == "")) {
+		return domain.ErrForbidden
+	}
+	return nil
+}
+
 // AppManage is the narrow, audited platform support path; auditors see metadata only.
 // The current session and operator are rechecked in the App transaction.
-func (s *Service) AppManage(ctx context.Context, token string, scope domain.Scope, write, private bool, fn func(ports.AppTx, domain.Operator) error) error {
-	return s.manage(ctx, token, scope, write, private, false, fn)
+func (s *Service) AppManage(ctx context.Context, token string, scope domain.Scope, access ManagementAccess, fn func(ports.AppTx, domain.Operator) error) error {
+	return s.manage(ctx, token, scope, access, false, fn)
 }
 func (s *Service) ManageOperations(ctx context.Context, token string, scope domain.Scope, write bool, fn func(ports.AppTx, domain.Operator) error) error {
-	return s.manage(ctx, token, scope, write, true, true, fn)
+	return s.manage(ctx, token, scope, ManagementAccess{Write: write, Private: true}, true, fn)
 }
-func (s *Service) manage(ctx context.Context, token string, scope domain.Scope, write, private, operations bool, fn func(ports.AppTx, domain.Operator) error) error {
+func (s *Service) manage(ctx context.Context, token string, scope domain.Scope, access ManagementAccess, operations bool, fn func(ports.AppTx, domain.Operator) error) error {
 	if token == "" {
 		return domain.ErrUnauthenticated
 	}
-	return s.Store.App(ctx, scope, write, func(t ports.AppTx) error {
+	return s.Store.App(ctx, scope, access.Write, func(t ports.AppTx) error {
 		var o domain.Operator
 		var e error
 		if strings.Count(token, ".") == 2 {
@@ -99,20 +112,17 @@ func (s *Service) manage(ctx context.Context, token string, scope domain.Scope, 
 			if err != nil {
 				return err
 			}
-			o, e = s.appOperator(t, a, token, write)
+			o, e = s.appOperator(t, a, token, access.Write)
 		} else {
-			o, e = t.ManagementOperator(s.Vault.Digest("management-token", token), write)
+			o, e = t.ManagementOperator(s.Vault.Digest("management-token", token), access.Write)
 		}
 		if e != nil {
 			return e
 		}
-		if write && o.Role == "auditor" {
-			return domain.ErrForbidden
+		if err := access.authorize(o); err != nil {
+			return err
 		}
-		if private && o.Role == "auditor" && o.AppID == "" {
-			return domain.ErrForbidden
-		}
-		if write && !operations {
+		if access.Write && !operations {
 			if e := s.Accounts().allowed(t, o, "management"); e != nil {
 				return e
 			}

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/carvebloom/authova/internal/application"
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
 	"github.com/carvebloom/authova/internal/secure"
@@ -96,7 +97,7 @@ func (f *fixture) managementChecks(t *testing.T) {
 	if e != nil || operator.AppID != f.app1.ID || operator.Role != "owner" {
 		t.Fatal("App management principal invalid", e)
 	}
-	e = f.service.AppManage(ctx, token, f.scope2, false, true, func(ports.AppTx, domain.Operator) error { return nil })
+	e = f.service.AppManage(ctx, token, f.scope2, application.ManagementAccess{Write: false, Private: true}, func(ports.AppTx, domain.Operator) error { return nil })
 	if e == nil {
 		t.Fatal("management token accepted in another App")
 	}
@@ -104,11 +105,11 @@ func (f *fixture) managementChecks(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	e = f.service.AppManage(ctx, token, f.scope1, true, false, func(ports.AppTx, domain.Operator) error { return nil })
+	e = f.service.AppManage(ctx, token, f.scope1, application.ManagementAccess{Write: true, Private: false}, func(ports.AppTx, domain.Operator) error { return nil })
 	if e == nil {
 		t.Fatal("revoked write role cached")
 	}
-	e = f.service.AppManage(ctx, token, f.scope1, false, true, func(ports.AppTx, domain.Operator) error { return nil })
+	e = f.service.AppManage(ctx, token, f.scope1, application.ManagementAccess{Write: false, Private: true}, func(ports.AppTx, domain.Operator) error { return nil })
 	if e != nil {
 		t.Fatal("App auditor cannot read masked data", e)
 	}
@@ -171,7 +172,7 @@ func TestAppManagementRechecksRevocationAfterTokenLookup(t *testing.T) {
 		service := *f.service
 		service.Store = probe
 		reached := false
-		err := service.AppManage(ctx, token, f.scope1, true, false, func(ports.AppTx, domain.Operator) error { reached = true; return nil })
+		err := service.AppManage(ctx, token, f.scope1, application.ManagementAccess{Write: true, Private: false}, func(ports.AppTx, domain.Operator) error { reached = true; return nil })
 		if !probe.revoked || reached || !errors.Is(err, domain.ErrUnauthenticated) {
 			t.Fatal("management write did not respect an intervening session revocation")
 		}

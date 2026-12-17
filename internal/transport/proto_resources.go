@@ -224,7 +224,7 @@ func (m *managementService) RevokeUserSession(ctx context.Context, in *v1.Revoke
 	if !validReason(reason) {
 		return nil, domain.ErrInvalid
 	}
-	err = m.server.Service.AppManage(c.ctx, bearer(c.request), c.scope, true, true, func(tx ports.AppTx, actor domain.Operator) error {
+	err = m.server.Service.AppManage(c.ctx, bearer(c.request), c.scope, application.ManagementAccess{Write: true, Private: true}, func(tx ports.AppTx, actor domain.Operator) error {
 		user, err := tx.User(in.GetUserId(), false)
 		if err != nil {
 			return err

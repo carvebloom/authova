@@ -68,6 +68,7 @@ type AccountsService struct {
 func (s *Service) Accounts() AccountsService { return AccountsService{deps: s, store: s.Store} }
 
 type ReportingService struct {
+	manager       appManager
 	deps          clock
 	store         tenantStore
 	accounts      AccountsService
@@ -75,7 +76,7 @@ type ReportingService struct {
 }
 
 func (s *Service) Reporting() ReportingService {
-	return ReportingService{deps: s, store: s.Store, accounts: s.Accounts(), observeReport: s.ObserveReport}
+	return ReportingService{manager: s, deps: s, store: s.Store, accounts: s.Accounts(), observeReport: s.ObserveReport}
 }
 
 type organizationTools interface {
@@ -97,7 +98,11 @@ func (s *Service) Organizations() OrganizationsService {
 
 type managedAppTools interface {
 	proofTools
-	AppManage(context.Context, string, domain.Scope, bool, bool, func(ports.AppTx, domain.Operator) error) error
+	appManager
+}
+
+type appManager interface {
+	AppManage(context.Context, string, domain.Scope, ManagementAccess, func(ports.AppTx, domain.Operator) error) error
 }
 type AgentsService struct {
 	deps     managedAppTools

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { directory, reports, type Row, type Report } from '../../api/dashboard'
 import { useAsync } from '../../shared/hooks/useAsync'
@@ -10,12 +10,33 @@ import { auditActionLabel } from '../audit/auditLabels'
 const metrics = { new: '新增用户', active: '登录用户', logins: '登录成功', failed: '密码验证失败' }
 type Metric = keyof typeof metrics
 export function Dashboard() {
-  const list = useAsync('dashboard-apps', directory)
   const [id, select] = useState('')
   const [days, range] = useState(7)
-  const apps = (list.data ?? []).filter((a) => !id || id === a.id)
-  const data = useAsync(JSON.stringify([days, id, ...apps.map((a) => a.id)]), (signal) =>
-    reports(apps, days, signal),
+  const [search, setSearch] = useState('')
+  const day = () => Math.floor((Date.now() + 8 * 3600000) / 86400000)
+  const [date, setDate] = useState(day)
+  useEffect(() => {
+    const check = () => setDate(day())
+    const timer = window.setInterval(check, 60000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [])
+  const data = useAsync(JSON.stringify([days, id, date]), async (signal) => {
+    const apps = await directory(signal)
+    const selected = apps.filter((a) => !id || a.id === id)
+    return {
+      apps,
+      missing: Boolean(id && !selected.length),
+      ...(await reports(selected, days, signal)),
+    }
+  })
+  const apps = data.data?.apps ?? []
+  const query = search.trim().toLowerCase()
+  const options = apps.filter(
+    (a) => a.id === id || [a.name, a.slug, a.id].some((v) => v?.toLowerCase().includes(query)),
   )
   const rows = data.data?.rows ?? []
   return (
@@ -23,9 +44,19 @@ export function Dashboard() {
       <div className="page-head">
         <div>
           <h1>数据概览</h1>
-          <p className="page-sub">按应用账号统计 · 每日 00:00 更新日期（UTC+8）</p>
+          <p className="page-sub">按应用账号统计 · UTC+8 · 跨日自动刷新</p>
         </div>
         <div className="ops-controls">
+          {(apps.length > 20 || search) && (
+            <input
+              className="input"
+              type="search"
+              aria-label="搜索统计应用"
+              placeholder="搜索应用名称、标识或 ID"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          )}
           <select
             aria-label="统计应用"
             className="input"
@@ -33,7 +64,12 @@ export function Dashboard() {
             onChange={(e) => select(e.target.value)}
           >
             <option value="">全部可见应用</option>
-            {list.data?.map((a) => (
+            {id && !options.some((a) => a.id === id) && (
+              <option value={id} disabled>
+                所选应用
+              </option>
+            )}
+            {options.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name} · {a.slug}
               </option>
@@ -56,17 +92,19 @@ export function Dashboard() {
           </Button>
         </div>
       </div>
-      {list.error ? (
-        <ErrorNotice error={list.error} onRetry={list.reload} />
-      ) : list.loading || data.loading || data.refreshing ? (
+      {data.loading || data.refreshing ? (
         <Loading />
       ) : data.error ? (
         <ErrorNotice error={data.error} onRetry={data.reload} />
+      ) : data.data?.missing ? (
+        <p role="alert">所选应用已不可见，请重新选择统计应用。</p>
       ) : (
         <>
           {!!data.data?.unavailable.length && (
             <p className="ops-warning" role="alert">
-              统计不完整，以下应用未计入（权限不足或服务异常） · {data.data.unavailable.join('、')}
+              统计不完整，{data.data.unavailable.length} 个应用未计入 ·{' '}
+              {data.data.unavailable.slice(0, 5).join('、')}
+              {data.data.unavailable.length > 5 ? ' 等' : ''}
             </p>
           )}
           {rows.length ? (
@@ -85,6 +123,12 @@ export function Dashboard() {
   )
 }
 function Summary({ rows }: { rows: Row[] }) {
+  const [page, setPage] = useState(0)
+  const ranked = rows
+    .map((row) => ({ ...row, added: growth(row.report) }))
+    .sort((a, b) => b.added - a.added)
+  const lastPage = Math.ceil(rows.length / 10) - 1
+  const current = Math.min(page, lastPage)
   const [metric, choose] = useState<Metric>('new')
   const sum = (f: (r: Report) => number) => rows.reduce((n, x) => n + f(x.report), 0)
   const series = rows[0]!.report.days.map((d, i) => ({
@@ -214,18 +258,29 @@ function Summary({ rows }: { rows: Row[] }) {
         </section>
         <section className="panel">
           <h2 className="section-title">应用排行 · 周期新增</h2>
-          {[...rows]
-            .sort((a, b) => growth(b.report) - growth(a.report))
-            .map(({ app, report: r }) => (
-              <div className="ops-line" key={app.id}>
-                <Link className="table-link" to={'/apps/' + app.id + '/users'}>
-                  {app.name}
-                </Link>
-                <span>
-                  新增 {growth(r)} · 今登录 {r.dau} · 待复核 {r.appeals}
-                </span>
-              </div>
-            ))}
+          {ranked.slice(current * 10, current * 10 + 10).map(({ app, report: r, added }) => (
+            <div className="ops-line" key={app.id}>
+              <Link className="table-link" to={'/apps/' + app.id + '/users'}>
+                {app.name}
+              </Link>
+              <span>
+                新增 {added} · 今登录 {r.dau} · 待复核 {r.appeals}
+              </span>
+            </div>
+          ))}
+          {lastPage > 0 && (
+            <nav className="ops-controls" aria-label="应用排行翻页">
+              <Button disabled={!current} onClick={() => setPage(current - 1)}>
+                上一页
+              </Button>
+              <span aria-live="polite">
+                {current + 1} / {lastPage + 1}
+              </span>
+              <Button disabled={current === lastPage} onClick={() => setPage(current + 1)}>
+                下一页
+              </Button>
+            </nav>
+          )}
         </section>
         <section className="panel">
           <h2 className="section-title">最近动态</h2>

@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/carvebloom/authova/internal/application"
@@ -191,4 +192,25 @@ func (s *Server) governance(r *http.Request, call *managementCall, t ports.AppTx
 		return nil, domain.ErrInvalid
 	}
 	return s.Service.Accounts().ChangeJob(t, actor, call.scope.ID(), c)
+}
+
+func (s *Server) dashboardBatch(w http.ResponseWriter, r *http.Request) {
+	ctx, _, actor, err := (&inventoryService{server: s}).authorize(r.Context(), false)
+	if err != nil {
+		problem(w, r, err)
+		return
+	}
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || len(q) != 2 || len(q["days"]) != 1 || len(q["ids"]) != 1 {
+		problem(w, r, domain.ErrInvalid)
+		return
+	}
+	days, _ := strconv.Atoi(q.Get("days"))
+	result, err := s.Service.Reporting().DashboardBatch(ctx, bearer(r), actor, strings.Split(q.Get("ids"), ","), days)
+	if err != nil {
+		problem(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	jsonReply(w, 200, result)
 }

@@ -41,7 +41,7 @@ func (s ClientsService) CreateClient(ctx context.Context, token string, scope do
 		Client domain.Client `json:"client"`
 		Secret string        `json:"client_secret,omitempty"`
 	}
-	err = s.deps.AppManage(ctx, token, scope, true, false, func(t ports.AppTx, o domain.Operator) error {
+	err = s.deps.AppManage(ctx, token, scope, ManagementAccess{Write: true, Private: false}, func(t ports.AppTx, o domain.Operator) error {
 		if key != "" {
 			key = s.deps.Digest(scope.ID(), "idempotency-actor", o.ID+":"+key)
 			b, e := t.Idempotency(key, fp)

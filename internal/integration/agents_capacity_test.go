@@ -89,7 +89,7 @@ func TestAgentCapacityHTTP(t *testing.T) {
 			t.Fatal("invalid explicit App database budget")
 		}
 	}
-	if err = f.service.AppManage(ctx, f.operatorToken, f.scope1, true, true, func(tx ports.AppTx, owner domain.Operator) error {
+	if err = f.service.AppManage(ctx, f.operatorToken, f.scope1, application.ManagementAccess{Write: true, Private: true}, func(tx ports.AppTx, owner domain.Operator) error {
 		if err := tx.LockOwners(); err != nil {
 			return err
 		}

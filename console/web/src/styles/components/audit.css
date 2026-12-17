@@ -1,0 +1,124 @@
+/* ---- 审计 ---- */
+
+.authconfig {
+  margin-bottom: var(--space-4);
+}
+
+.authconfig-warning {
+  margin-top: var(--space-4);
+  margin-bottom: 0;
+}
+
+.audit-action {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.audit-action-raw {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.audit-detail-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.audit-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.audit-detail-row dt {
+  color: var(--text-3);
+  font-size: 12.5px;
+  flex: none;
+}
+
+.audit-detail-row dd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- 其他 ---- */
+
+.back-row {
+  margin-bottom: var(--space-3);
+  font-size: 12.5px;
+}
+
+.muted {
+  color: var(--text-3);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.copy-btn:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.copy-btn.is-copied {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+}
+
+.sys-badge {
+  margin-left: var(--space-2);
+}
+
+.empty-icon {
+  display: flex;
+  justify-content: center;
+  color: var(--text-3);
+  margin-bottom: var(--space-2);
+}
+
+.navigation-notice {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 300;
+  max-width: calc(100vw - 24px);
+  padding: 12px 18px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-l);
+}
+.submission-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: contents;
+}

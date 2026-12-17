@@ -19,6 +19,7 @@ jobs:
       - name: Prepare pinned Go dependencies (explicit network step)
         run: go mod download
       - run: make check
+      - run: make quality-coverage
       - run: make test-discover test-python
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
@@ -76,7 +77,7 @@ jobs:
         run: |
           MYSQL_PWD=integration-only mysql -h127.0.0.1 -uroot -e "CREATE DATABASE ${AUTHOVA_TEST_DISPOSABLE_DATABASE} CHARACTER SET utf8mb4 COLLATE utf8mb4_bin; CREATE USER 'authova_runtime'@'%' IDENTIFIED BY 'integration-runtime-only'; GRANT SELECT,INSERT,UPDATE,DELETE ON ${AUTHOVA_TEST_DISPOSABLE_DATABASE}.* TO 'authova_runtime'@'%';"
           AUTHOVA_DATABASE_DRIVER=mysql AUTHOVA_DATABASE_URL="$AUTHOVA_TEST_MIGRATOR_MYSQL_DSN" go run ./cmd/authova migrate
-      - run: make test-integration TEST_DATABASE_DIALECT=mysql
+      - run: make coverage-integration TEST_DATABASE_DIALECT=mysql
       - run: python3 scripts/verify-contract-combination.py
   console-and-generation:
     runs-on: ubuntu-latest

@@ -162,6 +162,7 @@ type FederationTx interface {
 	PutConnection(domain.Connection) error
 	ExternalUser(string, string) (string, error)
 	BindExternal(string, string, string) error
+	HasActiveConnection([]string) (bool, error)
 	ExternalBindings(string) ([]domain.ExternalBinding, error)
 	UnbindExternal(string, string) error
 }

@@ -6,7 +6,10 @@ import (
 	"github.com/carvebloom/authova/internal/domain"
 )
 
-type loginExclusion struct{ passkeyID, connectionID string }
+type loginExclusion struct {
+	passkeyID, connectionID string
+	bindings                []domain.ExternalBinding
+}
 
 // hasUsableLogin is shared by credential removal operations. Caller holds the
 // user lock, serializing removals. Profile contacts and password hashes alone
@@ -59,23 +62,25 @@ func hasUsableLogin(s proofTools, t loginReader, scope domain.Scope, a domain.Ap
 			}
 		}
 	}
-	if policy.FederationEnabled {
-		bindings, err := t.ExternalBindings(u.ID)
+	if !policy.FederationEnabled {
+		return false, nil
+	}
+	bindings := excluded.bindings
+	if bindings == nil {
+		var err error
+		bindings, err = t.ExternalBindings(u.ID)
 		if err != nil {
 			return false, err
 		}
-		for _, binding := range bindings {
-			if binding.Count < 1 || binding.ConnectionID == excluded.connectionID {
-				continue
-			}
-			connection, err := t.Connection(binding.ConnectionID)
-			if err != nil {
-				return false, err
-			}
-			if connection.Status == "active" {
-				return true, nil
-			}
+	}
+	ids := make([]string, 0, len(bindings))
+	for _, binding := range bindings {
+		if binding.Count > 0 && binding.ConnectionID != excluded.connectionID {
+			ids = append(ids, binding.ConnectionID)
 		}
 	}
-	return false, nil
+	if len(ids) == 0 {
+		return false, nil
+	}
+	return t.HasActiveConnection(ids)
 }

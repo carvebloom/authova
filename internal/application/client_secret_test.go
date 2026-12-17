@@ -52,8 +52,8 @@ func (t clientWriteTx) PutClient(c domain.Client) error {
 	return nil
 }
 func (t clientWriteTx) Audit(domain.Audit) error { t.owner.audits++; return nil }
-func (f *clientCommitFailure) AppManage(_ context.Context, _ string, _ domain.Scope, write, private bool, fn func(ports.AppTx, domain.Operator) error) error {
-	if !write || private {
+func (f *clientCommitFailure) AppManage(_ context.Context, _ string, _ domain.Scope, access ManagementAccess, fn func(ports.AppTx, domain.Operator) error) error {
+	if access != (ManagementAccess{Write: true}) {
 		return domain.ErrInvalid
 	}
 	if err := fn(clientWriteTx{owner: f}, domain.Operator{ID: "operator"}); err != nil {

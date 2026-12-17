@@ -175,7 +175,7 @@ func (m *managementService) ListSigningKeys(ctx context.Context, in *v1.ListSign
 	})
 }
 func (m *managementService) signingReplacement(c *managementCall) (domain.SigningKey, error) {
-	err := m.server.Service.AppManage(c.ctx, bearer(c.request), c.scope, true, false, func(_ ports.AppTx, actor domain.Operator) error {
+	err := m.server.Service.AppManage(c.ctx, bearer(c.request), c.scope, application.ManagementAccess{Write: true, Private: false}, func(_ ports.AppTx, actor domain.Operator) error {
 		if !application.CanManageAppSecurity(actor) {
 			return domain.ErrForbidden
 		}

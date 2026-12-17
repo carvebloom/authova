@@ -106,7 +106,7 @@ func TestAgentRecoveryQuarantine(t *testing.T) {
 		if status != 401 {
 			t.Fatal("re-enabled configuration accepted old secret", status)
 		}
-		if err := f.service.AppManage(context.Background(), f.operatorToken, f.scope1, true, true, func(tx ports.AppTx, owner domain.Operator) error {
+		if err := f.service.AppManage(context.Background(), f.operatorToken, f.scope1, application.ManagementAccess{Write: true, Private: true}, func(tx ports.AppTx, owner domain.Operator) error {
 			client, e := tx.Client(a.Agent.ClientID)
 			if e != nil {
 				return e

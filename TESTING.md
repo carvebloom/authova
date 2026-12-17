@@ -292,3 +292,9 @@ defaults. `serial768` names the process preset, not a Docker memory quota. The
 recorded 768MiB race diagnostic failed with OOM; the separate 1536MiB diagnostic
 is not DB, test-level-skip-free or full-CI qualification. See the scope in the
 [CI contract](docs/cicd-authova.md). Resource-control OWN tests do not prove fit.
+
+### 目录规模回归
+
+`TestSyntheticDirectoryProjection` 默认分两次装入共 501 个合成账号，核对游标顺序、总数与报表渠道。仅在已按上述流程准备的独立、可销毁 MySQL 和 Valkey 夹具上，可设置 `AUTHOVA_TEST_DIRECTORY_SCALE=100000` 运行该用例。单独运行后应更换全新夹具再跑完整矩阵。不要对开发演示库或共享库运行造数。实测范围见 [子系统检查](docs/subsystem-review.md)。
+
+GitHub Actions 将 `make quality-coverage` 纳入静态和单元检查，并在 MySQL 作业运行 `make coverage-integration TEST_DATABASE_DIALECT=mysql`。本地覆盖率和托管作业的执行结果分别记录。

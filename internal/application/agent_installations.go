@@ -22,7 +22,7 @@ func (s AgentsService) CreateAgentInstallation(ctx context.Context, token string
 		return out, domain.ErrInvalid
 	}
 	fp := s.deps.Digest(scope.ID(), "idem-agent-installation", mustJSON(in))
-	err = s.deps.AppManage(ctx, token, scope, true, true, func(t ports.AppTx, o domain.Operator) error {
+	err = s.deps.AppManage(ctx, token, scope, ManagementAccess{Write: true, Private: true}, func(t ports.AppTx, o domain.Operator) error {
 		if e := agentOwner(o); e != nil {
 			return e
 		}

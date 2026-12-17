@@ -1,0 +1,298 @@
+/* ---- 页头 / 版块 ---- */
+
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+  flex-wrap: wrap;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.page-sub {
+  color: var(--text-2);
+  margin-top: 2px;
+  max-width: 64ch;
+}
+
+.page-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.section-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.section-gap {
+  margin-top: var(--space-6);
+}
+
+.tab-panel {
+  display: block;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  padding: var(--space-5);
+}
+
+.panel + .panel {
+  margin-top: var(--space-4);
+}
+
+.panel-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: var(--space-3);
+}
+
+/* 危险操作分区 */
+.danger-zone {
+  border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent);
+  border-radius: var(--radius-m);
+  padding: var(--space-4) var(--space-5);
+  margin-top: var(--space-6);
+  background: var(--surface);
+}
+
+.danger-zone-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bad);
+  margin-bottom: var(--space-1);
+}
+
+.danger-zone-desc {
+  color: var(--text-2);
+  font-size: 12.5px;
+  margin-bottom: var(--space-3);
+}
+
+.action-bar {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* ---- 详情网格 ---- */
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-4) var(--space-6);
+}
+
+.detail-item {
+  min-width: 0;
+}
+
+.detail-item dt {
+  font-size: 12px;
+  color: var(--text-3);
+  margin-bottom: 2px;
+}
+
+.detail-item dd {
+  overflow-wrap: anywhere;
+}
+
+/* ---- 页签 ---- */
+
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-5);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  padding: 8px var(--space-3);
+  font-size: 13px;
+  color: var(--text-2);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.tab:hover {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.tab.tab-active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 550;
+}
+
+.app-tabs .icon {
+  flex: none;
+}
+
+/* ---- 面包屑 ---- */
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-3);
+  margin-bottom: var(--space-3);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.crumb {
+  color: var(--text-3);
+}
+
+.crumb:hover {
+  color: var(--accent);
+}
+
+.crumb-current {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.crumb-sep {
+  color: var(--border-strong);
+}
+
+/* ---- App 上下文头 ---- */
+
+.app-context-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.app-context-nav .crumbs {
+  margin-bottom: 0;
+}
+
+.app-back-link {
+  flex: none;
+}
+
+.apps-summary {
+  margin-bottom: var(--space-5);
+}
+
+.apps-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+}
+
+.apps-stat {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.apps-stat dt {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.apps-stat dd {
+  margin-top: var(--space-1);
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.apps-summary-note {
+  margin-top: var(--space-2);
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.app-head {
+  margin-bottom: var(--space-5);
+}
+
+.app-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.app-title-row .page-title {
+  overflow-wrap: anywhere;
+}
+
+.app-meta {
+  display: flex;
+  gap: var(--space-5);
+  margin-top: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.app-meta-details {
+  margin-top: var(--space-2);
+}
+
+.app-meta-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--text-3);
+  cursor: pointer;
+  user-select: none;
+  border-radius: var(--radius-s);
+}
+
+.app-meta-summary:hover {
+  color: var(--text-2);
+}
+
+.app-meta-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.app-meta-item dt {
+  color: var(--text-3);
+  flex: none;
+}
+
+.app-meta-item dd {
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}

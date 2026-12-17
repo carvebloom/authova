@@ -24,7 +24,13 @@ export function DirectoryExport({ path, status, from, to }: Filter) {
         const page = await listAccounts(path, { limit: 100, cursor, status, from, to }, signal)
         if (signal.aborted) return
         for (const u of page.items) {
-          if (!u.id || seen.has(u.id)) throw Error()
+          if (
+            !u.id ||
+            seen.has(u.id) ||
+            typeof u.created !== 'string' ||
+            ![u.mfa, u.flag, u.appeal].every((v) => typeof v === 'boolean')
+          )
+            throw Error()
           seen.add(u.id)
           const date = new Date(Date.parse(u.created) + 8 * 3600000).toISOString().slice(0, 10)
           if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Error()
@@ -39,7 +45,9 @@ export function DirectoryExport({ path, status, from, to }: Filter) {
         show(seen.size)
         cursor = page.next
         if (seen.size > 5000 || (seen.size === 5000 && cursor)) {
-          note('超过 5,000 人，请缩小日期范围后再导出。未生成文件。')
+          note(
+            '超过 5,000 人，未生成文件。可缩小日期范围，或在「复核与报表」创建按日汇总任务。后台任务不沿用此处的状态筛选。',
+          )
           return
         }
       } while (cursor)

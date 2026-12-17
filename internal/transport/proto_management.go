@@ -82,7 +82,7 @@ func managementOutput[T proto.Message](out T, value any, err error) (T, error) {
 }
 func appOutput[T proto.Message](call *managementCall, out T, private bool, command func(ports.AppTx, domain.Operator) (any, error)) (T, error) {
 	var result any
-	err := call.service.server.Service.AppManage(call.ctx, bearer(call.request), call.scope, call.write, private, func(tx ports.AppTx, actor domain.Operator) error {
+	err := call.service.server.Service.AppManage(call.ctx, bearer(call.request), call.scope, application.ManagementAccess{Write: call.write, Private: private}, func(tx ports.AppTx, actor domain.Operator) error {
 		var err error
 		result, err = command(tx, actor)
 		return err

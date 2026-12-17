@@ -258,3 +258,27 @@ func (t *tx) PutKey(k domain.SigningKey) error {
 		return t.entities().SigningKey.Query().Where(signingkey.AppIDEQ(t.app), signingkey.IDEQ(k.ID)).Exist(t.ctx)
 	})
 }
+
+// HasActiveConnection reads only the user's remaining providers, in this App.
+// Status lives in the encrypted payload. Verify row identity before using it.
+func (t *tx) HasActiveConnection(ids []string) (bool, error) {
+	if len(ids) == 0 || len(ids) > domain.MaxConnectionsPerApp {
+		return false, domain.ErrInvalid
+	}
+	rows, err := t.entities().Connection.Query().Where(connection.AppIDEQ(t.app), connection.IDIn(ids...)).All(t.ctx)
+	if err != nil {
+		return false, classify(err)
+	}
+	if len(rows) != len(ids) {
+		return false, domain.ErrNotFound
+	}
+	active := false
+	for _, row := range rows {
+		c, err := t.decodeConnection(row.ID, row.Payload)
+		if err != nil {
+			return false, err
+		}
+		active = active || c.Status == "active"
+	}
+	return active, nil
+}

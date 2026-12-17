@@ -15,6 +15,12 @@ const sharedFeatures = new Set([
 ])
 const files = new Map()
 for (const path of readdirSync('src', { recursive: true })) {
+  if (path.endsWith('.css')) {
+    const css = readFileSync(join('src', path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').trim()
+    if (!css) throw Error(path + ' is an empty stylesheet')
+    if (css.split('\n').length > 600) throw Error(path + ' exceeds the stylesheet line budget')
+    continue
+  }
   if (!/\.tsx?$/.test(path) || /(^test\/|\.test\.|\.d\.ts$)/.test(path)) continue
   const source = readFileSync(join('src', path), 'utf8')
   const id = path.replace(/\.tsx?$/, '')

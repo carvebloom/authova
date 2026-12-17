@@ -1,4 +1,4 @@
-import { apiFetch } from './client'
+import { apiFetch, ApiError } from './client'
 import { listApps } from './endpoints'
 import type { App } from './types'
 type Day = {
@@ -86,39 +86,75 @@ export async function directory(signal: AbortSignal) {
     cursor = page.next_cursor ?? undefined
     if (cursor && seen.has(cursor)) throw Error('应用目录游标重复')
     if (cursor) seen.add(cursor)
-    if (cursor && (!page.items.length || apps.length >= 1000)) throw Error('应用目录不完整')
+    if (apps.length > 1000 || (cursor && (!page.items.length || apps.length >= 1000)))
+      throw Error('应用目录不完整')
   } while (cursor)
   if (new Set(apps.map((a) => a.id)).size !== apps.length) throw Error('应用目录异常')
   return apps
 }
+
+const batchSize = 20
+
+async function fetchReports(group: App[], days: number, signal: AbortSignal) {
+  const ids = group.map((a) => a.id)
+  if (group.length === 1) {
+    const id = ids[0]!
+    const report = await apiFetch<Report>('/apps/' + encodeURIComponent(id) + '/operations', {
+      signal,
+      query: { view: 'summary', days },
+    })
+    return { [id]: report }
+  }
+  const result = await apiFetch<Record<string, Report>>('/apps/dashboard/summary', {
+    signal,
+    query: { ids: ids.join(','), days },
+  })
+  if (
+    !result ||
+    typeof result !== 'object' ||
+    Array.isArray(result) ||
+    Object.keys(result).some((id) => !ids.includes(id))
+  )
+    throw Error('统计应用范围异常')
+  return result
+}
+
 export async function reports(apps: App[], days: number, signal: AbortSignal) {
-  const rows: Row[] = []
-  const unavailable: string[] = []
-  const remaining = apps.values()
+  const batches: App[][] = []
+  for (let i = 0; i < apps.length; i += batchSize) batches.push(apps.slice(i, i + batchSize))
+  const remaining = batches.values()
+  const results = new Map<string, Report>()
+  const stop = new AbortController()
+  const batchSignal = AbortSignal.any([signal, stop.signal])
   async function worker() {
-    for (const app of remaining) {
-      if (signal.aborted) return
+    for (const group of remaining) {
+      batchSignal.throwIfAborted()
       try {
-        const report = await apiFetch<Report>(
-          '/apps/' + encodeURIComponent(app.id) + '/operations',
-          {
-            signal,
-            query: { view: 'summary', days },
-          },
-        )
-        if (
-          !validReport(report, days) ||
-          report.days.some((d, i) => rows.length && rows[0]!.report.days[i]!.date !== d.date)
-        )
-          throw Error('统计日期不一致')
-        rows.push({ app, report })
-      } catch {
-        unavailable.push(app.name)
+        const batch = await fetchReports(group, days, batchSignal)
+        for (const app of group) {
+          const report = batch[app.id]
+          if (report && validReport(report, days)) results.set(app.id, report)
+        }
+      } catch (error) {
+        batchSignal.throwIfAborted()
+        if (error instanceof ApiError && (error.isUnauthorized || error.isForbidden)) {
+          stop.abort(error)
+          throw error
+        }
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(3, apps.length) }, worker))
-  const order = new Map(apps.map((a, i) => [a.id, i]))
-  rows.sort((a, b) => order.get(a.app.id)! - order.get(b.app.id)!)
+  await Promise.all(Array.from({ length: Math.min(3, batches.length) }, worker))
+  const rows: Row[] = []
+  const unavailable: string[] = []
+  for (const app of apps) {
+    const report = results.get(app.id)
+    if (
+      !report ||
+      report.days.some((d, i) => rows.length && rows[0]!.report.days[i]!.date !== d.date)
+    )
+      unavailable.push(app.name)
+    else rows.push({ app, report })
+  }
   return { rows, unavailable }
 }

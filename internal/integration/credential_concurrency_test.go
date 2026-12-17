@@ -108,7 +108,7 @@ func TestCredentialWriteConcurrency(t *testing.T) {
 				done := make(chan error, 1)
 				var actorStatus string
 				go func() {
-					done <- copyService.AppManage(ctx, token, f.scope1, true, false, func(tx ports.AppTx, o domain.Operator) error {
+					done <- copyService.AppManage(ctx, token, f.scope1, application.ManagementAccess{Write: true, Private: false}, func(tx ports.AppTx, o domain.Operator) error {
 						actorStatus = o.Status
 						return tx.Audit(domain.Audit{ID: application.ID(), AppID: f.app1.ID, ActorID: o.ID, Action: "review.probe", SubjectID: o.ID, CreatedAt: time.Now()})
 					})

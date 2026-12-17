@@ -58,6 +58,10 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if r.Method == http.MethodGet && len(parts) == 3 && parts[1] == "dashboard" && parts[2] == "summary" {
+		s.dashboardBatch(w, r)
+		return
+	}
 	if len(parts) >= 3 && parts[2] == "query" {
 		s.query(w, r, parts)
 		return
@@ -85,7 +89,7 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	private := kind == "users" || kind == "audit" || kind == "agent-installations" || kind == "agent-grants" || kind == "agent-operations"
-	err = s.Service.AppManage(call.ctx, bearer(r), call.scope, r.Method != "GET", private, func(_ ports.AppTx, actor domain.Operator) error {
+	err = s.Service.AppManage(call.ctx, bearer(r), call.scope, application.ManagementAccess{Write: r.Method != "GET", Private: private}, func(_ ports.AppTx, actor domain.Operator) error {
 		if strings.HasPrefix(kind, "agent") && r.Method != "GET" && actor.Role != "owner" {
 			return domain.ErrForbidden
 		}

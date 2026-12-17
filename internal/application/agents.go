@@ -163,7 +163,7 @@ func (s AgentsService) CreateAgent(ctx context.Context, token string, scope doma
 	}
 	out.Agent = domain.Agent{ID: ID(), AppID: scope.ID(), ClientID: c.ClientID, Name: in.Name, Description: in.Description, Kind: in.Kind, Status: "active", Modes: in.Modes, Scopes: in.Scopes, Resources: in.Resources, TokenTTL: in.TokenTTL, GrantTTL: in.GrantTTL, Version: 1, CreatedAt: s.deps.Now().UTC()}
 	fp := s.deps.Digest(scope.ID(), "idem-agent", mustJSON(in))
-	err = s.deps.AppManage(ctx, token, scope, true, false, func(t ports.AppTx, o domain.Operator) error {
+	err = s.deps.AppManage(ctx, token, scope, ManagementAccess{Write: true, Private: false}, func(t ports.AppTx, o domain.Operator) error {
 		if e := agentOwner(o); e != nil {
 			return e
 		}

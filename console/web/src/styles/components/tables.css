@@ -1,0 +1,194 @@
+/* ---- 表格 ---- */
+
+.table-scroll {
+  /* Contain absolutely positioned accessibility labels inside the scrolling table. */
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 520px;
+}
+
+.table th {
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-3);
+  padding: 8px var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 名称下的次级说明行（如连接的派生生效状态） */
+.cell-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-3);
+  font-variant-numeric: normal;
+}
+
+/* Keep provider identifiers readable; narrow screens scroll the bounded region. */
+.table-connections {
+  min-width: 840px;
+}
+
+.table-connections td:first-child {
+  min-width: 180px;
+}
+
+/* 长标识符单行省略，完整值经 title 悬停可读；表格过宽时容器横向滚动 */
+.table-connections td.mono {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+  max-width: 300px;
+}
+
+/* 类型与状态列不逐字换行 */
+.table-connections td:nth-child(2),
+.table-connections td:nth-child(5) {
+  white-space: nowrap;
+}
+
+/* 操作列吸附右侧：标识符列再长也不把行内动作挤出可视区 */
+.table-connections th:last-child,
+.table-connections td.table-actions {
+  position: sticky;
+  right: 0;
+  background: var(--surface-2);
+  box-shadow: -1px 0 0 var(--border);
+}
+
+.table-connections td.table-actions {
+  background: var(--surface);
+}
+
+.table-connections tbody tr:hover td.table-actions {
+  background: var(--surface-2);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table tbody tr {
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.table tbody tr:hover {
+  background: var(--surface-2);
+}
+
+.table-link {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.table-link:hover {
+  color: var(--accent);
+}
+
+.table-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table-secondary {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+/* 工具条：刷新 + 说明 */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.toolbar-note {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+/* Agent views keep their controls together; dense records scroll as a table. */
+.agent-views {
+  justify-content: flex-start;
+  gap: var(--space-1);
+}
+
+.agent-filters {
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+
+.agent-filters > .field {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.table-agents {
+  min-width: 1000px;
+}
+
+.table-agents td:first-child {
+  min-width: 220px;
+  max-width: 320px;
+}
+
+.table-agents td:nth-child(2) {
+  min-width: 220px;
+  max-width: 320px;
+}
+
+.table-agents td:nth-child(3) {
+  min-width: 80px;
+  white-space: nowrap;
+}
+
+.table-agents td:nth-child(4) {
+  min-width: 150px;
+}
+
+.table-agents button.table-link {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.table-agents .table-actions .btn + .btn {
+  margin-left: var(--space-2);
+}
+
+.load-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4) 0 0;
+}

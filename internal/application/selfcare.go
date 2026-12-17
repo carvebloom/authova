@@ -186,7 +186,7 @@ func (s SelfCareService) UnlinkExternal(ctx context.Context, scope domain.Scope,
 		if !target {
 			return domain.ErrNotFound
 		}
-		alternative, e := hasUsableLogin(s.deps, t, scope, a, u, loginExclusion{connectionID: connection}, emailConfigured, phoneConfigured)
+		alternative, e := hasUsableLogin(s.deps, t, scope, a, u, loginExclusion{connectionID: connection, bindings: bindings}, emailConfigured, phoneConfigured)
 		if e != nil {
 			return e
 		}

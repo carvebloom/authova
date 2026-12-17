@@ -1,0 +1,255 @@
+/* ---- 登录页 ---- */
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+  background: var(--bg);
+}
+
+.login-panel {
+  width: 100%;
+  max-width: 400px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-m);
+  padding: var(--space-8) var(--space-8) var(--space-6);
+}
+
+.brand-login {
+  justify-content: center;
+  margin-bottom: var(--space-6);
+}
+
+.login-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: var(--surface-3);
+  border-radius: var(--radius-m);
+  padding: 3px;
+  margin-bottom: var(--space-5);
+}
+
+.login-tab {
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-s);
+  min-height: 30px;
+  padding: 5px 0;
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.login-tab:hover:not(.login-tab-active) {
+  color: var(--text);
+}
+
+.login-tab-active {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 550;
+  box-shadow: var(--shadow-m);
+}
+
+.login-desc {
+  font-size: 12.5px;
+  color: var(--text-2);
+  margin-bottom: var(--space-4);
+}
+
+.login-submit {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+.login-footnote {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-3);
+  text-align: center;
+}
+
+/* 侧栏主题选择：紧凑，不铺满整行 */
+.theme-picker {
+  display: flex;
+  align-items: center;
+}
+
+.theme-picker .input {
+  width: auto;
+  min-height: 28px;
+  height: 28px;
+  padding: 3px 24px 3px 8px;
+  font-size: 12.5px;
+}
+
+/* ---- 应用选择器 ---- */
+
+.picker-search {
+  margin-bottom: var(--space-3);
+}
+
+.picker-list {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+}
+
+.picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  text-align: left;
+  padding: 9px var(--space-3);
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.picker-item:last-child {
+  border-bottom: none;
+}
+
+.picker-item:hover,
+.picker-item.picker-item-active {
+  background: var(--accent-soft);
+}
+
+.picker-item-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-item-slug {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.picker-foot {
+  padding-top: var(--space-3);
+}
+
+/* ---- 搜索条 ---- */
+
+.search-bar {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.search-bar .input {
+  flex: 1;
+  min-width: 200px;
+  max-width: 420px;
+}
+
+/* ---- 任务列表（概览接入准备） ---- */
+
+.task-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.task-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-1);
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radius-s);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.task-row:hover {
+  background: var(--surface-2);
+  text-decoration: none;
+}
+
+.task-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-s);
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex: none;
+}
+
+.task-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.task-title {
+  font-weight: 550;
+}
+
+.task-hint {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.task-row > .icon {
+  color: var(--text-3);
+  flex: none;
+}
+
+@media (max-width: 560px) {
+  .task-row {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) 16px;
+    align-items: start;
+  }
+
+  .task-row > .badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .task-row > .icon {
+    grid-column: 3;
+    grid-row: 1;
+    margin-top: 6px;
+  }
+}
+
+.panel-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.panel-head-row .panel-title {
+  margin-bottom: 0;
+}

@@ -76,6 +76,16 @@ async function mount(page: Page, authenticated: boolean) {
             },
           });
         }
+        if (query.get("view") === "access")
+          return route.fulfill({
+            json: {
+              direct: true,
+              review: false,
+              actions: ["disable"],
+              review_actions: [],
+              bulk_review_actions: [],
+            },
+          });
         if (query.get("view") === "users")
           return route.fulfill({
             json: {
@@ -88,6 +98,11 @@ async function mount(page: Page, authenticated: boolean) {
                   revision: 1,
                   created: "2026-12-02T08:00:00Z",
                   password: true,
+                  mfa: false,
+                  flag: false,
+                  appeal: false,
+                  reset: false,
+                  until: 0,
                 },
               ],
               next: "",
@@ -357,6 +372,9 @@ for (const width of [375, 1280])
       await page.goto(origin + "/#/apps/one/users");
       await page.getByText("筛选与批量管理").click();
       await page.getByLabel("选择 staff-1").check();
+      await expect(
+        page.getByRole("button", { name: "强制全部下线", exact: true }),
+      ).toHaveCount(0);
       await page.getByRole("button", { name: "封禁", exact: true }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByLabel("封禁期限").selectOption("168");
@@ -372,3 +390,81 @@ for (const width of [375, 1280])
       expect(unexpected).toEqual([]);
     },
   );
+
+test("dashboard search, ranking and access loss on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 850 });
+  const unexpected = await mount(page, true);
+  let apps = Array.from({ length: 40 }, (_, i) => ({
+    ...app,
+    id: "app-" + i,
+    name: "应用 " + i,
+    slug: "billing-" + i,
+  }));
+  const counts: number[] = [];
+  await page.route("**/bff/apps**", (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname === "/bff/apps")
+      return route.fulfill({ json: { items: apps, next_cursor: null } });
+    const report = {
+      total: 10,
+      active: 10,
+      disabled: 0,
+      mfa: 1,
+      flagged: 0,
+      appeals: 0,
+      sessions: 0,
+      dau: 0,
+      wau: 0,
+      mau: 0,
+      alerts: 0,
+      channels: {},
+      recent: [],
+      days: Array.from({ length: 7 }, (_, i) => ({
+        date: "2026-12-0" + (i + 1),
+        new: 1,
+        active: 0,
+        logins: 0,
+        verified: 0,
+        failed: 0,
+      })),
+    };
+    if (u.pathname === "/bff/apps/dashboard/summary") {
+      const ids = u.searchParams.get("ids")!.split(",");
+      counts.push(ids.length);
+      return route.fulfill({
+        json: Object.fromEntries(ids.map((id) => [id, report])),
+      });
+    }
+    if (u.pathname === "/bff/apps/app-31/operations")
+      return route.fulfill({ json: report });
+    return route.fallback();
+  });
+  await page.goto(origin + "/#/dashboard");
+  await expect(page.getByText("400", { exact: true })).toBeVisible();
+  expect(counts).toEqual([20, 20]);
+  await page.getByRole("button", { name: "下一页" }).click();
+  await expect(
+    page.getByRole("link", { name: "应用 10", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("搜索统计应用").fill("billing-31");
+  await page.getByLabel("统计应用", { exact: true }).selectOption("app-31");
+  await expect(
+    page.getByRole("link", { name: "应用 31", exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  apps = apps.filter((a) => a.id !== "app-31");
+  await page
+    .locator(".ops-controls")
+    .first()
+    .getByRole("button", { name: "刷新" })
+    .click();
+  await expect(page.getByText(/所选应用已不可见/)).toBeVisible();
+  await expect(page.locator(".ops-chart")).toHaveCount(0);
+  expect(unexpected).toEqual([]);
+});

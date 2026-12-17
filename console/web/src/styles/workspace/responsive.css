@@ -1,0 +1,203 @@
+@media (max-width: 1120px) {
+  .org-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .realm nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .realm nav a {
+    flex: 1;
+    min-width: 145px;
+  }
+}
+@media (max-width: 720px) {
+  .content {
+    padding: 20px 16px 36px;
+  }
+  .panel {
+    padding: 16px;
+  }
+  .org-page .page-head {
+    gap: 10px;
+  }
+  .org-page .page-head > div:first-child {
+    flex: 1;
+    min-width: 120px;
+  }
+  .org-page .page-actions {
+    gap: 6px;
+  }
+  .member-row .page-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .member-row .btn {
+    border: 1px solid var(--border-strong);
+  }
+  .member-row {
+    padding-bottom: 0;
+  }
+  .member-row + .member-row {
+    margin-top: 16px;
+  }
+  .realm nav {
+    display: block;
+  }
+  .directory-search {
+    height: 44px;
+  }
+  .directory-search input,
+  .form .input {
+    font-size: 16px;
+  }
+  .overview .task-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview .detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .apps-summary-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .app-directory .apps-stat {
+    padding: 10px;
+  }
+  .apps-stat dd {
+    font-size: 18px;
+  }
+  .app-directory .table td[data-label='名称']::before {
+    content: none;
+  }
+  .app-directory .table .table-actions .btn {
+    width: 100%;
+    background: var(--surface-2);
+  }
+  .btn,
+  .tab,
+  .icon-btn {
+    min-height: 42px;
+  }
+  .tabs {
+    scrollbar-width: thin;
+  }
+}
+.review-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 14px 20px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.review-facts dt {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.review-facts dd,
+.client-fingerprint {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.review-facts code,
+.client-fingerprint code {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 3px;
+}
+.client-fingerprint {
+  margin-top: -6px;
+  font-size: 13px;
+}
+
+.oidc-guide {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 14px;
+}
+.oidc-guide header,
+.guide-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.oidc-guide header span {
+  color: var(--accent);
+}
+.oidc-guide label,
+.guide-line {
+  margin-top: 8px;
+  font-weight: 600;
+}
+.oidc-guide select {
+  margin-top: 8px;
+  width: 100%;
+}
+.oidc-guide pre,
+.oidc-guide code {
+  font: 13px/1.6 var(--font-mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.oidc-guide pre {
+  padding: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin: 0;
+}
+.oidc-guide p {
+  margin: 0;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+
+.project-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+}
+.project-overview select {
+  width: 100%;
+  margin-top: 8px;
+}
+.project-overview code {
+  display: block;
+  color: var(--text-2);
+  font: 12px/1.6 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.project-overview p {
+  margin: 0;
+  line-height: 1.55;
+}
+.project-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 13px 0;
+  border-top: 1px solid var(--border);
+}
+.project-row > div {
+  flex: 1 1 165px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .project-row > div {
+    flex-basis: 100%;
+  }
+}

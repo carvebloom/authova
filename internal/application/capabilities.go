@@ -119,7 +119,7 @@ type recoveryReader interface {
 type loginReader interface {
 	AdminRole(string) (string, error)
 	Client(string) (domain.Client, error)
-	Connection(string) (domain.Connection, error)
+	HasActiveConnection([]string) (bool, error)
 	ExternalBindings(string) ([]domain.ExternalBinding, error)
 	FindUser(string, string) (domain.User, error)
 	Passkeys(string) ([]domain.Passkey, error)

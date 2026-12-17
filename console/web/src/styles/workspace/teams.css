@@ -1,0 +1,134 @@
+/* Teams */
+.org-page > .page-head {
+  margin-bottom: 4px;
+}
+.org-page .panel + .panel {
+  margin-top: 0;
+}
+.org-row {
+  color: var(--text);
+  padding: 16px 20px;
+}
+.org-label {
+  flex: 1;
+  min-width: 90px;
+}
+.org-slug {
+  margin-inline-start: 8px;
+}
+.org-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(256px, 29%);
+  align-items: start;
+  gap: 20px;
+}
+.roster,
+.realm {
+  min-width: 0;
+}
+.roster {
+  padding-block-end: 6px;
+}
+.roster .directory-filter {
+  margin-bottom: 16px;
+}
+.roster .directory-search {
+  flex: 1 1 200px;
+  background: var(--surface-2);
+}
+.member-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-block: 18px;
+  border-top: 1px solid var(--border);
+}
+.member-row .tile {
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  font-size: 17px;
+  align-self: flex-start;
+}
+.member-info {
+  flex: 1 1 205px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.member-info a {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  width: fit-content;
+}
+.member-info .badge {
+  margin-inline-start: 6px;
+}
+.member-id {
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.member-id .mono {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.member-row .page-actions {
+  gap: 5px;
+  margin-left: auto;
+}
+.selected-user {
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.selected-user .mono {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.realm-id {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.realm .mono {
+  border-radius: 7px;
+  padding: 10px;
+  background: var(--surface-3);
+  font-size: 12px;
+  margin-top: 6px;
+}
+.realm nav {
+  margin: 16px 0;
+  border-block: 1px solid var(--border);
+  padding: 8px 0;
+}
+.realm a {
+  padding: 11px 6px;
+  color: var(--text);
+  border-radius: 6px;
+}
+.realm a:hover {
+  background: var(--accent-soft);
+  text-decoration: none;
+}
+.realm .icon {
+  color: var(--accent);
+}
+.realm a .icon:last-child {
+  margin-left: auto;
+  color: var(--text-3);
+}
+.realm p:last-child,
+.form-help {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-2);
+}
