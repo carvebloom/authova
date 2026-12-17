@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
-	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
@@ -42,25 +40,12 @@ func (s PlatformService) SetOperatorPassword(ctx context.Context, token, id, cur
 		if _, err := t.CountOperators(); err != nil {
 			return err
 		}
-		current, err := t.Operator(actor.ID, true)
+		current, err := s.RequireWriter(t, token, actor.ID)
 		if err != nil {
 			return err
 		}
-		if current.AppID != "" || current.Status != "active" || current.Password != actor.Password ||
-			(current.Role != "owner" && current.Role != "admin") || (id != current.ID && current.Role != "owner") {
+		if current.Password != actor.Password || (id != current.ID && current.Role != "owner") {
 			return domain.ErrForbidden
-		}
-		// Platform operators authenticate with a management session, not an App
-		// JWT. Check its current liveness and MFA again in the write transaction.
-		if strings.Count(token, ".") == 2 {
-			return domain.ErrForbidden
-		}
-		session, err := t.ManagementSession(s.vault.Digest("management-token", token))
-		if err != nil {
-			return err
-		}
-		if session.OperatorID != actor.ID || session.Revoked || session.Expires <= s.deps.Now().Unix() || session.MFATime < s.deps.Now().Add(-10*time.Minute).Unix() {
-			return domain.ErrUnauthenticated
 		}
 		target := current
 		if id != current.ID {
@@ -105,11 +90,11 @@ func (s PlatformService) CreateOperator(ctx context.Context, token, email, passw
 	secret = secure.NewTOTP()
 	operator = domain.Operator{ID: ID(), Email: email, Role: role, Status: "active", Password: hash, TOTP: secret}
 	err = s.store.Platform(ctx, true, func(t ports.PlatformTx) error {
-		current, e := t.Operator(actor.ID, true)
+		current, e := s.RequireWriter(t, token, actor.ID)
 		if e != nil {
 			return e
 		}
-		if current.Role != "owner" || current.Status != "active" {
+		if current.Role != "owner" {
 			return domain.ErrForbidden
 		}
 		if e = t.PutOperator(operator); e != nil {
@@ -134,11 +119,11 @@ func (s PlatformService) SetOperator(ctx context.Context, token, id, role, statu
 		if _, e := t.CountOperators(); e != nil {
 			return e
 		}
-		current, e := t.Operator(actor.ID, true)
+		current, e := s.RequireWriter(t, token, actor.ID)
 		if e != nil {
 			return e
 		}
-		if current.Role != "owner" || current.Status != "active" {
+		if current.Role != "owner" {
 			return domain.ErrForbidden
 		}
 		owners, e := t.CountOperatorOwners()

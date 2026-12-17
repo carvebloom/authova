@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -118,4 +119,61 @@ func (f *fixture) managementChecks(t *testing.T) {
 	if _, e = f.service.Platform().Operator(ctx, token, false); e == nil {
 		t.Fatal("removed admin grant remains authorized")
 	}
+}
+
+// Interleave an independent revocation after the token lookup but before the
+// management writer takes its locks. Both transactions use the real store.
+type managementRevocationProbe struct {
+	ports.Store
+	revoked bool
+}
+
+func (p *managementRevocationProbe) App(ctx context.Context, scope domain.Scope, write bool, fn func(ports.AppTx) error) error {
+	return p.Store.App(ctx, scope, write, func(tx ports.AppTx) error {
+		return fn(&managementRevocationTx{AppTx: tx, probe: p, ctx: ctx, scope: scope})
+	})
+}
+
+type managementRevocationTx struct {
+	ports.AppTx
+	probe   *managementRevocationProbe
+	ctx     context.Context
+	scope   domain.Scope
+	session string
+}
+
+func (t *managementRevocationTx) ActiveToken(id string) (domain.Token, error) {
+	token, err := t.AppTx.ActiveToken(id)
+	t.session = token.SessionID
+	return token, err
+}
+func (t *managementRevocationTx) LockOwners() error {
+	err := t.probe.Store.App(t.ctx, t.scope, true, func(other ports.AppTx) error {
+		session, err := other.Session(t.session, true)
+		if err != nil {
+			return err
+		}
+		session.Status = "revoked"
+		return other.PutSession(session)
+	})
+	if err != nil {
+		return err
+	}
+	t.probe.revoked = true
+	return t.AppTx.LockOwners()
+}
+func TestAppManagementRechecksRevocationAfterTokenLookup(t *testing.T) {
+	agentDatabases(t, func(t *testing.T, f *fixture) {
+		token := f.managementToken()
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		probe := &managementRevocationProbe{Store: f.store}
+		service := *f.service
+		service.Store = probe
+		reached := false
+		err := service.AppManage(ctx, token, f.scope1, true, false, func(ports.AppTx, domain.Operator) error { reached = true; return nil })
+		if !probe.revoked || reached || !errors.Is(err, domain.ErrUnauthenticated) {
+			t.Fatal("management write did not respect an intervening session revocation")
+		}
+	})
 }

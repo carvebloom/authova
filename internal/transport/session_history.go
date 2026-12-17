@@ -17,7 +17,7 @@ func (s *Server) sessionSettings(r *http.Request, t ports.AppTx, actor domain.Op
 		if r.Method != "POST" || len(r.URL.Query()) != 1 {
 			return nil, domain.ErrInvalid
 		}
-		if !application.CanChangeSessions(actor) {
+		if !application.CanManageAppSecurity(actor) {
 			return nil, domain.ErrForbidden
 		}
 		change = &application.SessionPolicyChange{}

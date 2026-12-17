@@ -32,6 +32,9 @@ func (s *Service) CreateApp(ctx context.Context, token, name, slug string, idem 
 	if e != nil {
 		return a, e
 	}
+	if o.AppID != "" {
+		return a, domain.ErrForbidden
+	}
 	if strings.TrimSpace(name) == "" || len(name) > 200 || !slugPattern.MatchString(slug) {
 		return a, domain.ErrInvalid
 	}
@@ -65,12 +68,8 @@ func (s *Service) CreateApp(ctx context.Context, token, name, slug string, idem 
 		return a, e
 	}
 	e = s.Store.Platform(ctx, true, func(t ports.PlatformTx) error {
-		current, e := t.Operator(o.ID, true)
-		if e != nil {
-			return e
-		}
-		if current.Status != "active" || current.Role == "auditor" {
-			return domain.ErrForbidden
+		if _, err := s.Platform().RequireWriter(t, token, o.ID); err != nil {
+			return err
 		}
 		if key != "" {
 			data, err := t.Idempotency(o.ID, key, fingerprint)

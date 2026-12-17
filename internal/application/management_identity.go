@@ -12,6 +12,12 @@ import (
 	"github.com/carvebloom/authova/internal/secure"
 )
 
+// CanManageAppSecurity applies after the caller has authenticated the operator
+// against the target App. App admins cannot change security or signing policy.
+func CanManageAppSecurity(actor domain.Operator) bool {
+	return actor.Status == "active" && (actor.Role == "owner" || actor.AppID == "" && actor.Role == "admin")
+}
+
 func ManagementAudience(app string) string { return "urn:authova:management:" + app }
 func (s *Service) ManagementClient(a domain.App) domain.Client {
 	return domain.Client{ID: ID(), AppID: a.ID, ClientID: "avm_" + a.Key, Name: "Authova Console", Kind: "public", Status: "active", System: true, RedirectURIs: []string{s.ConsoleOrigin + "/app/callback"}, Scopes: []string{"openid", "profile", "email", "offline_access", "authova.admin"}, Audiences: []string{ManagementAudience(a.ID)}, IntrospectionAudiences: []string{}, Grants: []string{"authorization_code", "refresh_token"}, Version: 1, CreatedAt: s.Now().UTC()}
@@ -48,13 +54,6 @@ func (s *Service) appOperator(t operatorReader, a domain.App, token string, writ
 	if active.Subject != claims.Subject || active.UserID != claims.Subject || active.ClientID != claims.ClientID || active.SessionID != claims.SessionID || active.Expires != claims.Expires {
 		return domain.Operator{}, domain.ErrUnauthenticated
 	}
-	session, e := t.Session(active.SessionID, false)
-	if e != nil {
-		return domain.Operator{}, e
-	}
-	if session.MFATime == 0 || (write && session.MFATime < s.Now().Add(-10*time.Minute).Unix()) {
-		return domain.Operator{}, domain.ErrUnauthenticated
-	}
 	if write {
 		if e = t.LockOwners(); e != nil {
 			return domain.Operator{}, e
@@ -63,6 +62,17 @@ func (s *Service) appOperator(t operatorReader, a domain.App, token string, writ
 	user, e := t.User(active.UserID, write)
 	if e != nil {
 		return domain.Operator{}, e
+	}
+	// Lock the user before the session, as in self-service logout. The token
+	// lookup alone cannot establish session liveness after waiting for a writer.
+	session, e := t.Session(active.SessionID, write)
+	if e != nil {
+		return domain.Operator{}, e
+	}
+	now := s.Now()
+	if user.ID != active.UserID || !session.ActiveFor(user, now) || active.Expires <= now.Unix() ||
+		session.MFATime == 0 || (write && session.MFATime < now.Add(-10*time.Minute).Unix()) {
+		return domain.Operator{}, domain.ErrUnauthenticated
 	}
 	role, e := t.AdminRole(user.ID)
 	if e != nil {

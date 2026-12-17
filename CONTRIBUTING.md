@@ -38,6 +38,12 @@ Do not pass an entire `Service` to a new use case just to access one dependency.
 | External identity callbacks | `Authentication().FinishFederation` | Consume state once before upstream I/O. Recheck current policy and the connection version before binding. |
 | Account security pages | `Sessions()` | The transport projects only public fields from the internal read model. |
 
+For authenticated platform mutations, call `Platform().RequireWriter` in the
+write transaction before applying the operation-specific role check. It locks
+the operator before the management session. Preflight reads alone cannot
+authorize the final write. App management writes lock the user before the
+session and recheck liveness after acquiring those locks.
+
 Keep request parsing, HTTP error mapping and rendering in `internal/transport`.
 Route access mode and method restrictions for OIDC live together in
 `internal/protocol/provider.go`. Test changes to these policies alongside

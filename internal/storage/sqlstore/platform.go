@@ -33,22 +33,43 @@ func (t *tx) ManagementOperator(digest string, lock bool) (domain.Operator, erro
 	u := *t
 	u.app = ""
 	p := &platformTx{&u}
-	m, e := p.ManagementSession(digest)
-	if e != nil {
-		if errors.Is(e, domain.ErrNotFound) {
-			return domain.Operator{}, domain.ErrUnauthenticated
+	// Resolve the actor without locking the session first. In a write
+	// transaction the authoritative session read follows the operator lock.
+	var o domain.Operator
+	if lock {
+		if !t.write {
+			return o, domain.ErrForbidden
 		}
-		return domain.Operator{}, e
+		row, err := p.entities().ManagementSession.Query().Where(managementsession.IDEQ(digest)).Select(managementsession.FieldOperatorID).Only(p.ctx)
+		if ent.IsNotFound(err) {
+			return o, domain.ErrUnauthenticated
+		}
+		if err != nil {
+			return o, classify(err)
+		}
+		o, err = p.Operator(row.OperatorID, true)
+		if err != nil {
+			return domain.Operator{}, err
+		}
 	}
-	if m.Revoked || m.Expires <= time.Now().Unix() || (lock && m.MFATime < time.Now().Add(-10*time.Minute).Unix()) {
+	m, err := p.ManagementSession(digest)
+	if errors.Is(err, domain.ErrNotFound) {
 		return domain.Operator{}, domain.ErrUnauthenticated
 	}
-	o, e := p.Operator(m.OperatorID, lock)
-	if e != nil {
-		return o, e
+	if err != nil {
+		return domain.Operator{}, err
 	}
-	if o.Status != "active" {
-		return o, domain.ErrForbidden
+	if !m.ActiveForOperator(m.OperatorID, time.Now(), lock) {
+		return domain.Operator{}, domain.ErrUnauthenticated
+	}
+	if !lock {
+		o, err = p.Operator(m.OperatorID, false)
+		if err != nil {
+			return domain.Operator{}, err
+		}
+	}
+	if o.ID != m.OperatorID || o.AppID != "" || o.Status != "active" {
+		return domain.Operator{}, domain.ErrForbidden
 	}
 	return o, nil
 }
@@ -188,14 +209,21 @@ func (p *platformTx) CountOperators() (int, error) {
 }
 func (p *platformTx) ManagementSession(digest string) (domain.ManagementSession, error) {
 	var out domain.ManagementSession
-	row, e := p.entities().ManagementSession.Query().Where(managementsession.IDEQ(digest)).Only(p.ctx)
+	q := p.entities().ManagementSession.Query().Where(managementsession.IDEQ(digest))
+	if p.write {
+		q.ForUpdate()
+	}
+	row, e := q.Only(p.ctx)
 	if e != nil {
 		return out, classify(e)
 	}
 	if e = p.open("management-session", row.Payload, &out); e != nil {
 		return out, e
 	}
-	out.Revoked = row.Revoked == 1
+	if out.Digest != row.ID || out.OperatorID != row.OperatorID || out.Expires != row.ExpiresAt || (row.Revoked != 0 && row.Revoked != 1) {
+		return domain.ManagementSession{}, domain.ErrUnavailable
+	}
+	out.Revoked = out.Revoked || row.Revoked == 1
 	return out, nil
 }
 

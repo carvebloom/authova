@@ -36,7 +36,7 @@ func (m *managementService) UpdateAuthenticationPolicy(ctx context.Context, in *
 		return nil, err
 	}
 	return appOutput(c, new(v1.AuthenticationConfig), false, func(tx ports.AppTx, actor domain.Operator) (any, error) {
-		if actor.AppID != "" && actor.Role != "owner" {
+		if !application.CanManageAppSecurity(actor) {
 			return nil, domain.ErrForbidden
 		}
 		app, err := tx.App()
@@ -87,7 +87,7 @@ func (m *managementService) UpdateResourcePolicy(ctx context.Context, in *v1.Upd
 		if err != nil {
 			return nil, err
 		}
-		if actor.AppID != "" && actor.Role != "owner" {
+		if !application.CanManageAppSecurity(actor) {
 			return nil, domain.ErrForbidden
 		}
 		if app.Version != b.GetConfigVersion() {
@@ -176,7 +176,7 @@ func (m *managementService) ListSigningKeys(ctx context.Context, in *v1.ListSign
 }
 func (m *managementService) signingReplacement(c *managementCall) (domain.SigningKey, error) {
 	err := m.server.Service.AppManage(c.ctx, bearer(c.request), c.scope, true, false, func(_ ports.AppTx, actor domain.Operator) error {
-		if actor.AppID != "" && actor.Role != "owner" {
+		if !application.CanManageAppSecurity(actor) {
 			return domain.ErrForbidden
 		}
 		return nil
@@ -204,7 +204,7 @@ func (m *managementService) RotateAppSigningKey(ctx context.Context, in *v1.Rota
 		return nil, err
 	}
 	return appOutput(c, new(v1.SigningKeyRotated), false, func(tx ports.AppTx, actor domain.Operator) (any, error) {
-		if actor.AppID != "" && actor.Role != "owner" {
+		if !application.CanManageAppSecurity(actor) {
 			return nil, domain.ErrForbidden
 		}
 		return map[string]string{"key_id": key.ID}, m.server.Service.RotateKey(tx, actor.ID, c.scope.ID(), key, reason)
@@ -224,7 +224,7 @@ func (m *managementService) RevokeSigningKey(ctx context.Context, in *v1.RevokeS
 		return nil, err
 	}
 	return appOutput(c, new(v1.KeyRevoked), false, func(tx ports.AppTx, actor domain.Operator) (any, error) {
-		if actor.AppID != "" && actor.Role != "owner" {
+		if !application.CanManageAppSecurity(actor) {
 			return nil, domain.ErrForbidden
 		}
 		next, version, err := m.server.Service.RevokeSigningKey(tx, actor.ID, c.scope.ID(), in.GetKeyId(), b.GetConfigVersion(), key, b.GetReason())

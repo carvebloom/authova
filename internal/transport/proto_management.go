@@ -247,12 +247,9 @@ func (m *managementService) UpdateApp(ctx context.Context, in *v1.UpdateAppReque
 		})
 	}
 	err = m.server.Service.Store.Platform(c.ctx, true, func(tx ports.PlatformTx) error {
-		actor, err := tx.Operator(c.actor.ID, true)
+		actor, err := m.server.Service.Platform().RequireWriter(tx, bearer(c.request), c.actor.ID)
 		if err != nil {
 			return err
-		}
-		if actor.Role == "auditor" || actor.Status != "active" {
-			return domain.ErrForbidden
 		}
 		app, err = tx.App(app.ID, true)
 		if err != nil {
@@ -288,12 +285,9 @@ func (m *managementService) appStatus(ctx context.Context, id, reason, status st
 		action = "suspend"
 	}
 	err = m.server.Service.Store.Platform(c.ctx, true, func(tx ports.PlatformTx) error {
-		actor, err := tx.Operator(c.actor.ID, true)
+		actor, err := m.server.Service.Platform().RequireWriter(tx, bearer(c.request), c.actor.ID)
 		if err != nil {
 			return err
-		}
-		if actor.Role == "auditor" || actor.Status != "active" {
-			return domain.ErrForbidden
 		}
 		app, err = tx.App(id, true)
 		if err != nil {

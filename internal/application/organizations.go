@@ -32,15 +32,11 @@ func (s OrganizationsService) CreateOrganization(ctx context.Context, token, nam
 	key = s.vault.Digest("organization-create-key", key)
 	fp := s.vault.Digest("organization-create", mustJSON([]string{name, slug, reason}))
 	err = s.store.Platform(ctx, true, func(p ports.PlatformTx) error {
-		current, e := p.Operator(actor.ID, true)
+		current, e := s.platform.RequireWriter(p, token, actor.ID)
 		if e != nil {
 			return e
 		}
-		m, e := p.ManagementSession(s.vault.Digest("management-token", token))
-		if e != nil {
-			return e
-		}
-		if current.Status != "active" || current.Role != "owner" || current.AppID != "" || m.OperatorID != current.ID || m.Revoked || m.Expires <= s.deps.Now().Unix() || m.MFATime < s.deps.Now().Add(-10*time.Minute).Unix() {
+		if current.Role != "owner" {
 			return domain.ErrForbidden
 		}
 		data, e := p.Idempotency(actor.ID, key, fp)

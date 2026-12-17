@@ -325,3 +325,48 @@ func TestPlatformPasswordReproofStorage(t *testing.T) {
 		})
 	}
 }
+
+func TestLogoutBeforePlatformRoleWrite(t *testing.T) {
+	f, _ := passwordStorageFixture(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	actor, err := f.service.Platform().Operator(ctx, f.operatorToken, true)
+	if err != nil {
+		t.Fatal("operator fixture unavailable")
+	}
+	target, _, err := f.service.Platform().CreateOperator(ctx, f.operatorToken, "role-write@example.test", password, "admin")
+	if err != nil {
+		t.Fatal("cannot provision isolated target")
+	}
+	service := *f.service
+	loggedOut := false
+	service.Store = passwordStorageProbe{Store: f.store, beforeWrite: func(ctx context.Context) error {
+		if err := f.service.Platform().LogoutOperator(ctx, f.operatorToken); err != nil {
+			return err
+		}
+		loggedOut = true
+		return nil
+	}}
+	err = service.Platform().SetOperator(ctx, f.operatorToken, target.ID, "auditor", "active", "isolated role change")
+	if !loggedOut || !errors.Is(err, domain.ErrUnauthenticated) {
+		t.Fatal("role change did not reject logout between admission and transaction lock")
+	}
+	if err = f.store.Platform(ctx, false, func(tx ports.PlatformTx) error {
+		current, err := tx.Operator(target.ID, false)
+		if err != nil {
+			return err
+		}
+		if current.Role != "admin" || current.Status != "active" {
+			return domain.ErrConflict
+		}
+		return nil
+	}); err != nil {
+		t.Fatal("target changed after logout")
+	}
+	if err = f.service.AppManage(ctx, f.operatorToken, f.scope1, true, false, func(ports.AppTx, domain.Operator) error { return domain.ErrConflict }); !errors.Is(err, domain.ErrUnauthenticated) {
+		t.Fatal("revoked platform session reached app management")
+	}
+	if actor.ID == target.ID {
+		t.Fatal("fixture must use a distinct target")
+	}
+}

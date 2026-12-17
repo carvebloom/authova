@@ -3,11 +3,12 @@ package application
 import (
 	"context"
 	"errors"
+	"strings"
+	"time"
+
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
 	"github.com/carvebloom/authova/internal/secure"
-	"strings"
-	"time"
 )
 
 func (s PlatformService) Bootstrap(ctx context.Context, email, password, totp string) error {
@@ -86,7 +87,8 @@ func (s PlatformService) Operator(ctx context.Context, token string, write bool)
 	if token == "" {
 		return o, domain.ErrUnauthenticated
 	}
-	err = s.store.Platform(ctx, write, func(t ports.PlatformTx) error {
+	// Admission reads one snapshot. The actual mutation locks and revalidates both records.
+	err = s.store.Platform(ctx, false, func(t ports.PlatformTx) error {
 		m, e := t.ManagementSession(s.vault.Digest("management-token", token))
 		if e != nil {
 			if errors.Is(e, domain.ErrNotFound) {
@@ -94,10 +96,10 @@ func (s PlatformService) Operator(ctx context.Context, token string, write bool)
 			}
 			return e
 		}
-		if m.Revoked || m.Expires <= s.deps.Now().Unix() || (write && m.MFATime < s.deps.Now().Add(-10*time.Minute).Unix()) {
+		if !m.ActiveForOperator(m.OperatorID, s.deps.Now(), write) {
 			return domain.ErrUnauthenticated
 		}
-		o, e = t.Operator(m.OperatorID, write)
+		o, e = t.Operator(m.OperatorID, false)
 		if e != nil {
 			return e
 		}
@@ -123,4 +125,35 @@ func (s PlatformService) LogoutOperator(ctx context.Context, token string) error
 		}
 		return t.Audit(audit("", m.OperatorID, "platform.logout", m.OperatorID))
 	})
+}
+
+type platformWriteReader interface {
+	Operator(string, bool) (domain.Operator, error)
+	ManagementSession(string) (domain.ManagementSession, error)
+}
+
+// RequireWriter must be called inside the mutation transaction. Lock the actor
+// before the session, matching the order used by bulk session revocation.
+func (s PlatformService) RequireWriter(t platformWriteReader, token, actorID string) (domain.Operator, error) {
+	if token == "" || strings.Count(token, ".") == 2 {
+		return domain.Operator{}, domain.ErrForbidden
+	}
+	current, err := t.Operator(actorID, true)
+	if err != nil {
+		return domain.Operator{}, err
+	}
+	if current.ID != actorID || current.AppID != "" || !CanManageAppSecurity(current) {
+		return domain.Operator{}, domain.ErrForbidden
+	}
+	m, err := t.ManagementSession(s.vault.Digest("management-token", token))
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.Operator{}, domain.ErrUnauthenticated
+	}
+	if err != nil {
+		return domain.Operator{}, err
+	}
+	if !m.ActiveForOperator(actorID, s.deps.Now(), true) {
+		return domain.Operator{}, domain.ErrUnauthenticated
+	}
+	return current, nil
 }

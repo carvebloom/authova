@@ -56,3 +56,22 @@ func TestEffectiveSessionStatusPrecedence(t *testing.T) {
 		t.Fatal("wrong owner")
 	}
 }
+
+func TestManagementProofBoundary(t *testing.T) {
+	now := time.Unix(1800000000, 0)
+	m := ManagementSession{OperatorID: "actor", Expires: now.Unix() + 1, MFATime: now.Add(-10 * time.Minute).Unix()}
+	if !m.ActiveForOperator("actor", now, true) || m.ActiveForOperator("other", now, true) {
+		t.Fatal("actor or inclusive MFA boundary")
+	}
+	m.MFATime--
+	if m.ActiveForOperator("actor", now, true) || !m.ActiveForOperator("actor", now, false) {
+		t.Fatal("recent MFA is required only for writes")
+	}
+	if m.ActiveForOperator("actor", now.Add(time.Second), false) {
+		t.Fatal("expired read")
+	}
+	m.Revoked = true
+	if m.ActiveForOperator("actor", now, false) {
+		t.Fatal("revoked read")
+	}
+}

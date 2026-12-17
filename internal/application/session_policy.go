@@ -24,16 +24,13 @@ type settingsTx interface {
 	Audit(domain.Audit) error
 }
 
-func CanChangeSessions(actor domain.Operator) bool {
-	return actor.Role == "owner" || actor.AppID == "" && actor.Role == "admin"
-}
 func (s SessionsService) Settings(t settingsTx, actor domain.Operator, c *SessionPolicyChange) (SessionSettings, error) {
 	a, err := t.App()
 	if err != nil {
 		return SessionSettings{}, err
 	}
 	if c != nil {
-		if !CanChangeSessions(actor) {
+		if !CanManageAppSecurity(actor) {
 			return SessionSettings{}, domain.ErrForbidden
 		}
 		if c.Limit == nil || !ValidReason(c.Reason) {

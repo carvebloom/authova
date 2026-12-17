@@ -269,6 +269,12 @@ nine-gate ephemeral deployment runner, same-image acceptance and non-destructive
 production checks are defined in [the host contract](docs/cicd-host-adapter.md).
 Only its fresh CI binding may exercise password/session/account mutations.
 
+The MySQL integration cases `TestLogoutBeforePlatformRoleWrite` and
+`TestAppManagementRechecksRevocationAfterTokenLookup` use independent committed
+revocations at deterministic transaction boundaries. The former verifies that
+the target role remains unchanged. The latter checks that the protected command
+is never entered. Run both when changing management session locking or admission.
+
 The two `TestPlatformPassword*Storage` cases are mandatory in the database profile:
 their names must remain registered, and a Skip/missing completion fails that gate.
 They use the fresh MySQL side in the `mysql` profile. Only the generic

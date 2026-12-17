@@ -57,3 +57,10 @@ func (c Client) AllowsToken(scopes, audiences []string) bool {
 	}
 	return true
 }
+
+// ActiveForOperator binds session validity to a single actor and instant.
+// Writes require the existing ten-minute MFA window, inclusive at its boundary.
+func (m ManagementSession) ActiveForOperator(id string, now time.Time, write bool) bool {
+	return id != "" && m.OperatorID == id && !m.Revoked && m.Expires > now.Unix() &&
+		(!write || m.MFATime >= now.Add(-10*time.Minute).Unix())
+}
