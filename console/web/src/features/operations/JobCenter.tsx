@@ -1,5 +1,6 @@
 import { commands } from './accountLabels'
-import { CursorNavigation, useCursorHistory } from '../../shared/components/CursorNavigation'
+import { useCursorHistory } from '../../shared/hooks/useCursorHistory'
+import { CursorNavigation } from '../../shared/components/CursorNavigation'
 import { useState } from 'react'
 import { listJobs, states, changeJob, type Job } from '../../api/reportJobs'
 import { useAppCapabilities } from '../../app/appContext'

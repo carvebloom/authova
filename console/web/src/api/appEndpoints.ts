@@ -36,8 +36,8 @@ export function createApp(input: AppInput, idempotencyKey: string) {
   return apiFetch<App>('/apps', { method: 'POST', body: input, idempotencyKey }).then(appChanged)
 }
 
-export function getApp(appId: string) {
-  return apiFetch<App>(`/apps/${encodeURIComponent(appId)}`)
+export function getApp(appId: string, signal?: AbortSignal) {
+  return apiFetch<App>(`/apps/${encodeURIComponent(appId)}`, { signal })
 }
 
 /** 更新应用名称 / MFA 策略；携带 config_version 乐观锁，409 须读回后再提交 */

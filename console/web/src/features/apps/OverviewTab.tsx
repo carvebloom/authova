@@ -64,11 +64,11 @@ export function OverviewTab() {
   const clients = useAsync(`overview:clients:${app.id}`, () =>
     api.listClients(app.id, { limit: 20 }),
   )
-  const connections = useAsync(`overview:connections:${app.id}`, () =>
-    api.listConnections(app.id, { limit: 100 }),
+  const connections = useAsync(`overview:connections:${app.id}`, (signal) =>
+    api.listConnections(app.id, signal),
   )
-  const authConfig = useAsync(`overview:authentication-config:${app.id}`, () =>
-    api.getAuthenticationConfig(app.id),
+  const authConfig = useAsync(`overview:authentication-config:${app.id}`, (signal) =>
+    api.getAuthenticationConfig(app.id, signal),
   )
   const signingKeys = useAsync(`overview:signing-keys:${app.id}`, () => api.listSigningKeys(app.id))
 

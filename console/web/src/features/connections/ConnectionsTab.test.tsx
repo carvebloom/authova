@@ -88,14 +88,14 @@ function listReads(calls: FetchCall[]) {
   )
 }
 
-function FakeAppLayout({ appForTest = app }: { appForTest?: App }) {
-  return <Outlet context={{ app: appForTest, reloadApp: vi.fn() }} />
+function FakeAppLayout({ appForTest = app, fresh }: { appForTest?: App; fresh: boolean }) {
+  return <Outlet context={{ app: appForTest, appFresh: fresh, reloadApp: vi.fn() }} />
 }
 
-function renderConnections(session = makeSession(), appForTest: App = app) {
+function renderConnections(session = makeSession(), appForTest: App = app, fresh = true) {
   renderWithSession(
     <Routes>
-      <Route path="/apps/:appId" element={<FakeAppLayout appForTest={appForTest} />}>
+      <Route path="/apps/:appId" element={<FakeAppLayout appForTest={appForTest} fresh={fresh} />}>
         <Route path="connections" element={<ConnectionsTab />} />
       </Route>
     </Routes>,
@@ -659,6 +659,37 @@ describe('ConnectionsTab', () => {
     expect(await screen.findByText(/「登录页生效」状态暂不显示/)).toBeInTheDocument()
     expect(screen.queryByText('登录页可见')).not.toBeInTheDocument()
     expect(screen.queryByText(/暂不出现在登录页/)).not.toBeInTheDocument()
+  })
+
+  it('应用读回失败时即使策略和连接均开启也不标注可见', async () => {
+    stubWithGate(true)
+    renderConnections(makeSession(), app, false)
+    expect(await screen.findByText('企业 IdP')).toBeInTheDocument()
+    expect(screen.queryByText('登录页可见')).not.toBeInTheDocument()
+  })
+
+  it('刷新同时核对应用和策略，策略失败后可重试并显示新的关闭状态', async () => {
+    const user = userEvent.setup()
+    let policy: 'open' | 'failed' | 'closed' = 'open'
+    stubFetch((call) => {
+      const path = new URL(call.url, 'http://localhost').pathname
+      if (path === AUTHCONFIG_PATH) {
+        return policy === 'failed' ? errorResponse(503) : authConfigWith(policy === 'open')
+      }
+      if (path === LIST_PATH) return jsonResponse({ items: [oidcConnection], next_cursor: null })
+      return errorResponse(404)
+    })
+    renderConnections()
+    expect(await screen.findByText('登录页可见')).toBeInTheDocument()
+    const refresh = screen.getByRole('button', { name: '刷新列表' })
+    policy = 'failed'
+    await user.click(refresh)
+    expect(await screen.findByText(/登录策略暂时无法读取/)).toBeInTheDocument()
+    expect(screen.queryByText('登录页可见')).not.toBeInTheDocument()
+    policy = 'closed'
+    await user.click(refresh)
+    expect(await screen.findByText('未生效：第三方登录总开关已关闭')).toBeInTheDocument()
+    expect(screen.queryByText('登录页可见')).not.toBeInTheDocument()
   })
 
   it('列表刷新期间不以旧快照声明可见；禁用连接读回后保持不可见', async () => {

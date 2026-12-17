@@ -1,4 +1,5 @@
-import { CursorNavigation, useCursorHistory } from '../../shared/components/CursorNavigation'
+import { useCursorHistory } from '../../shared/hooks/useCursorHistory'
+import { CursorNavigation } from '../../shared/components/CursorNavigation'
 import { useState } from 'react'
 import { readAudit } from '../../api/accountQueries'
 

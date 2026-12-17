@@ -8,8 +8,8 @@ import { MethodSummaryRow, ReadinessItems } from './loginReadiness'
 import { PolicyForm } from './PolicyForm'
 
 function useActiveConnectionCount(appId: string) {
-  const connections = useAsync(`policy-connections:${appId}`, () =>
-    api.listConnections(appId, { limit: 100 }),
+  const connections = useAsync(`policy-connections:${appId}`, (signal) =>
+    api.listConnections(appId, signal),
   )
   const fresh = !connections.loading && !connections.refreshing && connections.error === null
   const items: Connection[] | null =
@@ -30,8 +30,8 @@ function useActiveConnectionCount(appId: string) {
  * - 策略由服务端强制执行，界面不提供绕过。
  */
 export function LoginPolicySection({ appId, canWrite }: { appId: string; canWrite: boolean }) {
-  const config = useAsync(`authentication-config:${appId}`, () =>
-    api.getAuthenticationConfig(appId),
+  const config = useAsync(`authentication-config:${appId}`, (signal) =>
+    api.getAuthenticationConfig(appId, signal),
   )
   const {
     activeCount,

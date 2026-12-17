@@ -11,6 +11,7 @@ export type DirectoryState = {
 }
 export interface AppContextValue {
   directory?: { value: DirectoryState | null; save: (v: DirectoryState | null) => void }
+  appFresh: boolean
   app: App
   userSearch?: { value: string; save: (value: string) => void }
   reloadApp: () => Promise<boolean>
@@ -25,11 +26,12 @@ export function useAppContext(): AppContextValue {
  * （服务端仍是最终权威；此处在 UI 层隐藏越权入口）。
  */
 export function useAppCapabilities() {
-  const { app, reloadApp } = useAppContext()
+  const { app, appFresh, reloadApp } = useAppContext()
   const session = useSession()
   const ownApp = !session.isAppScoped || session.operator?.app_id === app.id
   return {
     app,
+    appFresh,
     reloadApp,
     session,
     canMutate: session.canMutate && ownApp,

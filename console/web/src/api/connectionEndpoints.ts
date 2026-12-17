@@ -7,13 +7,14 @@ import type {
   ConnectionPatch,
   ListResponse,
 } from './types'
-import { unknownAcknowledgement, type ListOptions } from './endpointShared'
+import { unknownAcknowledgement } from './endpointShared'
 
 // ---- 连接 ----
 
-export function listConnections(appId: string, options: ListOptions = {}) {
+// The management API returns all connections within the app quota in one response.
+export function listConnections(appId: string, signal?: AbortSignal) {
   return apiFetch<ListResponse<Connection>>(`/apps/${encodeURIComponent(appId)}/connections`, {
-    query: { cursor: options.cursor, limit: options.limit },
+    signal,
   })
 }
 
@@ -40,8 +41,11 @@ export function updateConnection(appId: string, connectionId: string, patch: Con
 }
 
 /** 登录方式部署就绪状态与联邦回调地址；部署级密钥（如 AUTHOVA_SMS_URL/TOKEN）不经由控制台收集 */
-export function getAuthenticationConfig(appId: string) {
-  return apiFetch<AuthenticationConfig>(`/apps/${encodeURIComponent(appId)}/authentication-config`)
+export function getAuthenticationConfig(appId: string, signal?: AbortSignal) {
+  return apiFetch<AuthenticationConfig>(
+    `/apps/${encodeURIComponent(appId)}/authentication-config`,
+    { signal },
+  )
 }
 
 /**

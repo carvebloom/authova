@@ -17,13 +17,18 @@ import { CreateConnectionForm, type PendingMutation } from './ConnectionCreateFo
 import { EditConnectionForm } from './ConnectionEditForm'
 
 export function ConnectionsTab() {
-  const { app, canMutate } = useAppCapabilities()
+  const { app, appFresh, reloadApp, canMutate } = useAppCapabilities()
   // 连接列表由后端限定上限（100），不做分页加载
-  const list = useAsync(`connections:${app.id}`, () => api.listConnections(app.id, { limit: 100 }))
+  const list = useAsync(`connections:${app.id}`, (signal) => api.listConnections(app.id, signal))
   // 应用级第三方登录总开关（只读读取）：连接已启用 ∧ 总开关开启 才会出现在终端用户登录页
-  const gate = useAsync(`connections:authentication-config:${app.id}`, () =>
-    api.getAuthenticationConfig(app.id),
+  const gate = useAsync(`connections:authentication-config:${app.id}`, (signal) =>
+    api.getAuthenticationConfig(app.id, signal),
   )
+  function refreshConnections() {
+    void reloadApp()
+    void list.reload()
+    void gate.reload()
+  }
   const [createOpen, setCreateOpen] = useState(false)
   const [createBusy, setCreateBusy] = useState(false)
   const [editBusy, setEditBusy] = useState(false)
@@ -43,9 +48,13 @@ export function ConnectionsTab() {
   const gateValue: unknown = gateFresh ? gate.data?.policy?.federation_enabled : undefined
   const federationGate: boolean | null = typeof gateValue === 'boolean' ? gateValue : null
   // 「登录页生效」派生态需要列表与总开关均为最新成功读取
-  const effectiveKnown = federationGate !== null && listFresh
+  const effectiveKnown =
+    appFresh &&
+    (app.status === 'active' || app.status === 'suspended') &&
+    federationGate !== null &&
+    listFresh
   // 应用已暂停：登录页与令牌签发不可用，任何连接都不可能出现在登录页（配置仍可查看/编辑）
-  const appSuspended = app.status === 'suspended'
+  const appSuspended = appFresh && app.status === 'suspended'
   const openCreate = () => {
     setNotice(null)
     setCreateOpen(true)
@@ -62,7 +71,7 @@ export function ConnectionsTab() {
           以下为最近一次成功读取的快照，可能已过期；「登录页生效」状态已暂不显示。请重试刷新以核对实际状态。
         </p>
       </div>
-      <Button size="sm" onClick={list.reload}>
+      <Button size="sm" onClick={refreshConnections}>
         重试
       </Button>
     </div>
@@ -76,7 +85,7 @@ export function ConnectionsTab() {
         sub="上游身份源：标准 OIDC、GitHub、微信、QQ、支付宝网页授权。连接已启用且应用级「第三方登录」开启后，才会出现在用户登录页；读取响应不包含密钥。"
         actions={
           <>
-            <IconButton icon="refresh" label="刷新列表" onClick={list.reload} />
+            <IconButton icon="refresh" label="刷新列表" onClick={refreshConnections} />
             {canMutate && !showEmpty ? (
               <Button
                 variant="primary"
@@ -134,7 +143,7 @@ export function ConnectionsTab() {
             </p>
           </div>
           <div className="dialog-actions">
-            <Button size="sm" onClick={list.reload}>
+            <Button size="sm" onClick={refreshConnections}>
               刷新列表
             </Button>
             <Button size="sm" variant="danger" onClick={() => setPendingCreate(null)}>
@@ -155,7 +164,7 @@ export function ConnectionsTab() {
             </p>
           </div>
           <div className="dialog-actions">
-            <Button size="sm" onClick={list.reload}>
+            <Button size="sm" onClick={refreshConnections}>
               刷新列表
             </Button>
             <Button size="sm" variant="danger" onClick={() => setPendingEdit(null)}>
@@ -178,7 +187,7 @@ export function ConnectionsTab() {
       {list.loading ? (
         <Loading />
       ) : listFailed ? (
-        <ErrorNotice error={list.error} onRetry={list.reload} />
+        <ErrorNotice error={list.error} onRetry={refreshConnections} />
       ) : showEmpty ? (
         <EmptyState
           title="暂无连接"
@@ -286,7 +295,7 @@ export function ConnectionsTab() {
             setCreateOpen(false)
             setPendingCreate(null)
             setNotice('连接已创建；密钥不会在后续读取中返回。')
-            list.reload()
+            refreshConnections()
           }}
         />
       </Dialog>
@@ -314,7 +323,7 @@ export function ConnectionsTab() {
               setEditing(null)
               setPendingEdit((pending) => (pending?.id === updated.id ? null : pending))
               setNotice(`连接「${updated.name}」已更新（配置版本 ${updated.config_version}）。`)
-              list.reload()
+              refreshConnections()
             }}
           />
         </Dialog>

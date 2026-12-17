@@ -18,7 +18,7 @@ import { APP_TABS, appTabPath } from '../../app/navigation'
  */
 export function AppLayout() {
   const { appId = '' } = useParams<{ appId: string }>()
-  const state = useAsync(`app:${appId}`, () => api.getApp(appId))
+  const state = useAsync(`app:${appId}`, (signal) => api.getApp(appId, signal))
   const [directory, remember] = useState<{ id: string; value: DirectoryState | null } | null>(null)
   const [search, setSearch] = useState({ id: '', value: '' })
   const [switcherOpen, setSwitcherOpen] = useState(false)
@@ -115,6 +115,7 @@ export function AppLayout() {
         context={
           {
             app,
+            appFresh: !state.refreshing && !state.loading && !state.error,
             reloadApp: state.reload,
             directory: {
               value: directory?.id === app.id ? directory.value : null,
