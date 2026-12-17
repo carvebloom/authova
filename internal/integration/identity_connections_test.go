@@ -34,6 +34,7 @@ func TestIdentityConnections(t *testing.T) {
 			t.Run("federation-binding", f.connectionBindingChecks)
 			t.Run("unlink-usable-credentials", f.unlinkChecks)
 			t.Run("phone-registration-login-bind", f.phoneChecks)
+			t.Run("concurrent-connection-quota", f.connectionQuotaChecks)
 		})
 	}
 	if !configured {
@@ -510,5 +511,51 @@ func (f *fixture) setChallengeCode(t *testing.T, flow, id string) {
 		return tx.PutChallenge(c)
 	}); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func (f *fixture) connectionQuotaChecks(t *testing.T) {
+	// The first app already has connections. A second app has its own last slot.
+	ctx := context.Background()
+	err := f.store.App(ctx, f.scope2, true, func(tx ports.AppTx) error {
+		for i := 0; i < domain.MaxConnectionsPerApp-1; i++ {
+			if err := tx.PutConnection(domain.Connection{ID: application.ID(), Status: "disabled", Version: 1}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for range 2 {
+		go func() {
+			<-start
+			secret := "test-only"
+			results <- f.store.App(ctx, f.scope2, true, func(tx ports.AppTx) error {
+				_, err := f.service.Connections().Create(tx, "test", f.app2.ID, application.ConnectionCreate{Name: "last", ProviderType: "github", ClientID: application.ID(), ClientSecret: &secret})
+				return err
+			})
+		}()
+	}
+	close(start)
+	first, second := <-results, <-results
+	if first != nil {
+		first, second = second, first
+	}
+	if first != nil || !errors.Is(second, domain.ErrConflict) {
+		t.Fatalf("last slot expected one success and one conflict, got %v and %v", first, second)
+	}
+	err = f.store.App(ctx, f.scope2, false, func(tx ports.AppTx) error {
+		n, err := tx.ConnectionCount()
+		if err == nil && n != domain.MaxConnectionsPerApp {
+			return errors.New("incorrect persisted connection count")
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

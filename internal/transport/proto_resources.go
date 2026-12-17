@@ -104,7 +104,7 @@ func (m *managementService) CreateConnection(ctx context.Context, in *v1.CreateC
 		return nil, err
 	}
 	return appOutput(c, new(v1.Connection), false, func(tx ports.AppTx, actor domain.Operator) (any, error) {
-		return m.server.Service.CreateConnection(tx, actor.ID, c.scope.ID(), command)
+		return m.server.Service.Connections().Create(tx, actor.ID, c.scope.ID(), command)
 	})
 }
 func (m *managementService) UpdateConnection(ctx context.Context, in *v1.UpdateConnectionRequest) (*v1.Connection, error) {
@@ -117,7 +117,7 @@ func (m *managementService) UpdateConnection(ctx context.Context, in *v1.UpdateC
 		return nil, err
 	}
 	return appOutput(c, new(v1.Connection), false, func(tx ports.AppTx, actor domain.Operator) (any, error) {
-		return m.server.Service.UpdateConnection(tx, actor.ID, c.scope.ID(), in.GetConnectionId(), command)
+		return m.server.Service.Connections().Update(tx, actor.ID, c.scope.ID(), in.GetConnectionId(), command)
 	})
 }
 func (m *managementService) ListUsers(ctx context.Context, in *v1.ListUsersRequest) (*v1.UserPage, error) {

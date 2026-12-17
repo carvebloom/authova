@@ -155,3 +155,14 @@ type PasskeysService struct {
 func (s *Service) Passkeys() PasskeysService {
 	return PasskeysService{store: s.Store, deps: s, sessions: s.Sessions(), baseURL: s.BaseURL}
 }
+
+// ConnectionsService manages upstream configuration. Login and identity
+// linking belong to AuthenticationService, not the management transaction.
+type ConnectionsService struct {
+	clock    clock
+	insecure bool
+}
+
+func (s *Service) Connections() ConnectionsService {
+	return ConnectionsService{clock: s, insecure: s.Insecure}
+}

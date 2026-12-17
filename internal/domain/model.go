@@ -186,6 +186,9 @@ type Challenge struct {
 	Attempts                                       int
 	Used                                           bool
 }
+
+const MaxConnectionsPerApp = 100
+
 type Connection struct {
 	ID           string    `json:"id"`
 	Name         string    `json:"name"`

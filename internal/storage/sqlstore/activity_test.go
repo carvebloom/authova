@@ -75,3 +75,21 @@ func TestUserHistoryIndexBinding(t *testing.T) {
 		}
 	}
 }
+
+func TestConnectionPayloadBoundToRow(t *testing.T) {
+	tx := activityTx(t)
+	payload, err := tx.seal("connection", domain.Connection{ID: "first", Secret: "fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := tx.decodeConnection("first", payload)
+	if err != nil || c.Secret != "fixture" || c.ProviderType != "oidc" || c.Version != 1 {
+		t.Fatal("legacy connection did not round trip")
+	}
+	for _, id := range []string{"second", ""} {
+		c, err = tx.decodeConnection(id, payload)
+		if !errors.Is(err, domain.ErrUnavailable) || c != (domain.Connection{}) {
+			t.Fatal("returned credentials for a different row")
+		}
+	}
+}

@@ -153,6 +153,7 @@ type ProtocolTx interface {
 
 // FederationTx is a capability of the same App-bound transaction.
 type FederationTx interface {
+	ConnectionCount() (int, error)
 	Connections() ([]domain.Connection, error)
 	ConnectionPage(string, int) ([]domain.Connection, error)
 	Connection(string) (domain.Connection, error)

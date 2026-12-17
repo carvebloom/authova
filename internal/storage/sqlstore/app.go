@@ -88,8 +88,15 @@ func (t *tx) PutClient(c domain.Client) error {
 	})
 }
 
+// ConnectionCount checks the app quota without loading provider credentials.
+// Writers serialize the check and insertion under the app row lock.
+func (t *tx) ConnectionCount() (int, error) {
+	n, err := t.entities().Connection.Query().Where(connection.AppIDEQ(t.app)).Count(t.ctx)
+	return n, classify(err)
+}
+
 func (t *tx) Connections() ([]domain.Connection, error) {
-	return t.ConnectionPage("", 100)
+	return t.ConnectionPage("", domain.MaxConnectionsPerApp)
 }
 func (t *tx) ConnectionPage(after string, limit int) ([]domain.Connection, error) {
 	if limit < 1 || limit > 101 {
@@ -101,11 +108,10 @@ func (t *tx) ConnectionPage(after string, limit int) ([]domain.Connection, error
 	}
 	out := make([]domain.Connection, 0, len(rows))
 	for _, row := range rows {
-		var c domain.Connection
-		if e = t.open("connection", row.Payload, &c); e != nil {
-			return nil, e
+		c, err := t.decodeConnection(row.ID, row.Payload)
+		if err != nil {
+			return nil, err
 		}
-		normalizeConnection(&c)
 		out = append(out, c)
 	}
 	return out, nil
@@ -136,9 +142,20 @@ func (t *tx) readConnection(id, lock string) (domain.Connection, error) {
 	if e != nil {
 		return out, classify(e)
 	}
-	e = t.open("connection", row.Payload, &out)
-	normalizeConnection(&out)
-	return out, e
+	return t.decodeConnection(row.ID, row.Payload)
+}
+
+func (t *tx) decodeConnection(id string, payload []byte) (domain.Connection, error) {
+	var c domain.Connection
+	if err := t.open("connection", payload, &c); err != nil {
+		return domain.Connection{}, err
+	}
+	// The vault binds app and record kind. Verify the row identity separately.
+	if id == "" || c.ID != id {
+		return domain.Connection{}, domain.ErrUnavailable
+	}
+	normalizeConnection(&c)
+	return c, nil
 }
 
 func normalizeConnection(c *domain.Connection) {
