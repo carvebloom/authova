@@ -5,12 +5,13 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"github.com/carvebloom/authova/internal/valkeyconfig"
 	"math"
-	"net/url"
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/carvebloom/authova/internal/endpoint"
+	"github.com/carvebloom/authova/internal/valkeyconfig"
 )
 
 type Config struct {
@@ -82,23 +83,8 @@ func Load() (Config, error) {
 	if e != nil {
 		return c, e
 	}
-	u, e := url.Parse(c.BaseURL)
-	if e != nil || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil || (!c.Development && u.Scheme != "https") || (c.Development && u.Scheme != "https" && u.Scheme != "http") {
-		return c, errors.New("AUTHOVA_BASE_URL must be a canonical HTTPS origin (HTTP allowed in development)")
-	}
-	console, e := url.Parse(c.ConsoleOrigin)
-	if e != nil || console.Host == "" || console.Path != "" || console.User != nil || console.RawQuery != "" || console.Fragment != "" || (!c.Development && console.Scheme != "https") || (c.Development && console.Scheme != "https" && console.Scheme != "http") {
-		return c, errors.New("AUTHOVA_CONSOLE_URL must be a canonical HTTPS origin")
-	}
-
-	if c.SMSURL != "" {
-		sms, err := url.Parse(c.SMSURL)
-		if err != nil || sms.Host == "" || sms.User != nil || sms.Fragment != "" || sms.RawQuery != "" || (sms.Scheme != "https" && !(c.Development && sms.Scheme == "http" && (sms.Hostname() == "127.0.0.1" || sms.Hostname() == "localhost"))) || c.SMSToken == "" {
-			return c, errors.New("AUTHOVA_SMS_URL requires HTTPS (loopback HTTP in development) and AUTHOVA_SMS_TOKEN")
-		}
-	}
-	if c.SMSURL == "" && c.SMSToken != "" {
-		return c, errors.New("AUTHOVA_SMS_TOKEN requires AUTHOVA_SMS_URL")
+	if err := c.validateEndpoints(); err != nil {
+		return c, err
 	}
 
 	if c.Dialect != "mysql" {
@@ -135,4 +121,24 @@ func Load() (Config, error) {
 		c.HTTPConcurrency = v
 	}
 	return c, nil
+}
+
+func (c Config) validateEndpoints() error {
+	if !endpoint.ValidOrigin(c.BaseURL, c.Development) {
+		return errors.New("AUTHOVA_BASE_URL must be a canonical HTTPS origin (HTTP allowed in development)")
+	}
+	if !endpoint.ValidOrigin(c.ConsoleOrigin, c.Development) {
+		return errors.New("AUTHOVA_CONSOLE_URL must be a canonical HTTPS origin (HTTP allowed in development)")
+	}
+	if c.SMSURL == "" {
+		if c.SMSToken != "" {
+			return errors.New("AUTHOVA_SMS_TOKEN requires AUTHOVA_SMS_URL")
+		}
+		return nil
+	}
+	sms, ok := endpoint.Parse(c.SMSURL)
+	if !ok || c.SMSToken == "" || (sms.Scheme != "https" && !(c.Development && (sms.Hostname() == "127.0.0.1" || sms.Hostname() == "localhost"))) {
+		return errors.New("AUTHOVA_SMS_URL requires HTTPS (loopback HTTP in development) and AUTHOVA_SMS_TOKEN")
+	}
+	return nil
 }

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULE = "github.com/carvebloom/authova/"
 UNIT = frozenset({
     "internal/application", "internal/config", "internal/diagnostic", "internal/domain",
-    "internal/federation", "internal/migrations", "internal/protojsoncompat",
+    "internal/endpoint", "internal/federation", "internal/migrations", "internal/protojsoncompat",
     "internal/resource", "internal/schemaplan", "internal/securityevents",
     "console/internal/diagnostic", "sdk/login",
 })

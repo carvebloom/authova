@@ -10,11 +10,9 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -22,6 +20,7 @@ import (
 	sdk "github.com/carvebloom/authova/console/internal/coreapi"
 	"github.com/carvebloom/authova/console/internal/diagnostic"
 	"github.com/carvebloom/authova/console/internal/valkeyconfig"
+	"github.com/carvebloom/authova/internal/endpoint"
 )
 
 type session struct {
@@ -71,9 +70,8 @@ func main() {
 }
 func run() error {
 	origin := os.Getenv("AUTHOVA_CONSOLE_URL")
-	u, e := url.Parse(origin)
 	dev := os.Getenv("AUTHOVA_MODE") == "development"
-	if e != nil || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil || (!dev && u.Scheme != "https") || (dev && u.Scheme != "http" && u.Scheme != "https") {
+	if !endpoint.ValidOrigin(origin, dev) {
 		return errors.New("canonical console HTTPS origin required")
 	}
 	key, e := os.ReadFile(os.Getenv("AUTHOVA_CONSOLE_KEY_FILE"))
@@ -84,8 +82,8 @@ func run() error {
 	if e != nil {
 		return e
 	}
-	if !dev && !strings.HasPrefix(api.BaseURL, "https://") {
-		return errors.New("production core origin requires HTTPS")
+	if !endpoint.ValidOrigin(api.BaseURL, dev) {
+		return errors.New("canonical core origin required")
 	}
 	vc, e := valkeyconfig.FromEnv(dev)
 	if e != nil {

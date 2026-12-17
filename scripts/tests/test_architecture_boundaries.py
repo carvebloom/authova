@@ -15,6 +15,8 @@ class ArchitectureBoundaries(unittest.TestCase):
             ("internal/domain", "internal/ports", True),
             ("internal/transport", "internal/ent/user", True),
             ("console", "internal/runtimehttp", False),
+            ("console", "internal/endpoint", False),
+            ("console", "internal/endpoint/other", True),
             ("console", "internal/domain", True),
             ("contracts/sdk", "contracts/internal/other", True),
             ("contracts/mcpquery", "internal/storage", True),

@@ -20,7 +20,7 @@ FORBIDDEN = {
 
 
 def crosses_boundary(folder, target):
-    if folder == 'console' and target == 'internal/runtimehttp':
+    if folder == 'console' and target in ('internal/runtimehttp', 'internal/endpoint'):
         return False
     if folder in ('contracts/sdk', 'contracts/mcpquery', 'console'):
         if folder == 'console' and target.startswith('console/internal/'):
