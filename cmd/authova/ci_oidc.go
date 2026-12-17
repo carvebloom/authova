@@ -51,50 +51,8 @@ func ciOIDCProof(input io.Reader, output io.Writer) error {
 	origin := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
-	type readResult struct {
-		body []byte
-		err  error
-	}
-	read := make(chan readResult, 1)
-	go func() { body, err := io.ReadAll(io.LimitReader(input, 32769)); read <- readResult{body, err} }()
-	var body []byte
-	var e error
-	select {
-	case result := <-read:
-		body, e = result.body, result.err
-	case <-ctx.Done():
-		return refused
-	}
-	if e != nil || len(body) > 32768 || !utf8.Valid(body) {
-		return refused
-	}
-	// Decode a closed, nonduplicate string/number object, UTF-8 only.
-	var fields map[string]json.RawMessage
-	d := json.NewDecoder(strings.NewReader(string(body)))
-	start, e := d.Token()
-	if e != nil || start != json.Delim('{') {
-		return refused
-	}
-	fields = make(map[string]json.RawMessage)
-	for d.More() {
-		key, err := d.Token()
-		name, ok := key.(string)
-		if err != nil || !ok || fields[name] != nil {
-			return refused
-		}
-		var value json.RawMessage
-		if d.Decode(&value) != nil {
-			return refused
-		}
-		fields[name] = value
-	}
-	if _, e = d.Token(); e != nil || d.Decode(new(any)) != io.EOF || len(fields) != 15 {
-		return refused
-	}
-	d = json.NewDecoder(strings.NewReader(string(body)))
-	d.DisallowUnknownFields()
-	var r ciOIDCRequest
-	if d.Decode(&r) != nil {
+	r, e := readCIOIDCRequest(ctx, input)
+	if e != nil {
 		return refused
 	}
 	u, e := ciOIDCParameters(r, float64(origin.UnixNano())/1e9)
@@ -126,44 +84,7 @@ func ciOIDCProof(input io.Reader, output io.Writer) error {
 			return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, "127.0.0.1:8443")
 		}}
 	defer transport.CloseIdleConnections()
-	calls := make(map[string]int)
-	guarded := ciRoundTrip(func(request *http.Request) (*http.Response, error) {
-		if check() != nil || request.URL.Scheme != "https" || request.URL.Host != u.Host ||
-			request.URL.RawQuery != "" || request.URL.User != nil || request.URL.Fragment != "" || request.URL.RawPath != "" || request.URL.ForceQuery {
-			return nil, refused
-		}
-		method := "GET"
-		switch request.URL.Path {
-		case u.Path + "/.well-known/openid-configuration", u.Path + "/keys":
-		case u.Path + "/oauth/token":
-			method = "POST"
-		default:
-			return nil, refused
-		}
-		if request.Method != method || calls[request.URL.Path] != 0 {
-			return nil, refused
-		}
-		calls[request.URL.Path]++
-		response, err := transport.RoundTrip(request)
-		if err != nil {
-			return nil, err
-		}
-		kind, _, mimeErr := mime.ParseMediaType(response.Header.Get("Content-Type"))
-		if len(response.Header.Values("Content-Type")) != 1 || mimeErr != nil || (kind != "application/json" && kind != "application/jwk-set+json") {
-			response.Body.Close()
-			return nil, refused
-		}
-		data, first := io.ReadAll(io.LimitReader(response.Body, 1048577))
-		closed := response.Body.Close()
-		if first != nil || closed != nil {
-			return nil, errors.Join(first, closed)
-		}
-		if len(data) > 1048576 || check() != nil || (response.ContentLength >= 0 && response.ContentLength != int64(len(data))) {
-			return nil, refused
-		}
-		response.Body = io.NopCloser(bytes.NewReader(data))
-		return response, nil
-	})
+	guarded := guardedCIOIDCTransport(transport, u, check)
 	client := &http.Client{Transport: guarded, Timeout: 10 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	ctx = oidc.ClientContext(ctx, client)
@@ -239,17 +160,115 @@ func ciOIDCParameters(r ciOIDCRequest, now float64) (*url.URL, error) {
 		!regexp.MustCompile(`^[A-Za-z0-9._~-]{43,128}$`).MatchString(r.Verifier) {
 		return nil, refused
 	}
-	for _, v := range []float64{r.FlowOrigin, r.StateDeadline, r.CodeObserved, r.CodeDeadline} {
-		if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
-			return nil, refused
-		}
-	}
-	if r.StateDeadline > r.FlowOrigin+300 || r.CodeObserved < r.FlowOrigin || r.CodeDeadline > r.CodeObserved+60 {
-		return nil, refused
-	}
-	nowLimit := now + 40
-	if now < r.CodeObserved || nowLimit >= r.CodeDeadline || nowLimit >= r.StateDeadline {
+	if !validCIOIDCWindow(r, now) {
 		return nil, refused
 	}
 	return u, nil
+}
+
+func validCIOIDCWindow(r ciOIDCRequest, now float64) bool {
+	for _, v := range []float64{now, r.FlowOrigin, r.StateDeadline, r.CodeObserved, r.CodeDeadline} {
+		if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+			return false
+		}
+	}
+	if r.StateDeadline > r.FlowOrigin+300 || r.CodeObserved < r.FlowOrigin || r.CodeDeadline > r.CodeObserved+60 {
+		return false
+	}
+	nowLimit := now + 40
+	if now < r.CodeObserved || nowLimit >= r.CodeDeadline || nowLimit >= r.StateDeadline {
+		return false
+	}
+	return true
+}
+func readCIOIDCRequest(ctx context.Context, input io.Reader) (ciOIDCRequest, error) {
+	refused := errors.New("CI_OIDC_PROOF_REFUSED")
+	type readResult struct {
+		body []byte
+		err  error
+	}
+	read := make(chan readResult, 1)
+	go func() { body, err := io.ReadAll(io.LimitReader(input, 32769)); read <- readResult{body, err} }()
+	var body []byte
+	var e error
+	select {
+	case result := <-read:
+		body, e = result.body, result.err
+	case <-ctx.Done():
+		return ciOIDCRequest{}, refused
+	}
+	if e != nil || len(body) > 32768 || !utf8.Valid(body) {
+		return ciOIDCRequest{}, refused
+	}
+	// Decode a closed, nonduplicate string/number object, UTF-8 only.
+	var fields map[string]json.RawMessage
+	d := json.NewDecoder(strings.NewReader(string(body)))
+	start, e := d.Token()
+	if e != nil || start != json.Delim('{') {
+		return ciOIDCRequest{}, refused
+	}
+	fields = make(map[string]json.RawMessage)
+	for d.More() {
+		key, err := d.Token()
+		name, ok := key.(string)
+		if err != nil || !ok || fields[name] != nil {
+			return ciOIDCRequest{}, refused
+		}
+		var value json.RawMessage
+		if d.Decode(&value) != nil {
+			return ciOIDCRequest{}, refused
+		}
+		fields[name] = value
+	}
+	if _, e = d.Token(); e != nil || d.Decode(new(any)) != io.EOF || len(fields) != 15 {
+		return ciOIDCRequest{}, refused
+	}
+	d = json.NewDecoder(strings.NewReader(string(body)))
+	d.DisallowUnknownFields()
+	var r ciOIDCRequest
+	if d.Decode(&r) != nil {
+		return ciOIDCRequest{}, refused
+	}
+	return r, nil
+}
+func guardedCIOIDCTransport(transport http.RoundTripper, u *url.URL, check func() error) http.RoundTripper {
+	refused := errors.New("CI_OIDC_PROOF_REFUSED")
+	calls := make(map[string]int)
+	return ciRoundTrip(func(request *http.Request) (*http.Response, error) {
+		if check() != nil || request.URL.Scheme != "https" || request.URL.Host != u.Host ||
+			request.URL.RawQuery != "" || request.URL.User != nil || request.URL.Fragment != "" || request.URL.RawPath != "" || request.URL.ForceQuery {
+			return nil, refused
+		}
+		method := "GET"
+		switch request.URL.Path {
+		case u.Path + "/.well-known/openid-configuration", u.Path + "/keys":
+		case u.Path + "/oauth/token":
+			method = "POST"
+		default:
+			return nil, refused
+		}
+		if request.Method != method || calls[request.URL.Path] != 0 {
+			return nil, refused
+		}
+		calls[request.URL.Path]++
+		response, err := transport.RoundTrip(request)
+		if err != nil {
+			return nil, err
+		}
+		kind, _, mimeErr := mime.ParseMediaType(response.Header.Get("Content-Type"))
+		if len(response.Header.Values("Content-Type")) != 1 || mimeErr != nil || (kind != "application/json" && kind != "application/jwk-set+json") {
+			response.Body.Close()
+			return nil, refused
+		}
+		data, first := io.ReadAll(io.LimitReader(response.Body, 1048577))
+		closed := response.Body.Close()
+		if first != nil || closed != nil {
+			return nil, errors.Join(first, closed)
+		}
+		if len(data) > 1048576 || check() != nil || (response.ContentLength >= 0 && response.ContentLength != int64(len(data))) {
+			return nil, refused
+		}
+		response.Body = io.NopCloser(bytes.NewReader(data))
+		return response, nil
+	})
 }

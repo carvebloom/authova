@@ -6,6 +6,7 @@ The organization directory was introduced in schema v2;
 see [scope and qualification](docs/technical-design/15-team-organizations.md).
 No general-purpose business permission engine is included.
 
+- [子系统边界、扩展风险与验证入口](docs/subsystem-review.md)
 - [数据概览、双人复核、后台报表与审计检索](docs/operations.md)
 - [团队管理、项目准入、邀请和退出](docs/team-access.md)
 - [Go BFF sign-in example](docs/oidc-consumers.md#go-bff)

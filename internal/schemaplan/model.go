@@ -97,23 +97,7 @@ func DesiredFromTables(ctx context.Context, tx *sql.Tx, dialect, name string, en
 	}
 	s := realm.Schemas[0]
 	s.Name = name
-	for _, t := range s.Tables {
-		// Ent wraps expression defaults in parentheses. Literal string defaults
-		// remain literals for MySQL's differ (not computed default expressions).
-
-		for _, c := range t.Columns {
-			if x, ok := c.Default.(*schema.RawExpr); ok {
-				v := strings.TrimSpace(x.X)
-				if strings.HasPrefix(v, "(") && strings.HasSuffix(v, ")") {
-					v = v[1 : len(v)-1]
-				}
-				if _, err := strconv.Unquote(v); err == nil {
-					c.Default = &schema.Literal{V: v}
-				}
-			}
-		}
-
-	}
+	normalizeLiteralDefaults(s)
 	for _, t := range s.Tables {
 		if _, ok := specs[t.Name]; !ok {
 			return nil, fmt.Errorf("missing physical extension for Ent table %s", t.Name)
@@ -223,22 +207,35 @@ func DesiredFromTables(ctx context.Context, tx *sql.Tx, dialect, name string, en
 			t.Attrs = append(t.Attrs, &schema.Check{Name: k, Expr: spec.Checks[k]})
 		}
 	}
+	if err := bindForeignKeys(s, names, specs); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func bindForeignKeys(s *schema.Schema, names []string, specs map[string]tableSpec) error {
 	for _, n := range names {
-		t, _ := s.Table(n)
+		t, ok := s.Table(n)
+		if !ok {
+			return fmt.Errorf("missing table %s", n)
+		}
 		for _, fs := range specs[n].ForeignKeys {
+			if len(fs.Columns) == 0 || len(fs.Columns) != len(fs.References) {
+				return fmt.Errorf("invalid column mapping for foreign key %s.%s", n, fs.Name)
+			}
 			ref, ok := s.Table(fs.Table)
 			if !ok {
-				return nil, fmt.Errorf("missing reference table %s", fs.Table)
+				return fmt.Errorf("missing reference table %s", fs.Table)
 			}
 			fk := schema.NewForeignKey(fs.Name).SetRefTable(ref).SetOnDelete(schema.ReferenceOption(fs.OnDelete)).SetOnUpdate(schema.ReferenceOption(fs.OnUpdate))
 			for i, cn := range fs.Columns {
 				c, ok := t.Column(cn)
 				if !ok {
-					return nil, fmt.Errorf("missing FK column %s.%s", n, cn)
+					return fmt.Errorf("missing FK column %s.%s", n, cn)
 				}
 				rc, ok := ref.Column(fs.References[i])
 				if !ok {
-					return nil, fmt.Errorf("missing FK reference %s", fs.References[i])
+					return fmt.Errorf("missing FK reference %s", fs.References[i])
 				}
 				fk.AddColumns(c)
 				fk.AddRefColumns(rc)
@@ -246,8 +243,23 @@ func DesiredFromTables(ctx context.Context, tx *sql.Tx, dialect, name string, en
 			t.AddForeignKeys(fk)
 		}
 	}
-	if err := ValidateBoundForeignKeys(s); err != nil {
-		return nil, err
+	return ValidateBoundForeignKeys(s)
+}
+
+func normalizeLiteralDefaults(s *schema.Schema) {
+	for _, t := range s.Tables {
+		// Ent wraps expression defaults in parentheses. Literal string defaults
+		// remain literals for MySQL's differ (not computed default expressions).
+		for _, c := range t.Columns {
+			if x, ok := c.Default.(*schema.RawExpr); ok {
+				v := strings.TrimSpace(x.X)
+				if strings.HasPrefix(v, "(") && strings.HasSuffix(v, ")") {
+					v = v[1 : len(v)-1]
+				}
+				if _, err := strconv.Unquote(v); err == nil {
+					c.Default = &schema.Literal{V: v}
+				}
+			}
+		}
 	}
-	return s, nil
 }

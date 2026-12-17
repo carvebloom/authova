@@ -107,25 +107,66 @@ func check(path string, bodies map[string]string) error {
 
 // Internal imports must follow the dependency direction even in subpackages.
 var layers = map[string]string{
-	"internal/domain":             "",
-	"internal/ports":              "domain",
-	"internal/application":        "domain ports federation resource secure",
-	"internal/protocol":           "application domain ports diagnostic secure",
-	"internal/transport":          "application domain ports diagnostic federation observability protocol protojsoncompat resource secure securityevents valkeyconfig",
-	"internal/storage/sqlstore":   "diagnostic domain ent migrations observability ports resource secure",
-	"console/cmd/authova-console": "runtimehttp",
+	"cmd/authova":                   "application config delivery diagnostic domain observability protocol resource runtimehttp secure securityevents storage/sqlstore transport",
+	"console/cmd/authova-console":   "endpoint runtimehttp",
+	"console/internal/coreapi":      "",
+	"console/internal/diagnostic":   "",
+	"console/internal/valkeyconfig": "",
+	"internal/application":          "domain endpoint ports federation resource secure",
+	"internal/config":               "endpoint secure valkeyconfig",
+	"internal/delivery":             "diagnostic domain observability ports",
+	"internal/diagnostic":           "domain",
+	"internal/domain":               "",
+	"internal/endpoint":             "",
+	"internal/ent/schema":           "",
+	"internal/federation":           "domain",
+	"internal/migrations":           "",
+	"internal/observability":        "diagnostic domain",
+	"internal/ports":                "domain",
+	"internal/protocol":             "application domain ports diagnostic secure",
+	"internal/protojsoncompat":      "",
+	"internal/resource":             "domain",
+	"internal/runtimehttp":          "diagnostic",
+	"internal/schemaplan":           "ent",
+	"internal/secure":               "domain",
+	"internal/securityevents":       "",
+	"internal/storage/sqlstore":     "diagnostic domain ent migrations observability ports resource secure",
+	"internal/transport":            "application domain ports diagnostic federation observability protocol protojsoncompat resource secure securityevents valkeyconfig",
+	"internal/valkeyconfig":         "",
+	"sdk/login":                     "",
 }
 
 func allowed(layer, dep string) bool {
-	const prefix = "github.com/carvebloom/authova/internal/"
+	const module = "github.com/carvebloom/authova/"
+	const prefix = module + "internal/"
 	if (layer == "internal/domain" || layer == "internal/ports" || layer == "internal/application") && (dep == "database/sql" || strings.HasPrefix(dep, "entgo.io/") || strings.HasPrefix(dep, "github.com/go-sql-driver/")) {
 		return false
 	}
-	if !strings.HasPrefix(dep, prefix) {
+	if dep == module+layer || strings.HasPrefix(dep, module+layer+"/") {
 		return true
 	}
-	name, _, _ := strings.Cut(strings.TrimPrefix(dep, prefix), "/")
-	return layer == "internal/"+name || strings.HasPrefix(layer, "internal/"+name+"/") || strings.Contains(" "+layers[layer]+" ", " "+name+" ")
+	if !strings.HasPrefix(dep, prefix) {
+		if !strings.HasPrefix(dep, module) {
+			return true
+		}
+		// Only wire adapters consume generated public API types.
+		switch strings.TrimPrefix(dep, module) {
+		case "console/internal/coreapi", "console/internal/diagnostic", "console/internal/valkeyconfig":
+			return layer == "console/cmd/authova-console"
+		case "api/authova/wire":
+			return layer == "internal/transport" || layer == "internal/protojsoncompat"
+		case "api/authova/v1":
+			return layer == "internal/transport"
+		}
+		return false
+	}
+	path := strings.TrimPrefix(dep, prefix)
+	for _, allowedPath := range strings.Fields(layers[layer]) {
+		if path == allowedPath || (layer != "console/cmd/authova-console" && strings.HasPrefix(path, allowedPath+"/")) {
+			return true
+		}
+	}
+	return false
 }
 
 func checkLayer(dir string, bodies map[string]string) error {
@@ -147,10 +188,10 @@ func checkLayer(dir string, bodies map[string]string) error {
 				return fmt.Errorf("%s: forbidden dependency %q", path, dep)
 			}
 		}
+		count++
 		if ast.IsGenerated(f) {
 			return nil
 		}
-		count++
 		return check(filepath.ToSlash(path), bodies)
 	})
 	if err != nil {
@@ -161,9 +202,51 @@ func checkLayer(dir string, bodies map[string]string) error {
 	}
 	return nil
 }
+
+// Do not let a new hand-written package bypass the dependency rules.
+// checkLayer walks registered trees recursively, so only visit uncovered paths.
+func checkCoverage(root string) error {
+	return filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if _, ok := layers[filepath.ToSlash(path)]; ok {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.PackageClauseOnly|parser.ParseComments)
+		if err != nil {
+			return err
+		}
+		if !ast.IsGenerated(f) {
+			return fmt.Errorf("%s: unregistered Go layer", path)
+		}
+		return nil
+	})
+}
+
 func run() error {
+	for _, root := range []string{"internal", "console/internal", "sdk"} {
+		if err := checkCoverage(root); err != nil {
+			return err
+		}
+	}
 	bodies := map[string]string{}
+	// Console has independently built Valkey and diagnostic adapters. Keep
+	// their duplication checks separate from the Core equivalents.
+	consoleBodies := map[string]string{}
 	for dir := range layers {
+		if strings.HasPrefix(dir, "console/internal/") {
+			if err := checkLayer(dir, consoleBodies); err != nil {
+				return err
+			}
+			continue
+		}
 		if err := checkLayer(dir, bodies); err != nil {
 			return err
 		}

@@ -119,6 +119,11 @@ func run() error {
 	}
 	service.ConsoleOrigin = c.ConsoleOrigin
 	defer service.UpstreamClient.CloseIdleConnections()
+	return dispatchService(ctx, command, c, store, service)
+}
+
+func dispatchService(ctx context.Context, command string, c config.Config, store *sqlstore.Store, service *application.Service) error {
+	var e error
 	if command == "quarantine-identities" || command == "recover-user" || command == "release-recovered-app" {
 		return recoverIdentities(ctx, service, command)
 	}
@@ -178,6 +183,19 @@ func run() error {
 		slog.Info("operator bootstrap complete")
 		return nil
 	}
+	return runRuntime(ctx, command, c, store, service)
+}
+
+func startMaintenance(ctx context.Context, service *application.Service) func() {
+	runCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { defer close(done); service.Accounts().RunBanExpiry(runCtx) }()
+	reports := make(chan struct{})
+	go func() { defer close(reports); service.Reporting().RunReports(runCtx) }()
+	return func() { cancel(); <-done; <-reports }
+}
+
+func runRuntime(ctx context.Context, command string, c config.Config, store *sqlstore.Store, service *application.Service) error {
 	metrics := observability.NewMetrics()
 	shutdownTrace, err := observability.ConfigureTracing(ctx, c.TraceEndpoint, "authova-"+command, c.TraceSampleRatio, c.Development)
 	if err != nil {
@@ -205,15 +223,9 @@ func run() error {
 		slog.Info("transient cleanup", "removed", removed)
 		return e
 	}
-	if command == "worker" || command == "all" {
-		runCtx, cancel := context.WithCancel(ctx)
-		done := make(chan struct{})
-		go func() { defer close(done); service.Accounts().RunBanExpiry(runCtx) }()
-		reports := make(chan struct{})
-		go func() { defer close(reports); service.Reporting().RunReports(runCtx) }()
-		defer func() { cancel(); <-done; <-reports }()
-	}
 	if command == "worker" {
+		stopMaintenance := startMaintenance(ctx, service)
+		defer stopMaintenance()
 		stopPoll := metrics.PollOutbox(ctx, store.OutboxStats)
 		defer stopPoll()
 		if c.WorkerMetricsListen != "" {
@@ -269,6 +281,10 @@ func run() error {
 	api := &transport.Server{Metrics: metrics, Resources: resources, SecurityEvents: events, Service: service, Provider: provider, Limiter: limiter, EmailConfigured: email != nil, PhoneConfigured: phone != nil, MaxInflight: int64(c.HTTPConcurrency)}
 	server := &http.Server{Addr: c.Listen, Handler: api.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	if command == "all" {
+		// Background jobs access the same store. Publish the resource manager
+		// and finish all application wiring before starting either job.
+		stopMaintenance := startMaintenance(ctx, service)
+		defer stopMaintenance()
 		return supervise(ctx, worker.Run, func(ctx context.Context) error { return runtimehttp.Serve(ctx, server) })
 	}
 	slog.Info("Authova listening", "address", c.Listen, "mode", c.Mode, "version", version)
