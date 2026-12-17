@@ -116,7 +116,7 @@ func (p *Provider) introspect(w http.ResponseWriter, r *http.Request) {
 		failure(w, 401, "invalid_client")
 		return
 	}
-	if client.AppID != req(ctx).App.ID || client.ClientID != id || client.Status != "active" || client.Kind != "confidential" || !p.service.ClientSecretMatches(req(ctx).App.ID, client, secret) {
+	if client.AppID != req(ctx).App.ID || client.ClientID != id || client.Status != "active" || client.Kind != "confidential" || !p.service.Clients().ClientSecretMatches(req(ctx).App.ID, client, secret) {
 		failure(w, 401, "invalid_client")
 		return
 	}

@@ -103,7 +103,7 @@ func TestAgentCapacityResume(t *testing.T) {
 			}
 			f := restoredAgentFixture(t, driver, dsn, saved)
 			authenticateAcceptanceOwner(t, f)
-			f.client, f.secret, err = f.service.CreateClient(ctx, f.operatorToken, f.scope1, domain.Client{Name: "Resumed capacity resource", Kind: "confidential", RedirectURIs: []string{f.server.URL + "/test-callback"},
+			f.client, f.secret, err = f.service.Clients().CreateClient(ctx, f.operatorToken, f.scope1, domain.Client{Name: "Resumed capacity resource", Kind: "confidential", RedirectURIs: []string{f.server.URL + "/test-callback"},
 				Scopes: []string{"openid", "offline_access", "api.read"}, Audiences: []string{"urn:authova:integration"}, IntrospectionAudiences: []string{"urn:authova:integration"}, Grants: []string{"authorization_code", "refresh_token", "client_credentials"}}, "acceptance-"+application.ID())
 			if err != nil {
 				t.Fatal(err)

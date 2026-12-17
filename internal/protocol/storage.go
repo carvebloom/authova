@@ -41,7 +41,7 @@ func (s *Storage) AuthorizeClientIDSecret(ctx context.Context, id, secret string
 		return e
 	}
 	local := c.(*client)
-	if !s.Service.ClientSecretMatches(req(ctx).App.ID, local.Client, secret) {
+	if !s.Service.Clients().ClientSecretMatches(req(ctx).App.ID, local.Client, secret) {
 		return domain.ErrUnauthenticated
 	}
 	return nil

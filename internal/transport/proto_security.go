@@ -136,7 +136,7 @@ func (m *managementService) RotateClientSecret(ctx context.Context, in *v1.Rotat
 		return nil, domain.ErrInvalid
 	}
 	return appOutput(c, new(v1.ClientSecretRotated), false, func(tx ports.AppTx, actor domain.Operator) (any, error) {
-		client, secret, err := m.server.Service.RotateClientSecret(tx, actor, c.scope.ID(), in.GetClientId(), b.GetConfigVersion(), b.GetGraceSeconds(), b.GetReason())
+		client, secret, err := m.server.Service.Clients().RotateClientSecret(tx, actor, c.scope.ID(), in.GetClientId(), b.GetConfigVersion(), b.GetGraceSeconds(), b.GetReason())
 		return map[string]any{"client": client, "client_secret": secret, "previous_secret_expires_at": client.PreviousSecretExpires}, err
 	})
 }
@@ -150,7 +150,7 @@ func (m *managementService) RevokePreviousClientSecret(ctx context.Context, in *
 		return nil, domain.ErrInvalid
 	}
 	return appOutput(c, new(v1.Client), false, func(tx ports.AppTx, actor domain.Operator) (any, error) {
-		return m.server.Service.RevokePreviousClientSecret(tx, actor, c.scope.ID(), in.GetClientId(), b.GetConfigVersion(), b.GetReason())
+		return m.server.Service.Clients().RevokePreviousClientSecret(tx, actor, c.scope.ID(), in.GetClientId(), b.GetConfigVersion(), b.GetReason())
 	})
 }
 func (m *managementService) ListSigningKeys(ctx context.Context, in *v1.ListSigningKeysRequest) (*v1.SigningKeyPage, error) {
@@ -188,7 +188,7 @@ func (m *managementService) signingReplacement(c *managementCall) (domain.Signin
 		return domain.SigningKey{}, err
 	}
 	// Expensive key generation stays outside a transaction, after current role checks.
-	return m.server.Service.NewSigningKey(c.scope.ID())
+	return m.server.Service.Signing().NewSigningKey(c.scope.ID())
 }
 func (m *managementService) RotateAppSigningKey(ctx context.Context, in *v1.RotateAppSigningKeyRequest) (*v1.SigningKeyRotated, error) {
 	c, err := m.app(ctx, in.GetAppId(), true)
@@ -207,7 +207,7 @@ func (m *managementService) RotateAppSigningKey(ctx context.Context, in *v1.Rota
 		if !application.CanManageAppSecurity(actor) {
 			return nil, domain.ErrForbidden
 		}
-		return map[string]string{"key_id": key.ID}, m.server.Service.RotateKey(tx, actor.ID, c.scope.ID(), key, reason)
+		return map[string]string{"key_id": key.ID}, m.server.Service.Signing().RotateKey(tx, actor.ID, c.scope.ID(), key, reason)
 	})
 }
 func (m *managementService) RevokeSigningKey(ctx context.Context, in *v1.RevokeSigningKeyRequest) (*v1.KeyRevoked, error) {
@@ -227,7 +227,7 @@ func (m *managementService) RevokeSigningKey(ctx context.Context, in *v1.RevokeS
 		if !application.CanManageAppSecurity(actor) {
 			return nil, domain.ErrForbidden
 		}
-		next, version, err := m.server.Service.RevokeSigningKey(tx, actor.ID, c.scope.ID(), in.GetKeyId(), b.GetConfigVersion(), key, b.GetReason())
+		next, version, err := m.server.Service.Signing().RevokeSigningKey(tx, actor.ID, c.scope.ID(), in.GetKeyId(), b.GetConfigVersion(), key, b.GetReason())
 		return map[string]any{"key_id": in.GetKeyId(), "new_key_id": next, "config_version": version}, err
 	})
 }

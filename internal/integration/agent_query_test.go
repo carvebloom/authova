@@ -245,7 +245,7 @@ func TestReadOnlyAgentQueries(t *testing.T) {
 			}
 		})
 		t.Run("query-audience-is-not-an-implicit-management-role", func(t *testing.T) {
-			c, secret, err := f.service.CreateClient(ctx, f.operatorToken, f.scope1, domain.Client{Name: "Ordinary machine", Kind: "confidential", Scopes: []string{"authova.query.context"}, Audiences: []string{domain.QueryAudience(f.app1.ID)}, Grants: []string{"client_credentials"}}, "plain-query-"+application.ID())
+			c, secret, err := f.service.Clients().CreateClient(ctx, f.operatorToken, f.scope1, domain.Client{Name: "Ordinary machine", Kind: "confidential", Scopes: []string{"authova.query.context"}, Audiences: []string{domain.QueryAudience(f.app1.ID)}, Grants: []string{"client_credentials"}}, "plain-query-"+application.ID())
 			if err != nil {
 				t.Fatal(err)
 			}

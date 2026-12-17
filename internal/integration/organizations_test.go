@@ -206,7 +206,7 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 		copyFixture.scope1 = scope
 		copyFixture.user1 = user
 		client := domain.Client{Name: "Organization fixture RP", Kind: "confidential", RedirectURIs: []string{f.server.URL + "/test-callback"}, Scopes: []string{"openid", "email", "profile", "offline_access"}, Audiences: []string{"urn:org-test:api"}, IntrospectionAudiences: []string{"urn:org-test:api"}, Grants: []string{"authorization_code", "refresh_token"}}
-		copyFixture.client, copyFixture.secret, e = f.service.CreateClient(ctx, f.operatorToken, scope, client, "org-rp-"+application.ID())
+		copyFixture.client, copyFixture.secret, e = f.service.Clients().CreateClient(ctx, f.operatorToken, scope, client, "org-rp-"+application.ID())
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -239,7 +239,7 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 		}
 		admitPath := base + "/members/" + user.ID + "/clients/" + copyFixture.client.ClientID
 		patch(admitPath, map[string]any{"status": "active", "config_version": 0, "reason": "exact RP grant"}, 200)
-		rp2, rp2Secret, e := f.service.CreateClient(ctx, f.operatorToken, scope, client, "org-other-rp-"+application.ID())
+		rp2, rp2Secret, e := f.service.Clients().CreateClient(ctx, f.operatorToken, scope, client, "org-other-rp-"+application.ID())
 		if e != nil {
 			t.Fatal(e)
 		}

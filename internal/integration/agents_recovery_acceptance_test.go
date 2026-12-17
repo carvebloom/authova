@@ -141,7 +141,7 @@ func finishAgentCapacityFixture(t *testing.T, f *fixture, users []string, actual
 	replayed.Access, _ = winner["access_token"].(string)
 	replayed.Refresh, _ = winner["refresh_token"].(string)
 	requireActive(t, f, replayed.Access, false)
-	other, secret, err := f.service.CreateClient(ctx, f.operatorToken, f.scope2, domain.Client{Name: "Other App resource", Kind: "confidential", Scopes: []string{"api.read"}, Audiences: []string{i.Resource}, IntrospectionAudiences: []string{i.Resource}, Grants: []string{"client_credentials"}}, "acceptance-"+application.ID())
+	other, secret, err := f.service.Clients().CreateClient(ctx, f.operatorToken, f.scope2, domain.Client{Name: "Other App resource", Kind: "confidential", Scopes: []string{"api.read"}, Audiences: []string{i.Resource}, IntrospectionAudiences: []string{i.Resource}, Grants: []string{"client_credentials"}}, "acceptance-"+application.ID())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,11 +2,8 @@ package application
 
 import (
 	"strings"
-	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
-
-	"github.com/carvebloom/authova/internal/secure"
 )
 
 func ValidReason(reason string) bool { return strings.TrimSpace(reason) != "" && len(reason) <= 500 }
@@ -32,143 +29,6 @@ func (s AccountsService) EnableUser(t userChange, actor, app, id string, epoch i
 		return u, e
 	}
 	return u, t.Audit(audit(app, actor, "user.enable", id, reason))
-}
-
-// ClientSecretMatches is shared by token, revoke and introspection endpoints.
-// Rotation changes credential acceptance, not already-issued token lifetimes.
-func (s *Service) ClientSecretMatches(app string, c domain.Client, secret string) bool {
-	if secret == "" || len(secret) > 4096 || c.Kind != "confidential" {
-		return false
-	}
-	digest := s.Digest(app, "client-secret", secret)
-	current := secure.Equal(c.SecretDigest, digest)
-	previous := secure.Equal(c.PreviousSecretDigest, digest)
-	return current || (previous && c.PreviousSecretDigest != "" && c.PreviousSecretExpires > s.Now().Unix())
-}
-func (s *Service) RotateClientSecret(t clientSecretTx, actor domain.Operator, app, id string, version, grace int64, reason string) (domain.Client, string, error) {
-	if !ValidReason(reason) || grace < 0 || grace > 86400 {
-		return domain.Client{}, "", domain.ErrInvalid
-	}
-	if _, e := agentClientManagement(t, actor, id); e != nil {
-		return domain.Client{}, "", e
-	}
-	c, e := t.LockClient(id)
-	if e != nil {
-		return c, "", e
-	}
-	if c.System || c.Kind != "confidential" || c.Status != "active" {
-		return c, "", domain.ErrForbidden
-	}
-	if c.Version != version || c.PreviousSecretExpires > s.Now().Unix() {
-		return c, "", domain.ErrConflict
-	}
-	secret := secure.Random(32)
-	c.PreviousSecretDigest = ""
-	c.PreviousSecretExpires = 0
-	if grace > 0 {
-		c.PreviousSecretDigest = c.SecretDigest
-		c.PreviousSecretExpires = s.Now().Add(time.Duration(grace) * time.Second).Unix()
-	}
-	c.SecretDigest = s.Digest(app, "client-secret", secret)
-	c.Version++
-	if e = t.PutClient(c); e != nil {
-		return c, "", e
-	}
-	if e = t.Audit(audit(app, actor.ID, "client.secret_rotate", id, reason)); e != nil {
-		return c, "", e
-	}
-	return c, secret, nil
-}
-func (s *Service) RevokePreviousClientSecret(t clientSecretTx, actor domain.Operator, app, id string, version int64, reason string) (domain.Client, error) {
-	if !ValidReason(reason) {
-		return domain.Client{}, domain.ErrInvalid
-	}
-	if _, e := agentClientManagement(t, actor, id); e != nil {
-		return domain.Client{}, e
-	}
-	c, e := t.LockClient(id)
-	if e != nil {
-		return c, e
-	}
-	if c.System || c.Kind != "confidential" {
-		return c, domain.ErrForbidden
-	}
-	if c.Version != version {
-		return c, domain.ErrConflict
-	}
-	c.PreviousSecretDigest = ""
-	c.PreviousSecretExpires = 0
-	c.Version++
-	if e = t.PutClient(c); e != nil {
-		return c, e
-	}
-	return c, t.Audit(audit(app, actor.ID, "client.previous_secret_revoke", id, reason))
-}
-
-// RevokeSigningKey changes the verification generation in the same transaction.
-// Cached verifiers use a generation from the primary liveness statement, never
-// an App routing cache; other replicas observe revocation without a pub/sub race.
-func (s *Service) RevokeSigningKey(t signingTx, actor, app, id string, version int64, replacement domain.SigningKey, reason string) (string, int64, error) {
-	if !ValidReason(reason) {
-		return "", 0, domain.ErrInvalid
-	}
-	if e := t.LockOwners(); e != nil {
-		return "", 0, e
-	}
-	a, e := t.App()
-	if e != nil {
-		return "", 0, e
-	}
-	if a.Status == domain.Quarantined {
-		return "", 0, domain.ErrConflict
-	}
-	if a.Version != version {
-		return "", 0, domain.ErrConflict
-	}
-	keys, e := t.Keys()
-	if e != nil {
-		return "", 0, e
-	}
-	var found *domain.SigningKey
-	for i := range keys {
-		if keys[i].ID == id {
-			found = &keys[i]
-			break
-		}
-	}
-	if found == nil {
-		return "", 0, domain.ErrNotFound
-	}
-	if found.RevokedAt != 0 {
-		return "", 0, domain.ErrConflict
-	}
-	newID := ""
-	if found.Current {
-		newID = replacement.ID
-		if newID == "" || replacement.AppID != app {
-			return "", 0, domain.ErrInvalid
-		}
-	}
-	found.Current = false
-	found.RevokedAt = s.Now().Unix()
-	found.Retire = found.RevokedAt
-	if e = t.PutKey(*found); e != nil {
-		return "", 0, e
-	}
-	if newID != "" {
-		if e = t.PutKey(replacement); e != nil {
-			return "", 0, e
-		}
-	}
-	a.KeyEpoch++
-	a.Version++
-	if e = t.UpdateAppConfig(a); e != nil {
-		return "", 0, e
-	}
-	if e = t.Audit(audit(app, actor, "key.revoke", id, reason)); e != nil {
-		return "", 0, e
-	}
-	return newID, a.Version, nil
 }
 
 // CheckAuthenticationPolicy is evaluated against current transactional App

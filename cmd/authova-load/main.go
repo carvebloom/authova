@@ -70,7 +70,7 @@ func main() {
 		panic(e)
 	}
 	scope, _ := domain.AppScope(app.ID)
-	client, secret, e := service.CreateClient(ctx, token, scope, domain.Client{Name: "Capacity resource", Kind: "confidential", Scopes: []string{"api.read"}, Audiences: []string{"urn:authova:capacity"}, IntrospectionAudiences: []string{"urn:authova:capacity"}, Grants: []string{"client_credentials"}}, "capacity-"+application.ID())
+	client, secret, e := service.Clients().CreateClient(ctx, token, scope, domain.Client{Name: "Capacity resource", Kind: "confidential", Scopes: []string{"api.read"}, Audiences: []string{"urn:authova:capacity"}, IntrospectionAudiences: []string{"urn:authova:capacity"}, Grants: []string{"client_credentials"}}, "capacity-"+application.ID())
 	if e != nil {
 		panic(e)
 	}

@@ -2,12 +2,6 @@ package application
 
 import "github.com/carvebloom/authova/internal/domain"
 
-type clientEditor interface {
-	AgentByClient(string) (domain.Agent, error)
-	LockClient(string) (domain.Client, error)
-	PutClient(domain.Client) error
-	Audit(domain.Audit) error
-}
 type ClientPatch struct {
 	Name          *string   `json:"name"`
 	Status        *string   `json:"status"`
@@ -19,7 +13,7 @@ type ClientPatch struct {
 	Grants        *[]string `json:"grant_types"`
 }
 
-func (s *Service) UpdateClient(t clientEditor, actor domain.Operator, app, clientID string, in ClientPatch) (domain.Client, error) {
+func (s ClientsService) UpdateClient(t clientEditor, actor domain.Operator, app, clientID string, in ClientPatch) (domain.Client, error) {
 	agent, err := agentClientManagement(t, actor, clientID)
 	if err != nil {
 		return domain.Client{}, err
@@ -65,7 +59,7 @@ func (s *Service) UpdateClient(t clientEditor, actor domain.Operator, app, clien
 	if agent != nil && !agentClientWithinCeiling(*agent, c) {
 		return c, domain.ErrForbidden
 	}
-	if !s.ValidateClient(c) {
+	if !validClient(c, s.insecure) {
 		return c, domain.ErrInvalid
 	}
 

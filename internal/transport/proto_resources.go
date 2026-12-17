@@ -26,7 +26,7 @@ func (m *managementService) CreateClient(ctx context.Context, in *v1.CreateClien
 	if len(key) < 8 || len(key) > 128 {
 		return nil, domain.ErrInvalid
 	}
-	client, secret, err := m.server.Service.CreateClient(c.ctx, bearer(c.request), c.scope, command, key)
+	client, secret, err := m.server.Service.Clients().CreateClient(c.ctx, bearer(c.request), c.scope, command, key)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func (m *managementService) UpdateClient(ctx context.Context, in *v1.UpdateClien
 		if _, err := tx.Client(in.GetClientId()); err != nil {
 			return nil, err
 		}
-		return m.server.Service.UpdateClient(tx, actor, c.scope.ID(), in.GetClientId(), command)
+		return m.server.Service.Clients().UpdateClient(tx, actor, c.scope.ID(), in.GetClientId(), command)
 	})
 }
 func (m *managementService) ListConnections(ctx context.Context, in *v1.ListConnectionsRequest) (*v1.ConnectionPage, error) {

@@ -111,7 +111,7 @@ func TestAgentRecoveryQuarantine(t *testing.T) {
 			if e != nil {
 				return e
 			}
-			_, a.Secret, e = f.service.RotateClientSecret(tx, owner, f.app1.ID, a.Agent.ClientID, client.Version, 0, "fresh post-restore credential")
+			_, a.Secret, e = f.service.Clients().RotateClientSecret(tx, owner, f.app1.ID, a.Agent.ClientID, client.Version, 0, "fresh post-restore credential")
 			return e
 		}); err != nil {
 			t.Fatal(err)

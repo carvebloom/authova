@@ -76,7 +76,7 @@ func TestTeamInvitationAndSDK(t *testing.T) {
 		}
 		var err error
 		c := domain.Client{Name: "Team portal", Kind: "confidential", RedirectURIs: []string{admin.server.URL + "/test-callback"}, Scopes: []string{"openid", "profile", "email", "offline_access"}, Audiences: []string{"urn:team:api"}, IntrospectionAudiences: []string{"urn:team:api"}, Grants: []string{"authorization_code", "refresh_token"}}
-		admin.client, admin.secret, err = admin.service.CreateClient(ctx, admin.operatorToken, admin.scope1, c, "team-"+application.ID())
+		admin.client, admin.secret, err = admin.service.Clients().CreateClient(ctx, admin.operatorToken, admin.scope1, c, "team-"+application.ID())
 		if err != nil {
 			t.Fatal(fixtureFailure("RP", err))
 		}

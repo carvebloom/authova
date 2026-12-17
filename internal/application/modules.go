@@ -81,9 +81,9 @@ func (s *Service) Reporting() ReportingService {
 type organizationTools interface {
 	clock
 	ManagementClient(domain.App) domain.Client
-	NewSigningKey(string) (domain.SigningKey, error)
 }
 type OrganizationsService struct {
+	signing  SigningService
 	platform PlatformService
 	deps     organizationTools
 	store    tenantStore
@@ -92,15 +92,15 @@ type OrganizationsService struct {
 }
 
 func (s *Service) Organizations() OrganizationsService {
-	return OrganizationsService{platform: s.Platform(), deps: s, store: s.Store, vault: s.Vault, baseURL: s.BaseURL}
+	return OrganizationsService{signing: s.Signing(), platform: s.Platform(), deps: s, store: s.Store, vault: s.Vault, baseURL: s.BaseURL}
 }
 
-type agentTools interface {
+type managedAppTools interface {
 	proofTools
 	AppManage(context.Context, string, domain.Scope, bool, bool, func(ports.AppTx, domain.Operator) error) error
 }
 type AgentsService struct {
-	deps     agentTools
+	deps     managedAppTools
 	insecure bool
 }
 
@@ -128,17 +128,17 @@ func (s *Service) Platform() PlatformService {
 type recoveryTools interface {
 	proofTools
 	HashPassword(context.Context, string) (string, error)
-	NewSigningKey(string) (domain.SigningKey, error)
 }
 
 // RecoveryService is for offline maintenance only. It has no HTTP entry point.
 type RecoveryService struct {
-	store tenantStore
-	deps  recoveryTools
+	signing SigningService
+	store   tenantStore
+	deps    recoveryTools
 }
 
 func (s *Service) Recovery() RecoveryService {
-	return RecoveryService{store: s.Store, deps: s}
+	return RecoveryService{signing: s.Signing(), store: s.Store, deps: s}
 }
 
 type passkeyTools interface {
@@ -166,3 +166,14 @@ type ConnectionsService struct {
 func (s *Service) Connections() ConnectionsService {
 	return ConnectionsService{clock: s, insecure: s.Insecure}
 }
+
+type ClientsService struct {
+	deps     managedAppTools
+	insecure bool
+}
+
+func (s *Service) Clients() ClientsService { return ClientsService{deps: s, insecure: s.Insecure} }
+
+type SigningService struct{ clock clock }
+
+func (s *Service) Signing() SigningService { return SigningService{clock: s} }

@@ -186,7 +186,7 @@ func (s RecoveryService) quarantineRecoveredApp(ctx context.Context, scope domai
 	if err != nil {
 		return err
 	}
-	key, err := s.deps.NewSigningKey(scope.ID())
+	key, err := s.signing.NewSigningKey(scope.ID())
 	if err != nil {
 		return err
 	}

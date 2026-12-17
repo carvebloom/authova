@@ -136,7 +136,7 @@ func passkeyFixture(t *testing.T, dialect, dsn string) *fixture {
 		}
 	}
 	var e error
-	f.client, f.secret, e = f.service.CreateClient(ctx, f.operatorToken, f.scope1, domain.Client{Name: "Passkey RP", Kind: "confidential", RedirectURIs: []string{f.server.URL + "/test-callback"}, Scopes: []string{"openid"}, Audiences: []string{"urn:authova:passkey-test"}, IntrospectionAudiences: []string{}, Grants: []string{"authorization_code"}}, "pk-"+application.ID())
+	f.client, f.secret, e = f.service.Clients().CreateClient(ctx, f.operatorToken, f.scope1, domain.Client{Name: "Passkey RP", Kind: "confidential", RedirectURIs: []string{f.server.URL + "/test-callback"}, Scopes: []string{"openid"}, Audiences: []string{"urn:authova:passkey-test"}, IntrospectionAudiences: []string{}, Grants: []string{"authorization_code"}}, "pk-"+application.ID())
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -254,7 +254,7 @@ func TestPasskeyLifecycle(t *testing.T) {
 					t.Fatal("cross App assertion accepted")
 				}
 
-				foreignClient, _, e := f.service.CreateClient(ctx, f.operatorToken, f.scope2, domain.Client{Name: "Foreign RP", Kind: "confidential", RedirectURIs: []string{f.server.URL + "/test-callback"}, Scopes: []string{"openid"}, Audiences: []string{"urn:authova:foreign"}, Grants: []string{"authorization_code"}}, "foreign-"+application.ID())
+				foreignClient, _, e := f.service.Clients().CreateClient(ctx, f.operatorToken, f.scope2, domain.Client{Name: "Foreign RP", Kind: "confidential", RedirectURIs: []string{f.server.URL + "/test-callback"}, Scopes: []string{"openid"}, Audiences: []string{"urn:authova:foreign"}, Grants: []string{"authorization_code"}}, "foreign-"+application.ID())
 				if e != nil {
 					t.Fatal(e)
 				}

@@ -65,7 +65,7 @@ func (f *fixture) socialLogin(t *testing.T, app domain.App, scope domain.Scope, 
 	t.Helper()
 	flow := domain.Flow{ID: secure.Random(32), ClientID: f.client.ClientID, Step: "choose_method", Purpose: "authorize", CSRF: secure.Random(32), Expires: time.Now().Add(time.Minute).Unix()}
 	if app.ID == f.app2.ID {
-		client, _, e := f.service.CreateClient(context.Background(), f.operatorToken, scope, domain.Client{Name: "Social App2 RP", Kind: "public", RedirectURIs: []string{f.server.URL + "/test-callback"}, Scopes: []string{"openid"}, Audiences: []string{"urn:social:app2"}, Grants: []string{"authorization_code"}}, "social-app2-"+application.ID())
+		client, _, e := f.service.Clients().CreateClient(context.Background(), f.operatorToken, scope, domain.Client{Name: "Social App2 RP", Kind: "public", RedirectURIs: []string{f.server.URL + "/test-callback"}, Scopes: []string{"openid"}, Audiences: []string{"urn:social:app2"}, Grants: []string{"authorization_code"}}, "social-app2-"+application.ID())
 		if e != nil {
 			t.Fatal(e)
 		}

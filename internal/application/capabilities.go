@@ -200,7 +200,7 @@ type ceremonyWriter interface {
 	PutPasskeyCeremony(domain.PasskeyCeremony) error
 }
 
-type clientSecretTx interface {
+type clientEditor interface {
 	Audit(domain.Audit) error
 	LockClient(string) (domain.Client, error)
 	PutClient(domain.Client) error

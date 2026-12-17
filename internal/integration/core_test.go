@@ -204,7 +204,7 @@ func setupChannelsHostname(t *testing.T, dialect, dsn string, production, phone 
 		}
 	}
 	c := domain.Client{Name: "Integration RP", Kind: "confidential", RedirectURIs: []string{base + "/test-callback"}, Scopes: []string{"openid", "email", "profile", "offline_access", "api.read"}, Audiences: []string{"urn:authova:integration"}, IntrospectionAudiences: []string{"urn:authova:integration"}, Grants: []string{"authorization_code", "refresh_token", "client_credentials"}}
-	f.client, f.secret, e = service.CreateClient(ctx, token, f.scope1, c, "idem-"+application.ID())
+	f.client, f.secret, e = service.Clients().CreateClient(ctx, token, f.scope1, c, "idem-"+application.ID())
 	if e != nil {
 		t.Fatal(fixtureFailure("CLIENT_CREATE", e))
 	}

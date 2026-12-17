@@ -37,7 +37,7 @@ func TestPinnedContractCombinationAgentResourceSDK(t *testing.T) {
 				t.Fatal("cross tenant or empty wildcard accepted")
 			}
 		}
-		second, secondSecret, e := f.service.CreateClient(ctx, f.operatorToken, f.scope2, domain.Client{Name: "Second App resource", Kind: "confidential", Scopes: []string{"api.read"}, Audiences: []string{i.Resource}, IntrospectionAudiences: []string{i.Resource}, Grants: []string{"client_credentials"}}, "sdk-review-"+application.ID())
+		second, secondSecret, e := f.service.Clients().CreateClient(ctx, f.operatorToken, f.scope2, domain.Client{Name: "Second App resource", Kind: "confidential", Scopes: []string{"api.read"}, Audiences: []string{i.Resource}, IntrospectionAudiences: []string{i.Resource}, Grants: []string{"client_credentials"}}, "sdk-review-"+application.ID())
 		if e != nil {
 			t.Fatal(e)
 		}

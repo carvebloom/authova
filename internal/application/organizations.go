@@ -49,7 +49,7 @@ func (s OrganizationsService) CreateOrganization(ctx context.Context, token, nam
 		o := domain.Organization{ID: ID(), Slug: slug, Name: strings.TrimSpace(name), IdentityAppID: ID(), Status: "pending_bootstrap", Version: 1}
 		a := domain.App{ID: o.IdentityAppID, Key: strings.ReplaceAll(ID(), "-", ""), Slug: "org-" + strings.ReplaceAll(o.ID, "-", ""), Name: o.Name, Status: "active", Version: 1, CreatedAt: s.deps.Now().UTC()}
 		a.Issuer = s.baseURL + "/a/" + a.Key
-		k, e := s.deps.NewSigningKey(a.ID)
+		k, e := s.signing.NewSigningKey(a.ID)
 		if e != nil {
 			return e
 		}
