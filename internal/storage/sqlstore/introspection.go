@@ -11,12 +11,12 @@ import (
 // liveness facts in one primary statement, never a cached positive decision.
 func (t *tx) IntrospectionState(client, id string) (domain.Client, domain.TokenState, bool, error) {
 	now := time.Now().Unix()
-	return t.scanIntrospection(t.one(introspectionQuery, now, now, now, id, t.app, client))
+	return t.scanIntrospection(client, t.one(introspectionQuery, now, now, now, id, t.app, client))
 }
 
 type introspectionRow interface{ Scan(...any) error }
 
-func (t *tx) scanIntrospection(row introspectionRow) (domain.Client, domain.TokenState, bool, error) {
+func (t *tx) scanIntrospection(client string, row introspectionRow) (domain.Client, domain.TokenState, bool, error) {
 	var requester domain.Client
 	var token domain.TokenState
 	var clientData, sessionData []byte
@@ -32,6 +32,9 @@ func (t *tx) scanIntrospection(row introspectionRow) (domain.Client, domain.Toke
 	}
 	if requester, e = t.introspectionClient(clientData); e != nil {
 		return requester, token, false, e
+	}
+	if requester.AppID != t.app || requester.ClientID != client || client == "" {
+		return domain.Client{}, domain.TokenState{}, false, domain.ErrUnavailable
 	}
 	requester.Status = clientStatus
 	token.ID, token.ClientID, token.UserID, token.SessionID, token.Expires = idValue.String, issuedClient.String, userID.String, sessionID.String, expiry.Int64

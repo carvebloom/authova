@@ -38,25 +38,37 @@ func (t *tx) UpdateAppConfig(a domain.App) error {
 	return nil
 }
 func (t *tx) Client(id string) (domain.Client, error) {
-	var c domain.Client
-	row, e := t.entities().OAuthClient.Query().Where(oauthclient.AppIDEQ(t.app), oauthclient.ClientIDEQ(id)).Only(t.ctx)
-	if e != nil {
-		return c, classify(e)
-	}
-	e = t.open("client", row.Payload, &c)
-	return c, e
+	return t.readClient(id, false)
 }
+
 func (t *tx) LockClient(id string) (domain.Client, error) {
-	var out domain.Client
-	if !t.write {
-		return out, domain.ErrForbidden
+	return t.readClient(id, true)
+}
+
+func (t *tx) readClient(id string, lock bool) (domain.Client, error) {
+	q := t.entities().OAuthClient.Query().Where(oauthclient.AppIDEQ(t.app), oauthclient.ClientIDEQ(id))
+	if lock {
+		if !t.write {
+			return domain.Client{}, domain.ErrForbidden
+		}
+		q.ForUpdate()
 	}
-	row, e := t.entities().OAuthClient.Query().Where(oauthclient.AppIDEQ(t.app), oauthclient.ClientIDEQ(id)).ForUpdate().Only(t.ctx)
-	if e != nil {
-		return out, classify(e)
+	row, err := q.Only(t.ctx)
+	if err != nil {
+		return domain.Client{}, classify(err)
 	}
-	e = t.open("client", row.Payload, &out)
-	return out, e
+	return t.decodeClient(row)
+}
+
+func (t *tx) decodeClient(row *ent.OAuthClient) (domain.Client, error) {
+	var c domain.Client
+	if err := t.open("client", row.Payload, &c); err != nil {
+		return domain.Client{}, err
+	}
+	if row.AppID != t.app || c.AppID != t.app || c.ID == "" || c.ID != row.ID || c.ClientID == "" || c.ClientID != row.ClientID || c.Status != row.Status || c.Kind != row.Kind {
+		return domain.Client{}, domain.ErrUnavailable
+	}
+	return c, nil
 }
 
 func (t *tx) Clients(after string, n int) ([]domain.Client, error) {
@@ -66,9 +78,9 @@ func (t *tx) Clients(after string, n int) ([]domain.Client, error) {
 	}
 	out := make([]domain.Client, 0, len(rows))
 	for _, row := range rows {
-		var c domain.Client
-		if e = t.open("client", row.Payload, &c); e != nil {
-			return nil, e
+		c, err := t.decodeClient(row)
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, c)
 	}
@@ -223,6 +235,9 @@ func (t *tx) signingKeyRows(rows []*ent.SigningKey, e error) ([]domain.SigningKe
 		var k domain.SigningKey
 		if e = t.open("key", row.Payload, &k); e != nil {
 			return nil, e
+		}
+		if row.AppID != t.app || k.AppID != t.app || k.ID == "" || k.ID != row.ID {
+			return nil, domain.ErrUnavailable
 		}
 		k.Current, k.Retire, k.RevokedAt = row.CurrentKey == 1, row.RetireAt, row.RevokedAt
 		out = append(out, k)
