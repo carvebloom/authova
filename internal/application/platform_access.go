@@ -82,7 +82,11 @@ func (s PlatformService) LoginOperator(ctx context.Context, email, password, cod
 }
 func (s PlatformService) Operator(ctx context.Context, token string, write bool) (o domain.Operator, err error) {
 	if strings.Count(token, ".") == 2 {
-		return s.deps.JWTManager(ctx, token, write)
+		actor, err := s.deps.JWTManager(ctx, token, write)
+		if err != nil {
+			return domain.Operator{}, err
+		}
+		return actor, (ManagementAccess{Write: write}).authorize(actor)
 	}
 	if token == "" {
 		return o, domain.ErrUnauthenticated
@@ -103,13 +107,10 @@ func (s PlatformService) Operator(ctx context.Context, token string, write bool)
 		if e != nil {
 			return e
 		}
-		if o.Status != "active" {
+		if o.Status != "active" || o.AppID != "" || o.ID != m.OperatorID {
 			return domain.ErrForbidden
 		}
-		if write && o.Role == "auditor" {
-			return domain.ErrForbidden
-		}
-		return nil
+		return (ManagementAccess{Write: write}).authorize(o)
 	})
 	return
 }

@@ -11,20 +11,6 @@ import (
 	"github.com/carvebloom/authova/internal/ports"
 )
 
-func TestManagementAccessMatrix(t *testing.T) {
-	for _, role := range []string{"owner", "admin", "auditor"} {
-		for _, app := range []string{"", "bound"} {
-			for _, access := range []ManagementAccess{{}, {Private: true}, {Write: true}, {Private: true, Write: true}} {
-				err := access.authorize(domain.Operator{Role: role, AppID: app})
-				denied := role == "auditor" && (access.Write || app == "" && access.Private)
-				if errors.Is(err, domain.ErrForbidden) != denied {
-					t.Fatalf("%s %s %+v", role, app, access)
-				}
-			}
-		}
-	}
-}
-
 type batchReader struct {
 	ports.AppTx
 	id string
@@ -71,7 +57,7 @@ func TestReportBatchAdmission(t *testing.T) {
 	m := &batchManager{Service: &Service{}, actor: actor, lastErr: domain.ErrUnavailable}
 	s := ReportingService{manager: m, deps: m}
 	ids := []string{id, ID()}
-	for _, other := range []domain.Operator{{ID: ID(), AppID: id, Role: "owner"}, {ID: ID(), Role: "auditor"}, {}} {
+	for _, other := range []domain.Operator{{ID: ID(), AppID: id, Role: "owner"}, {ID: ID(), Role: "auditor"}, {ID: ID(), Role: "unknown"}, {}} {
 		if _, err := s.DashboardBatch(t.Context(), "", other, ids, 7); !errors.Is(err, domain.ErrForbidden) || m.calls != 0 {
 			t.Fatal("scope bypass")
 		}

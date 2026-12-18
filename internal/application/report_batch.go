@@ -11,7 +11,7 @@ import (
 const maxReportApps = 20
 
 func validateBatch(ids []string, days int) error {
-	if len(ids) == 0 || len(ids) > maxReportApps || (days != 7 && days != 30 && days != 90) {
+	if len(ids) == 0 || len(ids) > maxReportApps || !validReportPeriod(days) {
 		return domain.ErrInvalid
 	}
 	seen := map[string]bool{}
@@ -27,7 +27,8 @@ func validateBatch(ids []string, days int) error {
 // DashboardBatch is a platform-only read. Recheck the operator in each
 // transaction. Never include uncommitted results or suppress lost access.
 func (s ReportingService) DashboardBatch(ctx context.Context, token string, actor domain.Operator, ids []string, days int) (map[string]Report, error) {
-	if actor.AppID != "" || actor.ID == "" || actor.Role == "auditor" {
+	access := ManagementAccess{Private: true}
+	if actor.AppID != "" || actor.ID == "" || access.authorize(actor) != nil {
 		return nil, domain.ErrForbidden
 	}
 	if err := validateBatch(ids, days); err != nil {
@@ -44,7 +45,7 @@ func (s ReportingService) DashboardBatch(ctx context.Context, token string, acto
 			return nil, err
 		}
 		var result Report
-		err = s.manager.AppManage(ctx, token, scope, ManagementAccess{Private: true}, func(tx ports.AppTx, current domain.Operator) error {
+		err = s.manager.AppManage(ctx, token, scope, access, func(tx ports.AppTx, current domain.Operator) error {
 			if current.AppID != "" || current.ID != actor.ID || current.Role != actor.Role {
 				return domain.ErrForbidden
 			}

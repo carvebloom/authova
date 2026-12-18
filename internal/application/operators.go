@@ -80,7 +80,7 @@ func (s PlatformService) CreateOperator(ctx context.Context, token, email, passw
 		return operator, "", domain.ErrForbidden
 	}
 	email, e = secure.Normalize("email", email)
-	if e != nil || !slices.Contains([]string{"owner", "admin", "auditor"}, role) {
+	if e != nil || !validManagerRole(role) {
 		return operator, "", domain.ErrInvalid
 	}
 	hash, e := s.deps.HashPassword(ctx, password)
@@ -112,7 +112,7 @@ func (s PlatformService) SetOperator(ctx context.Context, token, id, role, statu
 	if actor.AppID != "" || actor.Role != "owner" {
 		return domain.ErrForbidden
 	}
-	if !slices.Contains([]string{"owner", "admin", "auditor"}, role) || !slices.Contains([]string{"active", "disabled"}, status) {
+	if !validManagerRole(role) || !slices.Contains([]string{"active", "disabled"}, status) {
 		return domain.ErrInvalid
 	}
 	return s.store.Platform(ctx, true, func(t ports.PlatformTx) error {

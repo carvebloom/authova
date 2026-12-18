@@ -75,7 +75,7 @@ func (s *Service) appOperator(t operatorReader, a domain.App, token string, writ
 		return domain.Operator{}, domain.ErrUnauthenticated
 	}
 	role, e := t.AdminRole(user.ID)
-	if e != nil {
+	if e != nil || !validManagerRole(role) {
 		return domain.Operator{}, domain.ErrForbidden
 	}
 	return domain.Operator{ID: user.ID, Email: secure.Mask(user.Email), AppID: a.ID, Role: role, Status: user.Status}, nil
@@ -108,7 +108,7 @@ func (s *Service) GrantAdmin(t adminChangeTx, actor domain.Operator, app, userID
 	if actor.Role != "owner" {
 		return domain.ErrForbidden
 	}
-	if role != "" && !slices.Contains([]string{"owner", "admin", "auditor"}, role) {
+	if role != "" && !validManagerRole(role) {
 		return domain.ErrInvalid
 	}
 	if e := t.LockOwners(); e != nil {

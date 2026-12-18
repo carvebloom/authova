@@ -85,14 +85,21 @@ type ManagementAccess struct {
 	Private bool
 }
 
+func validManagerRole(role string) bool {
+	return role == "owner" || role == "admin" || role == "auditor"
+}
+
 func (a ManagementAccess) authorize(o domain.Operator) error {
+	if !validManagerRole(o.Role) {
+		return domain.ErrForbidden
+	}
 	if o.Role == "auditor" && (a.Write || (a.Private && o.AppID == "")) {
 		return domain.ErrForbidden
 	}
 	return nil
 }
 
-// AppManage is the narrow, audited platform support path; auditors see metadata only.
+// AppManage is the narrow, audited platform support path; platform auditors see metadata only.
 // The current session and operator are rechecked in the App transaction.
 func (s *Service) AppManage(ctx context.Context, token string, scope domain.Scope, access ManagementAccess, fn func(ports.AppTx, domain.Operator) error) error {
 	return s.manage(ctx, token, scope, access, false, fn)

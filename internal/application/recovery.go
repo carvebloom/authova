@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"slices"
 
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
@@ -23,7 +22,7 @@ func (s RecoveryService) RecoverOperator(ctx context.Context, email, password, s
 // RecoverApprovedOperator requires explicit approval of identity AND authority.
 // A restored operator role is not used as proof of its current authorization.
 func (s RecoveryService) RecoverApprovedOperator(ctx context.Context, email, password, secret string, approval OperatorRecoveryApproval) error {
-	if !ValidReason(approval.Reason) || !slices.Contains([]string{"owner", "admin", "auditor"}, approval.Role) {
+	if !ValidReason(approval.Reason) || !validManagerRole(approval.Role) {
 		return domain.ErrInvalid
 	}
 	return s.recoverOperator(ctx, email, password, secret, &approval)

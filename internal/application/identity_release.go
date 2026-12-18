@@ -13,7 +13,7 @@ import (
 // new credentials. Other users remain quarantined, including formerly disabled
 // users whose post-backup ban status cannot be established from the old dump.
 func (s RecoveryService) RecoverQuarantinedUser(ctx context.Context, scope domain.Scope, id, kind, value, password, role, reason string) error {
-	if !ValidReason(reason) || (role != "" && role != "owner" && role != "admin" && role != "auditor") {
+	if !ValidReason(reason) || (role != "" && !validManagerRole(role)) {
 		return domain.ErrInvalid
 	}
 	value, err := secure.Normalize(kind, value)

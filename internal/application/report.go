@@ -1,8 +1,9 @@
 package application
 
 import (
-	"github.com/carvebloom/authova/internal/domain"
 	"time"
+
+	"github.com/carvebloom/authova/internal/domain"
 )
 
 type SummaryReader interface {
@@ -43,9 +44,14 @@ func DayStart(now time.Time) time.Time {
 	y, m, d := now.In(ReportingZone).Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, ReportingZone)
 }
+
+func validReportPeriod(days int) bool {
+	return days == 7 || days == 30 || days == 90
+}
+
 func Dashboard(t SummaryReader, now time.Time, days int) (Report, error) {
 	out := Report{Channels: map[string]int{}, Recent: []string{}}
-	if days != 7 && days != 30 && days != 90 {
+	if !validReportPeriod(days) {
 		return out, domain.ErrInvalid
 	}
 	today := DayStart(now)
