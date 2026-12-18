@@ -9,7 +9,6 @@ import (
 	"github.com/carvebloom/authova/internal/ent/externalidentity"
 	"github.com/carvebloom/authova/internal/ent/oauthclient"
 	"github.com/carvebloom/authova/internal/ent/signingkey"
-	"time"
 )
 
 func (t *tx) App() (domain.App, error) { return (&platformTx{t}).App(t.app, false) }
@@ -212,7 +211,7 @@ func (t *tx) VerificationKeys() ([]domain.SigningKey, error) { return t.signingK
 func (t *tx) signingKeys(verification bool) ([]domain.SigningKey, error) {
 	q := t.entities().SigningKey.Query().Where(signingkey.AppIDEQ(t.app)).Order(ent.Desc(signingkey.FieldID))
 	if verification {
-		q.Where(signingkey.RevokedAtEQ(0), signingkey.Or(signingkey.CurrentKeyEQ(1), signingkey.RetireAtGT(time.Now().Unix())))
+		q.Where(signingkey.RevokedAtEQ(0), signingkey.Or(signingkey.CurrentKeyEQ(1), signingkey.RetireAtGT(t.store.now().Unix())))
 	}
 	rows, e := q.All(t.ctx)
 	return t.signingKeyRows(rows, e)

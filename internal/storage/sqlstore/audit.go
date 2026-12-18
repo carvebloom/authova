@@ -6,7 +6,6 @@ import (
 	"github.com/carvebloom/authova/internal/ent/auditevent"
 	"github.com/carvebloom/authova/internal/ent/idempotencyreceipt"
 	"github.com/carvebloom/authova/internal/ports"
-	"time"
 )
 
 func (t *tx) Audit(a domain.Audit) error {
@@ -56,7 +55,7 @@ func (t *tx) Idempotency(key, fingerprint string) ([]byte, error) {
 	if e != nil {
 		return nil, classify(e)
 	}
-	if row.Fingerprint != fingerprint || row.ExpiresAt <= time.Now().Unix() {
+	if row.Fingerprint != fingerprint || row.ExpiresAt <= t.store.now().Unix() {
 		return nil, domain.ErrConflict
 	}
 	return t.store.vault.Open(t.app+":idempotency", row.Payload)

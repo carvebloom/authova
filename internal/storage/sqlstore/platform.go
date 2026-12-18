@@ -8,7 +8,6 @@ import (
 	"github.com/carvebloom/authova/internal/ent/managementsession"
 	"github.com/carvebloom/authova/internal/ent/operator"
 	"github.com/carvebloom/authova/internal/ent/platformreceipt"
-	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
 )
@@ -59,7 +58,7 @@ func (t *tx) ManagementOperator(digest string, lock bool) (domain.Operator, erro
 	if err != nil {
 		return domain.Operator{}, err
 	}
-	if !m.ActiveForOperator(m.OperatorID, time.Now(), lock) {
+	if !m.ActiveForOperator(m.OperatorID, t.store.now(), lock) {
 		return domain.Operator{}, domain.ErrUnauthenticated
 	}
 	if !lock {
@@ -81,7 +80,7 @@ func (p *platformTx) Idempotency(operator, key, fingerprint string) ([]byte, err
 	if e != nil {
 		return nil, classify(e)
 	}
-	if row.Fingerprint != fingerprint || row.ExpiresAt <= time.Now().Unix() {
+	if row.Fingerprint != fingerprint || row.ExpiresAt <= p.store.now().Unix() {
 		return nil, domain.ErrConflict
 	}
 	return p.store.vault.Open("platform-idempotency:"+operator, row.Payload)

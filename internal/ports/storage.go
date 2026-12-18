@@ -194,7 +194,7 @@ type IdempotencyTx interface {
 }
 
 type PlatformTx interface {
-	ReportApps(string, int64) ([]string, error)
+	ReportApps(string, time.Time) ([]string, error)
 	OrganizationPlatformTx
 	RecoveryManagementSessions(string, int) (domain.RecoveryBatch, error)
 	Idempotency(string, string, string) ([]byte, error)

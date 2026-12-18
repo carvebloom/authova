@@ -22,7 +22,7 @@ func (s RecoveryService) RecoverOperator(ctx context.Context, email, password, s
 // RecoverApprovedOperator requires explicit approval of identity AND authority.
 // A restored operator role is not used as proof of its current authorization.
 func (s RecoveryService) RecoverApprovedOperator(ctx context.Context, email, password, secret string, approval OperatorRecoveryApproval) error {
-	if !ValidReason(approval.Reason) || !validManagerRole(approval.Role) {
+	if !ValidReason(approval.Reason) || !domain.ManagerRole(approval.Role).Valid() {
 		return domain.ErrInvalid
 	}
 	return s.recoverOperator(ctx, email, password, secret, &approval)

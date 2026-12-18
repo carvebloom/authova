@@ -1,6 +1,20 @@
 package domain
 
+type WorkKind string
+type WorkAction string
 type WorkState string
+
+const (
+	WorkReview WorkKind = "review"
+	WorkExport WorkKind = "export"
+
+	RequestExport WorkAction = "export"
+	ApproveWork   WorkAction = "approve"
+	RejectWork    WorkAction = "reject"
+	CancelWork    WorkAction = "cancel"
+	PauseWork     WorkAction = "pause"
+	ResumeWork    WorkAction = "resume"
+)
 
 const (
 	Pending   WorkState = "pending"
@@ -12,36 +26,36 @@ const (
 	Canceled  WorkState = "canceled"
 )
 
-func (s WorkState) ValidFor(kind string) bool {
+func (s WorkState) ValidFor(kind WorkKind) bool {
 	switch kind {
-	case "review":
+	case WorkReview:
 		return s == Pending || s == Approved || s == Rejected || s == Canceled
-	case "export":
+	case WorkExport:
 		return s == Queued || s == Paused || s == Completed || s == Canceled
 	}
 	return false
 }
 
 // Transition covers operator actions. Only the report worker can complete an export.
-func (s WorkState) Transition(action string) (WorkState, error) {
+func (s WorkState) Transition(action WorkAction) (WorkState, error) {
 	switch action {
-	case "approve":
+	case ApproveWork:
 		if s == Pending {
 			return Approved, nil
 		}
-	case "reject":
+	case RejectWork:
 		if s == Pending {
 			return Rejected, nil
 		}
-	case "cancel":
+	case CancelWork:
 		if s == Pending || s == Queued || s == Paused {
 			return Canceled, nil
 		}
-	case "pause":
+	case PauseWork:
 		if s == Queued {
 			return Paused, nil
 		}
-	case "resume":
+	case ResumeWork:
 		if s == Paused {
 			return Queued, nil
 		}

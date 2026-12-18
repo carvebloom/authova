@@ -2,7 +2,6 @@ package sqlstore
 
 import (
 	"database/sql"
-	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
 )
@@ -10,7 +9,7 @@ import (
 // IntrospectionState reads the authenticated resource configuration and all token
 // liveness facts in one primary statement, never a cached positive decision.
 func (t *tx) IntrospectionState(client, id string) (domain.Client, domain.TokenState, bool, error) {
-	now := time.Now().Unix()
+	now := t.store.now().Unix()
 	return t.scanIntrospection(client, t.one(introspectionQuery, now, now, now, id, t.app, client))
 }
 

@@ -9,11 +9,11 @@ import (
 )
 
 type JobCommand struct {
-	Action   string `json:"action"`
-	ID       string `json:"id"`
-	Revision int64  `json:"revision"`
-	Reason   string `json:"reason"`
-	Days     int    `json:"days"`
+	Action   domain.WorkAction `json:"action"`
+	ID       string            `json:"id"`
+	Revision int64             `json:"revision"`
+	Reason   string            `json:"reason"`
+	Days     int               `json:"days"`
 }
 type Totals struct {
 	Total    int `json:"total"`
@@ -25,7 +25,7 @@ type Totals struct {
 type JobInfo struct {
 	ID       string            `json:"id"`
 	Revision int64             `json:"revision"`
-	Kind     string            `json:"kind"`
+	Kind     domain.WorkKind   `json:"kind"`
 	State    domain.WorkState  `json:"state"`
 	Expires  int64             `json:"expires"`
 	Maker    string            `json:"maker"`
@@ -49,12 +49,12 @@ type JobPage struct {
 	Owner     bool      `json:"owner"`
 }
 
-func newJob(a domain.Operator, kind string, state domain.WorkState, now time.Time) job {
+func newJob(a domain.Operator, kind domain.WorkKind, state domain.WorkState, now time.Time) job {
 	return job{JobInfo: JobInfo{ID: ID(), Kind: kind, State: state, Maker: a.ID, Platform: a.AppID == "", Expires: now.Add(24 * time.Hour).Unix()}}
 }
 func readJob(raw ports.Work) (job, error) {
 	var w job
-	if json.Unmarshal(raw.Payload, &w) != nil || !w.State.ValidFor(w.Kind) || w.Maker == "" || w.ID != raw.ID || w.Revision != raw.Revision || w.State != raw.State || w.Kind != raw.Kind || w.Expires != raw.Expires || w.Kind == "review" && w.Command == nil {
+	if json.Unmarshal(raw.Payload, &w) != nil || !w.State.ValidFor(w.Kind) || w.Maker == "" || w.ID != raw.ID || w.Revision != raw.Revision || w.State != raw.State || w.Kind != raw.Kind || w.Expires != raw.Expires || w.Kind == domain.WorkReview && w.Command == nil {
 		return job{}, domain.ErrUnavailable
 	}
 	return w, nil
@@ -86,7 +86,7 @@ func (s AccountsService) Jobs(t jobReader, a domain.Operator, cursor string) (Jo
 	if cursor != "" && !canonicalID(cursor) {
 		return page, domain.ErrInvalid
 	}
-	if a.Role != "admin" && a.Role != "owner" {
+	if !domain.ManagerRole(a.Role).CanWrite() {
 		return page, domain.ErrForbidden
 	}
 	profile, e := s.effectiveProfile(t, a)
@@ -112,7 +112,7 @@ func (s AccountsService) Jobs(t jobReader, a domain.Operator, cursor string) (Jo
 		if e != nil {
 			return page, e
 		}
-		if page.Owner || w.Maker == a.ID && w.Platform == (a.AppID == "") && (page.CanExport || w.Kind == "review") {
+		if page.Owner || w.Maker == a.ID && w.Platform == (a.AppID == "") && (page.CanExport || w.Kind == domain.WorkReview) {
 			page.Items = append(page.Items, w.JobInfo)
 		} else {
 			return JobPage{}, domain.ErrUnavailable
@@ -136,7 +136,7 @@ func (s AccountsService) ChangeJob(t decisionTx, a domain.Operator, app string, 
 		return zero, e
 	}
 	now := s.deps.Now()
-	if c.Action == "export" {
+	if c.Action == domain.RequestExport {
 		if c.ID != "" || c.Revision != 0 || c.Days < 1 || c.Days > 90 {
 			return zero, domain.ErrInvalid
 		}
@@ -147,11 +147,11 @@ func (s AccountsService) ChangeJob(t decisionTx, a domain.Operator, app string, 
 		if n >= 4 {
 			return zero, domain.ErrConflict
 		}
-		w := newJob(a, "export", "queued", now)
+		w := newJob(a, domain.WorkExport, domain.Queued, now)
 		w.From = DayStart(now).AddDate(0, 0, 1-c.Days).Unix()
 		w.To = now.Unix() + 1
 		w.LastTime = w.From
-		err := saveJob(t, app, a.ID, c.Action, c.Reason, &w)
+		err := saveJob(t, app, a.ID, string(c.Action), c.Reason, &w)
 		return w.JobInfo, err
 	}
 	if !canonicalID(c.ID) {
@@ -189,7 +189,7 @@ func (s AccountsService) ChangeJob(t decisionTx, a domain.Operator, app string, 
 		}
 	}
 	w.State = next
-	e = saveJob(t, app, a.ID, c.Action, c.Reason, &w)
+	e = saveJob(t, app, a.ID, string(c.Action), c.Reason, &w)
 	return w.JobInfo, e
 }
 
@@ -203,7 +203,7 @@ func (s AccountsService) CompletedReport(t reportReader, a domain.Operator, id s
 	if !canonicalID(id) {
 		return JobInfo{}, domain.ErrInvalid
 	}
-	if a.Role != "owner" && a.Role != "admin" || a.ID == "" {
+	if !domain.ManagerRole(a.Role).CanWrite() || a.ID == "" {
 		return JobInfo{}, domain.ErrForbidden
 	}
 	if err := s.allowed(t, a, "work"); err != nil {
@@ -217,7 +217,7 @@ func (s AccountsService) CompletedReport(t reportReader, a domain.Operator, id s
 	if err != nil {
 		return JobInfo{}, err
 	}
-	if w.Kind != "export" || w.State != domain.Completed || w.Expires <= s.deps.Now().Unix() || a.Role != "owner" && (a.ID != w.Maker || w.Platform != (a.AppID == "")) {
+	if w.Kind != domain.WorkExport || w.State != domain.Completed || w.Expires <= s.deps.Now().Unix() || a.Role != "owner" && (a.ID != w.Maker || w.Platform != (a.AppID == "")) {
 		return JobInfo{}, domain.ErrNotFound
 	}
 	return w.JobInfo, nil

@@ -18,46 +18,50 @@ func (s ReportingService) ProcessReports(ctx context.Context, scope domain.Scope
 }
 func (s ReportingService) processReports(ctx context.Context, scope domain.Scope, selected *ports.Work) error {
 	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
-		app, err := t.App()
-		if err != nil {
-			return err
-		}
-		if app.Status != "active" {
-			return nil
-		}
-		raw, err := t.NextWork(s.deps.Now().Unix())
-		*selected = raw
-		if errors.Is(err, domain.ErrNotFound) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		w, err := readJob(raw)
-		if err != nil {
-			return err
-		}
-		if w.Kind != "export" || w.State != "queued" {
-			return domain.ErrUnavailable
-		}
-		if err = s.accounts.makerAllowed(t, scope.ID(), w, "work"); errors.Is(err, domain.ErrForbidden) {
-			w.State = "canceled"
-			return saveJob(t, scope.ID(), "report-worker", "cancel", "manager access revoked", &w)
-		} else if err != nil {
-			return err
-		}
-		const batch = 5000
-		rows, err := t.AccountFacts(w.LastID, w.LastTime, w.To, batch+1)
-		if err != nil {
-			return err
-		}
-		w.accumulate(rows[:min(batch, len(rows))])
-		if len(rows) > batch {
-			return saveJob(t, scope.ID(), "", "", "", &w)
-		}
-		w.State = "completed"
-		return saveJob(t, scope.ID(), "report-worker", "complete", "aggregate ready", &w)
+		return s.advanceReport(t, scope, selected)
 	})
+}
+
+func (s ReportingService) advanceReport(t ports.ReportBatchTx, scope domain.Scope, selected *ports.Work) error {
+	app, err := t.App()
+	if err != nil {
+		return err
+	}
+	if app.Status != "active" {
+		return nil
+	}
+	raw, err := t.NextWork(s.deps.Now())
+	*selected = raw
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	w, err := readJob(raw)
+	if err != nil {
+		return err
+	}
+	if w.Kind != domain.WorkExport || w.State != domain.Queued {
+		return domain.ErrUnavailable
+	}
+	if err = s.accounts.makerAllowed(t, scope.ID(), w, "work"); errors.Is(err, domain.ErrForbidden) {
+		w.State = domain.Canceled
+		return saveJob(t, scope.ID(), "report-worker", "cancel", "manager access revoked", &w)
+	} else if err != nil {
+		return err
+	}
+	const batch = 5000
+	rows, err := t.AccountFacts(w.LastID, w.LastTime, w.To, batch+1)
+	if err != nil {
+		return err
+	}
+	w.accumulate(rows[:min(batch, len(rows))])
+	if len(rows) > batch {
+		return saveJob(t, scope.ID(), "", "", "", &w)
+	}
+	w.State = domain.Completed
+	return saveJob(t, scope.ID(), "report-worker", "complete", "aggregate ready", &w)
 }
 
 func (s ReportingService) RunReports(ctx context.Context) {
@@ -73,7 +77,7 @@ func (s ReportingService) RunReports(ctx context.Context) {
 		var ids []string
 		err := s.store.Platform(ctx, false, func(p ports.PlatformTx) error {
 			var e error
-			ids, e = p.ReportApps(cursor, s.deps.Now().Unix())
+			ids, e = p.ReportApps(cursor, s.deps.Now())
 			return e
 		})
 		if err != nil {

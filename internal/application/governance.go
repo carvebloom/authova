@@ -196,7 +196,7 @@ func (s AccountsService) SubmitUsers(t submissionTx, a domain.Operator, app stri
 			return "", domain.ErrConflict
 		}
 	}
-	w := newJob(a, "review", "pending", s.deps.Now())
+	w := newJob(a, domain.WorkReview, domain.Pending, s.deps.Now())
 	w.Command = &c
 	return w.ID, saveJob(t, app, a.ID, "submit", c.Reason, &w)
 }

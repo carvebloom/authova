@@ -15,7 +15,8 @@ func (s *Store) Cleanup(ctx context.Context, batch int, auditDays int) (removed 
 	if batch < 1 || batch > 1000 {
 		return 0, domain.ErrInvalid
 	}
-	cutoff := time.Now().Add(-24 * time.Hour).Unix()
+	now := s.now()
+	cutoff := now.Add(-24 * time.Hour).Unix()
 	cursor := ""
 	for {
 		var apps []domain.App
@@ -26,10 +27,10 @@ func (s *Store) Cleanup(ctx context.Context, batch int, auditDays int) (removed 
 		for _, app := range apps {
 			var committed int64
 			err = s.transaction(ctx, app.ID, true, func(t *tx) error {
-				if e := t.exec("DELETE FROM operation_work WHERE app_id=? AND expires_at<=? ORDER BY expires_at,id LIMIT ?", app.ID, time.Now().Unix(), batch); e != nil {
+				if e := t.exec("DELETE FROM operation_work WHERE app_id=? AND expires_at<=? ORDER BY expires_at,id LIMIT ?", app.ID, now.Unix(), batch); e != nil {
 					return e
 				}
-				if e := t.exec("DELETE FROM ops_activity WHERE app_id=? AND bucket<? ORDER BY bucket,user_id LIMIT ?", app.ID, bucket(time.Now().AddDate(0, 0, -91)), batch); e != nil {
+				if e := t.exec("DELETE FROM ops_activity WHERE app_id=? AND bucket<? ORDER BY bucket,user_id LIMIT ?", app.ID, bucket(now.AddDate(0, 0, -91)), batch); e != nil {
 					return e
 				}
 				tables := []struct{ table, column, predicate string }{
@@ -78,8 +79,8 @@ func (s *Store) Cleanup(ctx context.Context, batch int, auditDays int) (removed 
 					// Consent retention follows audit retention. Token bindings are removed by
 					// access-token FK cascade. Keep autonomous grants while their installation
 					// can still be renewed; delegated refresh state cannot outlive this cutoff.
-					agentCutoff := time.Now().Add(-time.Duration(auditDays) * 24 * time.Hour).Unix()
-					n, e := t.purge("agent_grants", "id", `app_id=? AND expires_at<? AND NOT EXISTS(SELECT 1 FROM agent_tokens b WHERE b.app_id=agent_grants.app_id AND b.grant_id=agent_grants.id) AND (user_id IS NOT NULL OR NOT EXISTS(SELECT 1 FROM agent_installations i WHERE i.app_id=agent_grants.app_id AND i.id=agent_grants.installation_id AND i.expires_at>?))`, batch, app.ID, agentCutoff, time.Now().Unix())
+					agentCutoff := now.Add(-time.Duration(auditDays) * 24 * time.Hour).Unix()
+					n, e := t.purge("agent_grants", "id", `app_id=? AND expires_at<? AND NOT EXISTS(SELECT 1 FROM agent_tokens b WHERE b.app_id=agent_grants.app_id AND b.grant_id=agent_grants.id) AND (user_id IS NOT NULL OR NOT EXISTS(SELECT 1 FROM agent_installations i WHERE i.app_id=agent_grants.app_id AND i.id=agent_grants.installation_id AND i.expires_at>?))`, batch, app.ID, agentCutoff, now.Unix())
 					if e != nil {
 						return e
 					}
@@ -89,7 +90,7 @@ func (s *Store) Cleanup(ctx context.Context, batch int, auditDays int) (removed 
 						return e
 					}
 					committed += n
-					n, e = t.purge("audit_events", "id", "app_id=? AND created_at<?", batch, app.ID, time.Now().Add(-time.Duration(auditDays)*24*time.Hour).Unix())
+					n, e = t.purge("audit_events", "id", "app_id=? AND created_at<?", batch, app.ID, now.Add(-time.Duration(auditDays)*24*time.Hour).Unix())
 					if e != nil {
 						return e
 					}
@@ -147,7 +148,7 @@ func (s *Store) Cleanup(ctx context.Context, batch int, auditDays int) (removed 
 			committed++
 		}
 		if auditDays > 0 {
-			n, e := t.purge("audit_events", "id", "app_id='' AND created_at<?", batch, time.Now().Add(-time.Duration(auditDays)*24*time.Hour).Unix())
+			n, e := t.purge("audit_events", "id", "app_id='' AND created_at<?", batch, now.Add(-time.Duration(auditDays)*24*time.Hour).Unix())
 			if e != nil {
 				return e
 			}

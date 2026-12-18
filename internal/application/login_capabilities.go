@@ -25,7 +25,7 @@ func hasUsableLogin(s proofTools, t loginReader, scope domain.Scope, a domain.Ap
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			return false, err
 		}
-		if err == nil && validManagerRole(role) {
+		if err == nil && domain.ManagerRole(role).Valid() {
 			system, err := t.Client("avm_" + a.Key)
 			if err != nil && !errors.Is(err, domain.ErrNotFound) {
 				return false, err

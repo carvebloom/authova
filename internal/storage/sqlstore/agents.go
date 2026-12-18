@@ -399,7 +399,7 @@ func (t *tx) AgentOperation(key string) ([]byte, error) {
 	if e != nil {
 		return nil, classify(e)
 	}
-	if row.ExpiresAt <= time.Now().Unix() {
+	if row.ExpiresAt <= t.store.now().Unix() {
 		return nil, domain.ErrExpired
 	}
 	return t.store.vault.Open(t.app+":idempotency", row.Payload)

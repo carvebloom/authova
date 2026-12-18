@@ -36,7 +36,7 @@ func (s *Store) ReadIntrospection(ctx context.Context, scope domain.Scope, clien
 			s.ObserveTransaction(false, time.Since(started), err)
 		}
 	}()
-	now := time.Now().Unix()
+	now := s.now().Unix()
 	args := []any{now, now, now, id, scope.ID(), client}
 	decoder := &tx{store: s, ctx: ctx, app: scope.ID()}
 	return decoder.scanIntrospection(client, s.db.QueryRowContext(ctx, introspectionQuery, args...))

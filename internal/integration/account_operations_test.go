@@ -410,7 +410,7 @@ func testQueueIsolation(t *testing.T, f *fixture) {
 		if _, err = f.service.Accounts().CompletedReport(tx, a, "f0000000-0000-4000-8000-000000000002"); !errors.Is(err, domain.ErrNotFound) {
 			return errors.New("other manager report visible")
 		}
-		first, err := tx.NextWork(now)
+		first, err := tx.NextWork(time.Now())
 		if err != nil {
 			return err
 		}
@@ -420,7 +420,7 @@ func testQueueIsolation(t *testing.T, f *fixture) {
 		if err = tx.DeferWork(first.ID, first.Revision, time.Now().Add(time.Minute).UnixMicro()); err != nil {
 			return err
 		}
-		next, err := tx.NextWork(now)
+		next, err := tx.NextWork(time.Now())
 		if err != nil {
 			return err
 		}

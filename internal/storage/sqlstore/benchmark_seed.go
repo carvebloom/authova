@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"hash/crc32"
 	"strings"
-	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
 
@@ -52,7 +51,7 @@ func (s *Store) LoadSyntheticUsers(ctx context.Context, scope domain.Scope, coun
 			for i := 0; i < n; i++ {
 				id := uuid.Must(uuid.NewV7()).String()
 				email := fmt.Sprintf("load-%d@example.test", offset+i)
-				user := domain.User{ID: id, AppID: scope.ID(), DisplayName: "Synthetic load user", Status: "active", Epoch: 1, Email: email, Channel: "email", PasswordHash: passwordHash, CreatedAt: time.Now().UTC()}
+				user := domain.User{ID: id, AppID: scope.ID(), DisplayName: "Synthetic load user", Status: "active", Epoch: 1, Email: email, Channel: "email", PasswordHash: passwordHash, CreatedAt: s.now().UTC()}
 				payload, e := t.seal("user", user)
 				if e != nil {
 					return e

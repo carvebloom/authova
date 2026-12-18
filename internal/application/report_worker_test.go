@@ -21,15 +21,19 @@ func (s reportStore) App(_ context.Context, _ domain.Scope, _ bool, fn func(port
 
 type reportFixture struct {
 	ports.AppTx
-	work     ports.Work
-	observed int
-	deferred int
-	role     string
+	work       ports.Work
+	observed   int
+	deferred   int
+	selectedAt time.Time
+	role       string
 }
 
 func (f *reportFixture) App() (domain.App, error)                    { return domain.App{Status: "active"}, nil }
 func (f *reportFixture) CurrentManager(string, bool) (string, error) { return f.role, nil }
-func (f *reportFixture) NextWork(int64) (ports.Work, error)          { return f.work, nil }
+func (f *reportFixture) NextWork(now time.Time) (ports.Work, error) {
+	f.selectedAt = now
+	return f.work, nil
+}
 func (f *reportFixture) SaveWork(w ports.Work) error {
 	if w.Revision != f.work.Revision {
 		return domain.ErrConflict
@@ -118,7 +122,7 @@ func BenchmarkReportBatch(b *testing.B) {
 }
 
 func (f *reportFixture) DeferWork(id string, revision, until int64) error {
-	if id != f.work.ID || revision != f.work.Revision || until <= time.Now().UnixMicro() {
+	if id != f.work.ID || revision != f.work.Revision || until != f.selectedAt.Add(30*time.Second).UnixMicro() {
 		return domain.ErrInvalid
 	}
 	f.deferred++
@@ -127,8 +131,9 @@ func (f *reportFixture) DeferWork(id string, revision, until int64) error {
 func TestFailedReportDelaysOnlySelectedRevision(t *testing.T) {
 	scope, _ := domain.AppScope(ID())
 	f := &reportFixture{work: ports.Work{ID: ID(), Revision: 2, Payload: []byte("malformed")}}
-	s := Service{Store: reportStore{tx: f}}
-	if err := s.Reporting().runBatch(context.Background(), scope); err != domain.ErrUnavailable || f.deferred != 1 || f.observed != 0 || f.work.Revision != 2 {
+	now := time.Unix(1710000000, 987654321)
+	s := Service{Store: reportStore{tx: f}, now: func() time.Time { return now }}
+	if err := s.Reporting().runBatch(context.Background(), scope); err != domain.ErrUnavailable || f.deferred != 1 || !f.selectedAt.Equal(now) || f.observed != 0 || f.work.Revision != 2 {
 		t.Fatal("invalid report retried or checkpoint advanced")
 	}
 	ctx, cancel := context.WithCancel(context.Background())

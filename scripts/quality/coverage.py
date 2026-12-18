@@ -5,6 +5,7 @@ import tempfile
 
 MINIMUM = {
     "domain/identity_policy.go": {"ActiveFor": 100, "ChangeBan": 100, "AllowsToken": 100},
+    "domain/manager_role.go": {"Valid": 100, "CanWrite": 100},
     "domain/work.go": {"ValidFor": 100, "Transition": 100},
     "application/app_management.go": {"authorize": 100},
     "application/report_batch.go": {"validateBatch": 100},

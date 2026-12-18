@@ -9,11 +9,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/carvebloom/authova/internal/diagnostic"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/carvebloom/authova/internal/diagnostic"
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ent/app"
 	migrationcatalog "github.com/carvebloom/authova/internal/migrations"
@@ -28,7 +28,17 @@ import (
 
 var migrations = migrationcatalog.Files
 
+// now supplies wall time for persisted facts. Elapsed time and cancellation
+// always use the real monotonic clock. Tests may inject a clock before use.
+func (s *Store) now() time.Time {
+	if s.clock != nil {
+		return s.clock()
+	}
+	return time.Now()
+}
+
 type Store struct {
+	clock              func() time.Time
 	ObserveTransaction func(bool, time.Duration, error)
 	Admission          *resource.Manager
 	db                 *sql.DB

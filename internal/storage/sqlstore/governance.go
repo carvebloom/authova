@@ -72,11 +72,11 @@ func (t *tx) readWork(row interface{ Scan(...any) error }) (ports.Work, error) {
 func (t *tx) Work(id string, lock bool) (ports.Work, error) {
 	return t.readWork(t.one(workSelect+" AND id=?"+t.lock(lock), t.app, id))
 }
-func (t *tx) NextWork(now int64) (ports.Work, error) {
+func (t *tx) NextWork(now time.Time) (ports.Work, error) {
 	if !t.write {
 		return ports.Work{}, domain.ErrForbidden
 	}
-	return t.readWork(t.one(workSelect+" AND state='queued' AND expires_at>? AND served_at<=? ORDER BY served_at,id LIMIT 1 FOR UPDATE SKIP LOCKED", t.app, now, time.Now().UnixMicro()))
+	return t.readWork(t.one(workSelect+" AND state='queued' AND expires_at>? AND served_at<=? ORDER BY served_at,id LIMIT 1 FOR UPDATE SKIP LOCKED", t.app, now.Unix(), now.UnixMicro()))
 }
 func (t *tx) WorkList(f ports.WorkFilter) ([]ports.Work, error) {
 	q := workSelect + " AND expires_at>?"
@@ -121,9 +121,9 @@ func (t *tx) SaveWork(w ports.Work) error {
 		if e != nil {
 			return e
 		}
-		return t.exec("INSERT INTO operation_work(app_id,id,kind,state,revision,expires_at,payload,maker_key,served_at) VALUES(?,?,?,?,1,?,?,?,?)", t.app, w.ID, w.Kind, w.State, w.Expires, encrypted, key, time.Now().UnixMicro())
+		return t.exec("INSERT INTO operation_work(app_id,id,kind,state,revision,expires_at,payload,maker_key,served_at) VALUES(?,?,?,?,1,?,?,?,?)", t.app, w.ID, w.Kind, w.State, w.Expires, encrypted, key, t.store.now().UnixMicro())
 	}
-	return t.casUpdate("UPDATE operation_work SET state=?,revision=revision+1,payload=?,served_at=? WHERE app_id=? AND id=? AND revision=?", w.State, encrypted, time.Now().UnixMicro(), t.app, w.ID, w.Revision)
+	return t.casUpdate("UPDATE operation_work SET state=?,revision=revision+1,payload=?,served_at=? WHERE app_id=? AND id=? AND revision=?", w.State, encrypted, t.store.now().UnixMicro(), t.app, w.ID, w.Revision)
 }
 func (t *tx) AccountFacts(after string, from, to int64, limit int) ([]ports.AccountFact, error) {
 	if limit < 1 || limit > 5001 || to <= from {
@@ -151,8 +151,8 @@ func (t *tx) ActiveReports(now int64) (int, error) {
 	return n, classify(err)
 }
 
-func (p *platformTx) ReportApps(cursor string, now int64) ([]string, error) {
-	rows, e := p.rows("SELECT DISTINCT w.app_id FROM operation_work w JOIN apps a ON a.id=w.app_id WHERE a.status='active' AND w.state='queued' AND w.app_id>? AND w.expires_at>? AND w.served_at<=? ORDER BY w.app_id LIMIT 50", cursor, now, time.Now().UnixMicro())
+func (p *platformTx) ReportApps(cursor string, now time.Time) ([]string, error) {
+	rows, e := p.rows("SELECT DISTINCT w.app_id FROM operation_work w JOIN apps a ON a.id=w.app_id WHERE a.status='active' AND w.state='queued' AND w.app_id>? AND w.expires_at>? AND w.served_at<=? ORDER BY w.app_id LIMIT 50", cursor, now.Unix(), now.UnixMicro())
 	if e != nil {
 		return nil, e
 	}

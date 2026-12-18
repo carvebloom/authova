@@ -1,6 +1,10 @@
 package ports
 
-import "github.com/carvebloom/authova/internal/domain"
+import (
+	"time"
+
+	"github.com/carvebloom/authova/internal/domain"
+)
 
 // Rules limit existing administrators. A rule never grants App membership.
 type Rule struct {
@@ -11,7 +15,8 @@ type Rule struct {
 }
 
 type Work struct {
-	ID, Kind          string
+	ID                string
+	Kind              domain.WorkKind
 	State             domain.WorkState
 	Revision, Expires int64
 	Payload           []byte
@@ -29,15 +34,28 @@ type WorkFilter struct {
 	Maker                 string
 	Platform, ReviewsOnly bool
 }
+
+// ReportBatchTx limits a worker to one application and one checkpoint.
+// Callers keep authority checks, projection reads and persistence in the same transaction.
+type ReportBatchTx interface {
+	App() (domain.App, error)
+	reportCheckpoint
+	Audit(domain.Audit) error
+}
+
+type reportCheckpoint interface {
+	Rule(string, bool) (Rule, error)
+	CurrentManager(string, bool) (string, error)
+	NextWork(now time.Time) (Work, error)
+	AccountFacts(after string, from, to int64, limit int) ([]AccountFact, error)
+	SaveWork(Work) error
+}
+
 type GovernanceTx interface {
-	Rule(principal string, lock bool) (Rule, error)
+	reportCheckpoint
 	SaveRule(Rule) error
 	Work(id string, lock bool) (Work, error)
 	WorkList(WorkFilter) ([]Work, error)
 	ActiveReports(now int64) (int, error)
-	NextWork(now int64) (Work, error)
-	SaveWork(Work) error
 	DeferWork(id string, revision, untilMicros int64) error
-	AccountFacts(after string, from, to int64, limit int) ([]AccountFact, error)
-	CurrentManager(id string, platform bool) (string, error)
 }

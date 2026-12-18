@@ -85,15 +85,12 @@ type ManagementAccess struct {
 	Private bool
 }
 
-func validManagerRole(role string) bool {
-	return role == "owner" || role == "admin" || role == "auditor"
-}
-
 func (a ManagementAccess) authorize(o domain.Operator) error {
-	if !validManagerRole(o.Role) {
+	role := domain.ManagerRole(o.Role)
+	if !role.Valid() {
 		return domain.ErrForbidden
 	}
-	if o.Role == "auditor" && (a.Write || (a.Private && o.AppID == "")) {
+	if role == domain.ManagerAuditor && (a.Write || (a.Private && o.AppID == "")) {
 		return domain.ErrForbidden
 	}
 	return nil
