@@ -371,7 +371,9 @@ for (const width of [375, 1280])
       expect(csv.suggestedFilename()).toMatch(/^authova-.*\.csv$/);
       const lines = (await readFile(await csv.path(), "utf8")).split("\r\n");
       expect(lines).toHaveLength(91);
-      expect(lines[0]).toBe("\uFEFF日期 UTC+8,新增用户,登录用户,成功会话,密码验证失败");
+      expect(lines[0]).toBe(
+        "\uFEFF日期 UTC+8,新增用户,登录用户,成功会话,密码验证失败",
+      );
       expect(lines[90]).toBe("2026-12-16,48,167,274,9");
       await csv.delete();
       await page.goto(origin + "/#/apps/one/users");
@@ -478,5 +480,79 @@ test("dashboard search, ranking and access loss on mobile", async ({
     .click();
   await expect(page.getByText(/所选应用已不可见/)).toBeVisible();
   await expect(page.locator(".ops-chart")).toHaveCount(0);
+  expect(unexpected).toEqual([]);
+});
+
+test("mobile job reconciliation discards stale versions without repeating a write", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 850 });
+  const unexpected = await mount(page, true);
+  const writes: unknown[] = [];
+  await page.route(origin + "/bff/apps/one/operations?*", (route) => {
+    const req = route.request();
+    const query = new URL(req.url()).searchParams;
+    if (query.get("view") === "rule")
+      return route.fulfill({
+        json: { profile: "default", principal: "", revision: 1, expires: 0 },
+      });
+    if (query.get("view") !== "work") return route.fallback();
+    if (req.method() === "POST") {
+      writes.push(req.postDataJSON());
+      return route.fulfill({ status: 409, json: { code: "conflict" } });
+    }
+    const second = query.get("cursor") === "first";
+    const updated = second && writes.length > 0;
+    return route.fulfill({
+      json: {
+        owner: true,
+        can_export: true,
+        viewer: "platform",
+        next_cursor: second ? "" : "first",
+        items: [
+          {
+            id: second ? "second" : "first",
+            maker: "platform",
+            kind: "export",
+            state: updated ? "paused" : "queued",
+            rows: second ? 42 : 20,
+            from: 1704067200,
+            to: 1704153600,
+            expires: 1999999999,
+            revision: updated ? 2 : 1,
+          },
+        ],
+      },
+    });
+  });
+  await page.goto(origin + "/#/apps/one/users");
+  await page.getByRole("button", { name: "复核与报表" }).click();
+  await page.getByRole("button", { name: "下一页" }).click();
+  await expect(page.getByText("返回第一页创建报表")).toBeVisible();
+  await page.getByRole("button", { name: "暂停", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("已统计 42 人");
+  await dialog.getByLabel("操作原因").fill("暂停演示");
+  await dialog.getByRole("button", { name: "暂停", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "重新加载最新状态", exact: true })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "继续", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("第 2 页")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByText("返回第一页创建报表").click();
+  await expect(
+    page.getByRole("button", { name: "创建报表", exact: true }),
+  ).toBeVisible();
+  expect(writes).toEqual([
+    { action: "pause", id: "second", revision: 1, reason: "暂停演示" },
+  ]);
   expect(unexpected).toEqual([]);
 });

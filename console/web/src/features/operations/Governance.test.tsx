@@ -1,5 +1,5 @@
 import { afterEach, it, expect, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Routes, Route, Outlet } from 'react-router-dom'
 import { jsonResponse, makeSession, renderWithSession, stubFetch } from '../../test/utils'
@@ -120,6 +120,8 @@ it('公开配置比对拒绝不同回调和越权 scope，不发送请求或保�
 it('下载按 ID 重新核实，拒绝版本改变的报表', async () => {
   const report = {
     id: 'old',
+    from: 100,
+    to: 200,
     kind: 'export',
     maker: 'manager',
     state: 'completed',
@@ -175,4 +177,82 @@ it('未知任务状态不展示任何操作', async () => {
   page(<JobCenter />)
   expect(await screen.findByRole('alert')).toBeInTheDocument()
   expect(screen.queryByText('批准并执行')).toBeNull()
+})
+
+const queuedReport = {
+  id: 'export-one',
+  maker: 'manager',
+  kind: 'export',
+  state: 'queued',
+  expires: 1999999999,
+  revision: 1,
+  rows: 42,
+  from: 1704067200,
+  to: 1704153600,
+}
+
+function jobPageResponse(item: typeof queuedReport, viewer = 'manager') {
+  return jsonResponse({ items: [item], viewer, owner: true, can_export: true, next_cursor: '' })
+}
+
+it.each([409, 503])('写入返回 %i 后重新核对，丢弃旧任务版本与操作原因', async (status) => {
+  const user = userEvent.setup()
+  let submitted = false
+  const { calls } = stubFetch((c) => {
+    if (c.url.includes('view=rule'))
+      return jsonResponse({ profile: 'default', revision: 1, principal: '', expires: 0 })
+    if (c.method === 'POST') {
+      submitted = true
+      return jsonResponse({}, status)
+    }
+    return jobPageResponse(
+      submitted ? { ...queuedReport, state: 'paused', revision: 2 } : queuedReport,
+    )
+  })
+  page(<JobCenter />)
+  await user.click(await screen.findByRole('button', { name: '暂停' }))
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.getByText(/已统计 42 人/)).toBeInTheDocument()
+  await user.type(dialog.getByRole('textbox', { name: /操作原因/ }), '测试暂停')
+  await user.click(dialog.getByRole('button', { name: '暂停' }))
+  await user.click(await screen.findByRole('button', { name: '重新加载最新状态' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await user.click(await screen.findByRole('button', { name: '继续' }))
+  expect(screen.getByRole('textbox', { name: /操作原因/ })).toHaveValue('')
+  expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+})
+it('不同查看者的任务不可呈现', async () => {
+  stubFetch((c) =>
+    c.url.includes('view=rule')
+      ? jsonResponse({ profile: 'default', revision: 1, principal: '', expires: 0 })
+      : jobPageResponse(queuedReport, 'someone-else'),
+  )
+  page(<JobCenter />)
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(screen.queryByText('暂停')).toBeNull()
+})
+
+it('核对失败时保留冻结，失去权限后清空任务和弹窗', async () => {
+  const user = userEvent.setup()
+  let reads = 0
+  const { calls } = stubFetch((c) => {
+    if (c.url.includes('view=rule'))
+      return jsonResponse({ profile: 'default', revision: 1, principal: '', expires: 0 })
+    if (c.method === 'POST') return jsonResponse({}, 503)
+    reads++
+    if (reads === 1) return jobPageResponse(queuedReport)
+    return jsonResponse({}, reads === 2 ? 503 : 403)
+  })
+  page(<JobCenter />)
+  await user.click(await screen.findByRole('button', { name: '暂停' }))
+  const dialog = within(screen.getByRole('dialog'))
+  await user.type(dialog.getByRole('textbox', { name: /操作原因/ }), '测试暂停')
+  await user.click(dialog.getByRole('button', { name: '暂停' }))
+  await user.click(await dialog.findByRole('button', { name: '重新加载最新状态' }))
+  expect(await dialog.findByText('未能核对任务状态，请重试。')).toBeInTheDocument()
+  expect(dialog.getByRole('button', { name: '暂停' })).toBeDisabled()
+  await user.click(dialog.getByRole('button', { name: '重新加载最新状态' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.queryByText(/已统计 42 人/)).toBeNull()
+  expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
 })

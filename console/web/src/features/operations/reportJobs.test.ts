@@ -40,9 +40,9 @@ it('下一页游标必须锚定当前最后一项', async () => {
       next_cursor: 'different',
     }),
   )
-  await expect(listJobs('/jobs', '', new AbortController().signal)).rejects.toThrow(
-    '任务列表格式异常',
-  )
+  await expect(
+    listJobs('/jobs', '', new AbortController().signal, { viewer: 'actor', owner: true }),
+  ).rejects.toThrow('任务列表格式异常')
 })
 it('暂停回执即使版本正确也必须匹配任务与目标状态', async () => {
   const result = { ...job, revision: 2, state: 'paused' }
@@ -73,5 +73,33 @@ it('下载前校验报表归属、汇总和真实日历日期', async () => {
     await expect(downloadCurrent('/jobs', completed, new AbortController().signal)).rejects.toThrow(
       /报表状态已变更|报表格式异常/,
     )
+  }
+})
+
+it('导出任务必须绑定有效的统计区间', () => {
+  expect(validJob(job)).toBe(true)
+  for (const range of [
+    { from: 0 },
+    { from: 201 },
+    { to: 100 },
+    { to: 90 * 86400 + 101 },
+    { expires: 199 },
+  ]) {
+    expect(validJob({ ...job, ...range })).toBe(false)
+  }
+})
+it('任务列表拒绝越过当前查看范围的记录', async () => {
+  const expected = { viewer: 'actor', owner: false }
+  for (const patch of [
+    { owner: true },
+    { can_export: false },
+    { items: [{ ...job, maker: 'other' }] },
+  ]) {
+    stubFetch(() =>
+      jsonResponse({ ...expected, items: [job], next_cursor: '', can_export: true, ...patch }),
+    )
+    await expect(
+      listJobs('/jobs', '', new AbortController().signal, expected),
+    ).rejects.toMatchObject({ status: 403 })
   }
 })

@@ -1,8 +1,9 @@
+import { ApiError } from '../../api/client'
 import { commands } from './accountLabels'
 import { useCursorHistory } from '../../shared/hooks/useCursorHistory'
 import { CursorNavigation } from '../../shared/components/CursorNavigation'
-import { useState } from 'react'
-import { listJobs, states, changeJob, type Job } from '../../api/reportJobs'
+import { useEffect, useRef, useState } from 'react'
+import { listJobs, states, changeJob, type Job, type JobIntent } from '../../api/reportJobs'
 import { useAppCapabilities } from '../../app/appContext'
 import { Button } from '../../shared/components/Button'
 import { ReasonDialog } from '../../shared/components/ReasonDialog'
@@ -12,9 +13,8 @@ import { useAsync } from '../../shared/hooks/useAsync'
 import { formatUnixSeconds } from '../../shared/utils/format'
 import { endpoint } from '../../api/accountTypes'
 import { RulePanel } from './RulePanel'
-
 import { downloadCurrent } from './reportJobs'
-import { useEffect, useRef } from 'react'
+
 const labels = {
   approve: '批准并执行',
   reject: '拒绝',
@@ -22,11 +22,21 @@ const labels = {
   resume: '继续',
   cancel: '取消任务',
   export: '创建报表',
+} satisfies Record<JobIntent['action'], string>
+
+function reportPeriod(job: Job) {
+  return formatUnixSeconds(job.from) + ' 至 ' + formatUnixSeconds(job.to! - 1)
 }
-type Intent = { action: keyof typeof labels; job?: Job }
-function Review({ job, expanded = false }: { job: Job; expanded?: boolean }) {
+
+function JobSummary({ job, expanded = false }: { job: Job; expanded?: boolean }) {
   const c = job.command
-  if (!c) return null
+  if (!c)
+    return (
+      <p>
+        注册报表 · 已统计 {job.rows.toLocaleString()} 人<br />
+        {reportPeriod(job)}
+      </p>
+    )
   return (
     <div className="work-review">
       <p>
@@ -49,20 +59,25 @@ function Review({ job, expanded = false }: { job: Job; expanded?: boolean }) {
 }
 
 export function JobCenter() {
-  const { app, session } = useAppCapabilities()
-  return <JobPanel key={app.id} appId={app.id} owner={session.operator?.role === 'owner'} />
+  const { app, session, canMutate } = useAppCapabilities()
+  const actor = session.operator
+  if (!actor || !canMutate) return null
+  const scope = JSON.stringify([app.id, actor.id, actor.app_id, actor.role])
+  return <JobPanel key={scope} appId={app.id} viewer={actor.id} owner={actor.role === 'owner'} />
 }
-function JobPanel({ appId, owner }: { appId: string; owner: boolean }) {
+function JobPanel({ appId, viewer, owner }: { appId: string; viewer: string; owner: boolean }) {
   const [busy, setBusy] = useState('')
   const request = useRef<AbortController | null>(null)
   const navigation = useCursorHistory(appId)
   const { cursor } = navigation
   const [days, period] = useState(30)
-  const [intent, ask] = useState<Intent | null>(null)
-  const [notice, note] = useState('')
+  const [intent, ask] = useState<JobIntent | null>(null)
+  const [message, setMessage] = useState({ cursor, text: '' })
+  const notice = message.cursor === cursor ? message.text : ''
+  const note = (text: string) => setMessage({ cursor, text })
   const path = endpoint(appId)
   const state = useAsync(JSON.stringify([appId, cursor]), (signal) =>
-    listJobs(path, cursor, signal),
+    listJobs(path, cursor, signal, { viewer, owner }),
   )
   const data = state.data
   useEffect(
@@ -71,7 +86,16 @@ function JobPanel({ appId, owner }: { appId: string; owner: boolean }) {
     },
     [],
   )
-  const locked = !!busy || state.refreshing || !!state.error
+  if (intent && state.error?.isAccessDenied) ask(null)
+  const locked = !!busy || state.loading || state.refreshing || !!state.error || !!intent
+  // The old intent captures a specific revision. Reconciliation must never
+  // re-enable that snapshot or silently apply the action to a newer revision.
+  const reconcile = async () => {
+    if (!(await state.reload()))
+      throw new ApiError({ status: 0, title: '核对失败', detail: '未能核对任务状态，请重试。' })
+    ask(null)
+    note('已刷新任务，请核对最新状态后重新选择操作。')
+  }
   const refresh = async () => {
     const ok = await state.reload()
     if (ok) note('列表已更新。')
@@ -92,7 +116,7 @@ function JobPanel({ appId, owner }: { appId: string; owner: boolean }) {
           小时。按注册日汇总账号状态，按北京时间分批统计，只导出日期和数量。每个应用最多同时保留 4
           个未完成报表。
         </p>
-        {data?.can_export && (
+        {data?.can_export && navigation.page === 1 && (
           <div className="ops-controls">
             <select
               aria-label="报表时间范围"
@@ -115,13 +139,18 @@ function JobPanel({ appId, owner }: { appId: string; owner: boolean }) {
             </Button>
           </div>
         )}
+        {data?.can_export && navigation.page > 1 && (
+          <Button disabled={locked} onClick={navigation.reset}>
+            返回第一页创建报表
+          </Button>
+        )}
         {notice && <p role="status">{notice}</p>}
         {state.loading && <Loading />}
         {state.error && <ErrorNotice error={state.error} onRetry={refresh} />}
         {data && !data.items.length && <p>本页没有可见的任务。</p>}
         {data?.items.map((job) => {
           const mine = job.maker === data.viewer
-          const action = (k: Intent['action']) => (
+          const action = (k: Exclude<JobIntent['action'], 'export'>) => (
             <Button size="sm" disabled={locked} onClick={() => ask({ action: k, job })}>
               {labels[k]}
             </Button>
@@ -139,13 +168,7 @@ function JobPanel({ appId, owner }: { appId: string; owner: boolean }) {
               <p className="form-help">
                 {mine ? '我提交的' : '其他管理员提交'} · 保留至 {formatUnixSeconds(job.expires)}
               </p>
-              {job.kind === 'review' ? (
-                <Review job={job} />
-              ) : (
-                <p>
-                  {formatUnixSeconds(job.from!)} 至 {formatUnixSeconds(job.to! - 1)}
-                </p>
-              )}
+              {job.kind === 'review' ? <JobSummary job={job} /> : <p>{reportPeriod(job)}</p>}
               <div className="ops-controls">
                 {job.state === 'pending' && data.owner && !mine && (
                   <>
@@ -190,7 +213,7 @@ function JobPanel({ appId, owner }: { appId: string; owner: boolean }) {
         <CursorNavigation
           navigation={navigation}
           next={data?.next_cursor}
-          busy={!!busy || state.refreshing}
+          busy={!!busy || state.refreshing || !!intent}
         />
       </section>
       {intent && (
@@ -201,17 +224,17 @@ function JobPanel({ appId, owner }: { appId: string; owner: boolean }) {
           danger={intent.action === 'approve'}
           summary={
             intent.job ? (
-              <Review job={intent.job} expanded />
+              <JobSummary job={intent.job} expanded />
             ) : (
               <p>按注册日汇总最近 {days} 天的新用户，不包含用户身份信息。</p>
             )
           }
           onClose={() => ask(null)}
-          onReconcile={refresh}
+          onReconcile={reconcile}
           onSubmit={async (reason) => {
             await changeJob(path, intent, days, reason)
             ask(null)
-            note(labels[intent.action] + '已提交，进度以列表为准。')
+            setMessage({ cursor: '', text: labels[intent.action] + '已提交，进度以列表为准。' })
             if (navigation.page > 1) navigation.reset()
             else await state.reload()
           }}

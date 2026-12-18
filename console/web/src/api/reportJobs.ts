@@ -68,10 +68,23 @@ export function validJob(job: Job) {
   return (
     job.kind === 'export' &&
     job.command === undefined &&
+    typeof job.from === 'number' &&
+    count(job.from) &&
+    job.from > 0 &&
+    typeof job.to === 'number' &&
+    count(job.to) &&
+    job.to > job.from &&
+    job.to <= job.expires &&
+    job.to - job.from <= 90 * 86400 &&
     ['queued', 'paused', 'completed', 'canceled'].includes(job.state)
   )
 }
-export async function listJobs(path: string, cursor: string, signal: AbortSignal) {
+export async function listJobs(
+  path: string,
+  cursor: string,
+  signal: AbortSignal,
+  expected: Pick<JobPage, 'viewer' | 'owner'>,
+) {
   const data = await apiFetch<JobPage>(path, { query: { view: 'work', cursor }, signal })
   if (
     !Array.isArray(data?.items) ||
@@ -86,6 +99,16 @@ export async function listJobs(path: string, cursor: string, signal: AbortSignal
       (data.next_cursor === cursor || data.next_cursor !== data.items.at(-1)?.id))
   )
     throw new Error('任务列表格式异常')
+  if (
+    data.viewer !== expected.viewer ||
+    data.owner !== expected.owner ||
+    data.items.some(
+      (job) =>
+        (!data.owner && job.maker !== data.viewer) || (job.kind === 'export' && !data.can_export),
+    )
+  ) {
+    throw new ApiError({ status: 403, detail: '任务权限已变更，请重新核对登录身份。' })
+  }
   return data
 }
 
@@ -123,12 +146,11 @@ const resultStates = {
   export: 'queued',
 } as const satisfies Record<string, Job['state']>
 
-export async function changeJob(
-  path: string,
-  intent: { action: keyof typeof resultStates; job?: Job },
-  days: number,
-  reason: string,
-) {
+export type JobIntent =
+  | { action: 'export'; job?: never }
+  | { action: Exclude<keyof typeof resultStates, 'export'>; job: Job }
+
+export async function changeJob(path: string, intent: JobIntent, days: number, reason: string) {
   const result = await apiFetch<Job>(path, {
     method: 'POST',
     query: { view: 'work' },
