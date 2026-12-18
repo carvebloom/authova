@@ -1,3 +1,4 @@
+import { ApiError } from '../../api/client'
 import { describe, expect, it } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -263,4 +264,68 @@ describe('usePagedList 竞态与互斥', () => {
     await expect(p3).resolves.toBe(false)
     await expect(p4).resolves.toBe(true)
   })
+})
+
+it('停用时刷新立即返回 false，不遗留等待中的 Promise', async () => {
+  const capture: ProbeCapture<string> = {}
+  const log: FetchLog[] = []
+  render(
+    <Probe
+      enabled={false}
+      qkey="closed"
+      log={log}
+      onCapture={(value) => {
+        capture.list = value
+      }}
+    />,
+  )
+  await expect(capture.list!.reload()).resolves.toBe(false)
+  expect(log).toHaveLength(0)
+})
+
+it('拒绝跨多页的游标循环，权限丢失后清空已有条目', async () => {
+  const capture: ProbeCapture<string> = {}
+  const log: FetchLog[] = []
+  render(
+    <Probe
+      qkey="apps"
+      log={log}
+      onCapture={(value) => {
+        capture.list = value
+      }}
+    />,
+  )
+  await act(async () => log[0]!.deferred.resolve({ items: ['first'], next_cursor: 'one' }))
+  act(() => capture.list!.loadMore())
+  await act(async () => log[1]!.deferred.resolve({ items: ['second'], next_cursor: 'two' }))
+  act(() => capture.list!.loadMore())
+  await act(async () => log[2]!.deferred.resolve({ items: ['duplicate'], next_cursor: 'one' }))
+  expect(capture.list!.items).toEqual(['first', 'second'])
+  expect(capture.list!.loadMoreError?.status).toBe(502)
+  act(() => capture.list!.loadMore())
+  await act(async () => log[3]!.deferred.reject(new ApiError({ status: 403 })))
+  expect(capture.list!.items).toEqual([])
+  expect(capture.list!.nextCursor).toBeNull()
+  expect(capture.list!.error?.status).toBe(403)
+})
+
+it('同一轮连续两次刷新后直接卸载，两个调用均结算为 false', async () => {
+  const capture: ProbeCapture<string> = {}
+  const log: FetchLog[] = []
+  const { unmount } = render(
+    <Probe
+      qkey="apps"
+      log={log}
+      onCapture={(value) => {
+        capture.list = value
+      }}
+    />,
+  )
+  let first!: Promise<boolean>, second!: Promise<boolean>
+  act(() => {
+    first = capture.list!.reload()
+    second = capture.list!.reload()
+    unmount()
+  })
+  expect(await Promise.all([first, second])).toEqual([false, false])
 })

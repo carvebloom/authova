@@ -132,3 +132,15 @@ describe('useAsync 查询身份隔离与竞态', () => {
     expect(screen.getByTestId('data')).toHaveTextContent('最新响应')
   })
 })
+
+it.each([401, 403])('刷新收到 %i 后丢弃上次授权的内容', async (status) => {
+  const first = deferred<string>(),
+    refresh = deferred<string>()
+  const queue = [first, refresh]
+  render(<Probe qkey="restricted" fn={() => queue.shift()!.promise} />)
+  await act(async () => first.resolve('private'))
+  expect(screen.getByTestId('data')).toHaveTextContent('private')
+  act(() => screen.getByText('reload').click())
+  await act(async () => refresh.reject(new ApiError({ status })))
+  expect(screen.getByTestId('data')).toHaveTextContent('none')
+})

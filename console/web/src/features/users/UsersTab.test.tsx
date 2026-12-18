@@ -219,3 +219,35 @@ it('汇总导出遇到跨页重复账号时明确中止，不输出残缺文件'
   expect(await screen.findByText(/读取失败或记录重复/)).toBeInTheDocument()
   expect(calls.filter((c) => c.url.includes('limit=100'))).toHaveLength(2)
 })
+
+it('游标跨页循环时停止前进，刷新列表可重新读取首页', async () => {
+  const user = userEvent.setup()
+  stubFetch((c) => {
+    const params = new URL(c.url, 'https://example.test').searchParams
+    if (params.get('view') === 'access')
+      return jsonResponse({
+        direct: false,
+        review: false,
+        actions: [],
+        review_actions: [],
+        bulk_review_actions: [],
+      })
+    if (params.get('view') !== 'users') return jsonResponse({ items: [], next_cursor: null })
+    const current = params.get('cursor') || 'start'
+    return jsonResponse({
+      items: [{ id: current, name: current, status: 'active', created: '2026-12-12T00:00:00Z' }],
+      next: current === 'one' ? 'two' : 'one',
+    })
+  })
+  renderUsers()
+  await user.click(await screen.findByText('筛选与批量管理'))
+  for (const id of ['start', 'one']) {
+    await screen.findByLabelText('选择 ' + id)
+    await user.click(screen.getByRole('button', { name: '下一页' }))
+  }
+  await screen.findByText(/分页位置重复/)
+  expect(screen.getByRole('button', { name: '下一页' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: '刷新列表' }))
+  expect(await screen.findByLabelText('选择 start')).not.toBeChecked()
+  expect(screen.queryByText(/分页位置重复/)).not.toBeInTheDocument()
+})

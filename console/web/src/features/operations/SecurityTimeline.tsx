@@ -1,3 +1,4 @@
+import { useCursorHistory } from '../../shared/hooks/useCursorHistory'
 import { useState } from 'react'
 import { timeline, type Device } from '../../api/accountQueries'
 import { useAsync } from '../../shared/hooks/useAsync'
@@ -77,18 +78,17 @@ export function SecurityTimeline({ endpoint, user, tab, revoke }: Props) {
   const [kind, setKind] = useState(
     tab === '审计' ? 'all' : tab === '登录记录' ? 'auth' : 'moderation',
   )
-  const [pages, setPages] = useState([''])
+  const navigation = useCursorHistory(JSON.stringify([endpoint, user, tab, kind, days]))
   const query = {
     view: devices ? 'devices' : 'history',
     user,
     ...(devices ? {} : { kind, days }),
-    cursor: pages.at(-1),
+    cursor: navigation.cursor,
   }
   const state = useAsync(JSON.stringify([endpoint, query]), (signal) =>
     timeline(endpoint, query, signal),
   )
   const data = state.data
-  const reset = () => setPages([''])
   return (
     <section className="ops" aria-label={tab + '详情'}>
       <div className="ops-controls">
@@ -100,7 +100,6 @@ export function SecurityTimeline({ endpoint, user, tab, revoke }: Props) {
               value={days}
               onChange={(e) => {
                 setDays(e.target.value)
-                reset()
               }}
             >
               {[1, 7, 30, 90].map((n) => (
@@ -119,7 +118,6 @@ export function SecurityTimeline({ endpoint, user, tab, revoke }: Props) {
               value={kind}
               onChange={(e) => {
                 setKind(e.target.value)
-                reset()
               }}
             >
               {Object.entries(kinds).map(([k, v]) => (
@@ -133,7 +131,7 @@ export function SecurityTimeline({ endpoint, user, tab, revoke }: Props) {
         <Button
           size="sm"
           disabled={state.refreshing || state.loading}
-          onClick={() => (pages.length === 1 ? void state.reload() : reset())}
+          onClick={() => (navigation.page === 1 ? void state.reload() : navigation.reset())}
         >
           刷新最新
         </Button>
@@ -172,23 +170,22 @@ export function SecurityTimeline({ endpoint, user, tab, revoke }: Props) {
               <DeviceCard key={item.id} item={item} revoke={revoke} />
             ),
           )}
-          {(pages.length > 1 || data.next) && (
+          {(navigation.page > 1 || data.next) && (
             <div className="ops-controls">
-              <Button
-                size="sm"
-                disabled={pages.length === 1}
-                onClick={() => setPages(pages.slice(0, -1))}
-              >
+              <Button size="sm" disabled={navigation.page === 1} onClick={navigation.previous}>
                 较新记录
               </Button>
-              <span>第 {pages.length} 页</span>
+              <span>第 {navigation.page} 页</span>
               <Button
                 size="sm"
-                disabled={!data.next}
-                onClick={() => setPages([...pages, data.next])}
+                disabled={!navigation.canAdvance(data.next)}
+                onClick={() => navigation.advance(data.next)}
               >
                 更早记录
               </Button>
+              {data.next && !navigation.canAdvance(data.next) && (
+                <span role="alert">分页位置重复，请刷新列表。</span>
+              )}
             </div>
           )}
         </>

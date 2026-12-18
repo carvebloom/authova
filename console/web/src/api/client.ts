@@ -26,6 +26,14 @@ export class ApiError extends Error {
     this.requestId = init.requestId ?? null
   }
 
+  static from(err: unknown): ApiError {
+    return err instanceof ApiError ? err : new ApiError({ status: 0, detail: String(err) })
+  }
+
+  get isAccessDenied(): boolean {
+    return this.isUnauthorized || this.isForbidden
+  }
+
   get isUnauthorized(): boolean {
     return this.status === 401
   }

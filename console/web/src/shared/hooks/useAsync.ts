@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useReloadResult } from './useReloadResult'
 import { ApiError } from '../../api/client'
 
 export interface AsyncState<T> {
@@ -6,7 +7,7 @@ export interface AsyncState<T> {
   error: ApiError | null
   /** 首次加载中（当前 key 无任何数据） */
   loading: boolean
-  /** 已有数据、后台刷新中（刷新失败保留旧数据并给出 error） */
+  /** 已有数据、后台刷新中（非权限错误保留旧数据并给出 error） */
   refreshing: boolean
   /**
    * 重新拉取（后台刷新语义：保留旧数据）。
@@ -22,10 +23,6 @@ interface Slot<T> {
   error: ApiError | null
   loading: boolean
   refreshing: boolean
-}
-
-function toApiError(err: unknown): ApiError {
-  return err instanceof ApiError ? err : new ApiError({ status: 0, detail: String(err) })
 }
 
 /**
@@ -45,23 +42,7 @@ export function useAsync<T>(key: string, fn: (signal: AbortSignal) => Promise<T>
   }))
   const gen = useRef(0)
   const [tick, setTick] = useState(0)
-  // 每次 run（generation）对应一组等待 reload 结论的调用方
-  const waiters = useRef(new Map<number, Array<(ok: boolean) => void>>())
-
-  const settleWaiters = useCallback((generation: number, ok: boolean) => {
-    const list = waiters.current.get(generation)
-    if (list) {
-      waiters.current.delete(generation)
-      for (const resolve of list) resolve(ok)
-    }
-    // 更早的 run 已被取代/作废：其 waiters 一律以 false 结算，杜绝悬挂 await
-    for (const [g, list2] of waiters.current) {
-      if (g < generation) {
-        waiters.current.delete(g)
-        for (const resolve of list2) resolve(false)
-      }
-    }
-  }, [])
+  const { waitFor, settle: settleWaiters } = useReloadResult()
 
   // 渲染期同步隔离 + generation 推进：React 会在提交子树前用新状态重渲染，
   // 旧 key 数据不会随新 key 出现，其进行中的响应也立即作废
@@ -73,15 +54,10 @@ export function useAsync<T>(key: string, fn: (signal: AbortSignal) => Promise<T>
   // reload 先推进 generation（同步作废进行中的响应），再触发 effect 重新拉取
   const reload = useCallback((): Promise<boolean> => {
     gen.current += 1
-    const target = gen.current
-    const p = new Promise<boolean>((resolve) => {
-      const list = waiters.current.get(target) ?? []
-      list.push(resolve)
-      waiters.current.set(target, list)
-    })
+    const p = waitFor(gen.current)
     setTick((t) => t + 1)
     return p
-  }, [])
+  }, [waitFor])
 
   useEffect(() => {
     const current = gen.current
@@ -103,8 +79,9 @@ export function useAsync<T>(key: string, fn: (signal: AbortSignal) => Promise<T>
         if (cancelled || gen.current !== current) return
         setSlot((prev) => {
           if (prev.key !== key) return prev
-          // 刷新失败保留旧数据；首屏失败则只有错误态
-          return { ...prev, error: toApiError(err), loading: false, refreshing: false }
+          const error = ApiError.from(err)
+          const data = error.isAccessDenied ? null : prev.data
+          return { ...prev, data, error, loading: false, refreshing: false }
         })
         settleWaiters(current, false)
       })

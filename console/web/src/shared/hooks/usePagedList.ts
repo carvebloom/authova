@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useReloadResult } from './useReloadResult'
 import { ApiError } from '../../api/client'
 import type { ListResponse } from '../../api/types'
 
@@ -45,10 +46,6 @@ function idleSlot<T>(key: string, loading: boolean): Slot<T> {
   }
 }
 
-function toApiError(err: unknown): ApiError {
-  return err instanceof ApiError ? err : new ApiError({ status: 0, detail: String(err) })
-}
-
 /**
  * 契约列表统一为 {items, next_cursor} 游标分页。首页读取与翻页共享同一查询 generation：
  * - key 变化 / 停用在渲染期同步重置并推进 generation，旧 key 列表绝不随新 key 渲染；
@@ -64,25 +61,12 @@ export function usePagedList<T>(
 ): PagedListState<T> {
   const [slot, setSlot] = useState<Slot<T>>(() => idleSlot(key, enabled))
   const gen = useRef(0)
+  const cursors = useRef(new Set<string>())
   const pageInFlight = useRef<{ gen: number; cursor: string } | null>(null)
   const slotRef = useRef(slot)
   const fnRef = useRef(fetchPage)
   const [tick, setTick] = useState(0)
-  const waiters = useRef(new Map<number, Array<(ok: boolean) => void>>())
-
-  const settleWaiters = useCallback((generation: number, ok: boolean) => {
-    const list = waiters.current.get(generation)
-    if (list) {
-      waiters.current.delete(generation)
-      for (const resolve of list) resolve(ok)
-    }
-    for (const [g, list2] of waiters.current) {
-      if (g < generation) {
-        waiters.current.delete(g)
-        for (const resolve of list2) resolve(false)
-      }
-    }
-  }, [])
+  const { waitFor, settle: settleWaiters } = useReloadResult()
 
   // ref 同步放入 effect，避免渲染期写 ref
   useEffect(() => {
@@ -97,27 +81,30 @@ export function usePagedList<T>(
     gen.current += 1
     pageInFlight.current = null
     setSlot(idleSlot(key, enabled))
-  } else if (!enabled && (slot.items.length > 0 || slot.loading || slot.loadingMore)) {
+  } else if (
+    !enabled &&
+    (slot.items.length > 0 || slot.loading || slot.loadingMore || slot.error || slot.loadMoreError)
+  ) {
     gen.current += 1
     pageInFlight.current = null
     setSlot(idleSlot(key, false))
   }
 
   const reload = useCallback((): Promise<boolean> => {
+    if (!enabled) return Promise.resolve(false)
     gen.current += 1
     pageInFlight.current = null
-    const target = gen.current
-    const p = new Promise<boolean>((resolve) => {
-      const list = waiters.current.get(target) ?? []
-      list.push(resolve)
-      waiters.current.set(target, list)
-    })
+    const p = waitFor(gen.current)
     setTick((t) => t + 1)
     return p
-  }, [])
+  }, [enabled, waitFor])
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled) {
+      settleWaiters(gen.current, false)
+      return
+    }
+    cursors.current.clear()
     const current = gen.current
     let cancelled = false
     setSlot((prev) => (prev.key === key ? { ...idleSlot(key, true) } : prev))
@@ -132,7 +119,7 @@ export function usePagedList<T>(
       .catch((err: unknown) => {
         if (cancelled || gen.current !== current) return
         setSlot((prev) =>
-          prev.key === key ? { ...prev, loading: false, error: toApiError(err) } : prev,
+          prev.key === key ? { ...prev, loading: false, error: ApiError.from(err) } : prev,
         )
         settleWaiters(current, false)
       })
@@ -168,6 +155,9 @@ export function usePagedList<T>(
         release()
         if (gen.current !== current) return
         checkPage(res, cursor)
+        if (res.next_cursor && cursors.current.has(res.next_cursor))
+          throw new ApiError({ status: 502, detail: '分页位置重复，请刷新列表。' })
+        cursors.current.add(cursor)
         setSlot((prev) => {
           // 游标已漂移（如 reload 抢先重置）则丢弃此次响应
           if (prev.key !== key || prev.nextCursor !== cursor) return prev
@@ -182,9 +172,12 @@ export function usePagedList<T>(
       .catch((err: unknown) => {
         release()
         if (gen.current !== current) return
-        setSlot((prev) =>
-          prev.key === key ? { ...prev, loadingMore: false, loadMoreError: toApiError(err) } : prev,
-        )
+        const error = ApiError.from(err)
+        setSlot((prev) => {
+          if (prev.key !== key || gen.current !== current) return prev
+          if (error.isAccessDenied) return { ...idleSlot<T>(key, false), error }
+          return { ...prev, loadingMore: false, loadMoreError: error }
+        })
       })
   }, [enabled, key])
 

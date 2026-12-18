@@ -1,3 +1,4 @@
+import { useCursorHistory } from '../../shared/hooks/useCursorHistory'
 import type { Reload } from './accountLabels'
 import { useOperationAccess } from './useOperationAccess'
 import { useState } from 'react'
@@ -23,19 +24,31 @@ export function UserDirectory({ changed }: { changed: Reload }) {
   const [from, setFrom] = useState(initial?.from ?? '')
   const [to, setTo] = useState(initial?.to ?? '')
   const [limit, setLimit] = useState(initial?.limit ?? 50)
-  const [pages, page] = useState(initial?.pages ?? [''])
+  const navigation = useCursorHistory(
+    JSON.stringify([app.id, status, from, to, limit]),
+    initial?.pages,
+  )
+  const { pages, cursor } = navigation
   const [selected, pick] = useState<string[]>([])
   const [notice, note] = useState('')
-  function clear() {
-    page([''])
+  function clearSelection() {
     pick([])
     note('')
   }
-  const cursor = pages.at(-1) ?? ''
+  function clear() {
+    navigation.reset()
+    clearSelection()
+  }
+  const nextPage = (next: string) => {
+    navigation.advance(next)
+    clearSelection()
+  }
   const state = useAsync(JSON.stringify([app.id, status, from, to, cursor, limit]), (signal) =>
     listAccounts(endpoint(app.id), { cursor, status, from, to, limit }, signal),
   )
   const rows = state.data?.items ?? []
+  const next = state.data?.next ?? ''
+  const canAdvance = navigation.canAdvance(next)
   const eligible = rows.filter((u) => ['active', 'disabled'].includes(u.status))
   const chosen = rows.filter((u) => selected.includes(u.id))
   return (
@@ -132,7 +145,7 @@ export function UserDirectory({ changed }: { changed: Reload }) {
       <p className="form-help">
         按注册时间从新到旧排列，日期按 UTC+8 筛选。每批最多 50 人，翻页或更改条件会清空选择。
       </p>
-      {rows.length > 0 && !state.error && (
+      {rows.length > 0 && !state.refreshing && !state.error && (
         <DirectoryExport
           key={JSON.stringify([app.id, status, from, to])}
           path={endpoint(app.id)}
@@ -208,8 +221,8 @@ export function UserDirectory({ changed }: { changed: Reload }) {
             <Button
               disabled={pages.length === 1}
               onClick={() => {
-                page(pages.slice(0, -1))
-                pick([])
+                navigation.previous()
+                clearSelection()
               }}
             >
               上一页
@@ -217,16 +230,11 @@ export function UserDirectory({ changed }: { changed: Reload }) {
             <span role="status">
               第 {pages.length} 页 · {rows.length} 人
             </span>
-            <Button
-              disabled={!state.data?.next}
-              onClick={() => {
-                page([...pages, state.data!.next])
-                pick([])
-              }}
-            >
+            <Button disabled={!canAdvance} onClick={() => nextPage(next)}>
               下一页
             </Button>
           </div>
+          {next && !canAdvance && <p role="alert">分页位置重复，请刷新列表。</p>}
         </>
       )}
     </section>

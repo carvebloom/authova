@@ -143,7 +143,7 @@ export async function reports(apps: App[], days: number, signal: AbortSignal) {
         }
       } catch (error) {
         batchSignal.throwIfAborted()
-        if (error instanceof ApiError && (error.isUnauthorized || error.isForbidden)) {
+        if (error instanceof ApiError && error.isAccessDenied) {
           stop.abort(error)
           throw error
         }
