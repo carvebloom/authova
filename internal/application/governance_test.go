@@ -74,3 +74,21 @@ func TestUnknownActionCannotEnterApprovalQueue(t *testing.T) {
 		t.Fatal("unexpected access")
 	}
 }
+
+func TestProfileActionMatrix(t *testing.T) {
+	all := []string{"disable", "enable", "flag", "clear_flag", "appeal", "reject_appeal", "signout", "reset_password"}
+	s := (&Service{}).Accounts()
+	actor := domain.Operator{ID: ID(), AppID: ID(), Role: "admin"}
+	for profile, want := range map[string][]string{
+		"default":  all,
+		"security": {"disable", "flag", "clear_flag", "signout"},
+		"support":  {"appeal", "reject_appeal"},
+		"readonly": {},
+		"":         {},
+	} {
+		rights, err := s.OperationAccess(limitedAdmin{rule: ports.Rule{Profile: profile}}, actor)
+		if err != nil || !slices.Equal(rights.Actions, want) {
+			t.Errorf("unexpected actions for %q: %v, %v", profile, rights.Actions, err)
+		}
+	}
+}

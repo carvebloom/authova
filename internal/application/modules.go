@@ -61,22 +61,25 @@ func (s *Service) Sessions() SessionsService {
 }
 
 type AccountsService struct {
+	accountPolicy
 	deps  passwordTools
 	store tenantStore
 }
 
-func (s *Service) Accounts() AccountsService { return AccountsService{deps: s, store: s.Store} }
+func (s *Service) Accounts() AccountsService {
+	return AccountsService{accountPolicy: accountPolicy{s}, deps: s, store: s.Store}
+}
 
 type ReportingService struct {
 	manager       appManager
 	deps          clock
 	store         tenantStore
-	accounts      AccountsService
+	policy        accountPolicy
 	observeReport func(time.Duration, error)
 }
 
 func (s *Service) Reporting() ReportingService {
-	return ReportingService{manager: s, deps: s, store: s.Store, accounts: s.Accounts(), observeReport: s.ObserveReport}
+	return ReportingService{manager: s, deps: s, store: s.Store, policy: accountPolicy{s}, observeReport: s.ObserveReport}
 }
 
 type organizationTools interface {

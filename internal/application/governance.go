@@ -1,8 +1,6 @@
 package application
 
 import (
-	"errors"
-	"strings"
 	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
@@ -79,32 +77,6 @@ func canonicalID(id string) bool {
 	return e == nil && id == u.String() && u != uuid.Nil
 }
 
-// Profiles can only narrow an active app admin's privileges. Expiry never
-// restores broader rights. Platform support and app owners have separate roles.
-func (s AccountsService) allowed(t ruleReader, a domain.Operator, action string) error {
-	p, err := s.effectiveProfile(t, a)
-	if err != nil {
-		return err
-	}
-	return permits(p, action)
-}
-func (s AccountsService) effectiveProfile(t ruleReader, a domain.Operator) (string, error) {
-	if a.Role == "owner" || a.Role == "admin" && a.AppID == "" {
-		return "default", nil
-	}
-	if a.Role != "admin" {
-		return "readonly", nil
-	}
-	r, e := t.Rule(a.ID, true)
-	if e != nil {
-		return "", e
-	}
-	if r.Expires != 0 && r.Expires <= s.deps.Now().Unix() {
-		return "readonly", nil
-	}
-	return r.Profile, nil
-}
-
 type OperationAccess struct {
 	Direct            bool     `json:"direct"`
 	Review            bool     `json:"review"`
@@ -125,7 +97,8 @@ func (s AccountsService) OperationAccess(t ruleReader, a domain.Operator) (Opera
 	}
 	access.Review = rule.Profile != "default"
 	access.Direct = !access.Review && p == "default"
-	for _, k := range []string{"disable", "enable", "flag", "clear_flag", "appeal", "reject_appeal", "signout", "reset_password"} {
+	for _, rule := range accountActions {
+		k := rule.name
 		if permits(p, k) == nil {
 			access.Actions = append(access.Actions, k)
 			if access.Review && needsReview(k, 1) {
@@ -138,22 +111,6 @@ func (s AccountsService) OperationAccess(t ruleReader, a domain.Operator) (Opera
 	}
 	return access, nil
 }
-func permits(profile, action string) error {
-	switch profile {
-	case "default":
-		return nil
-	case "support":
-		if action == "appeal" || action == "reject_appeal" {
-			return nil
-		}
-	case "security":
-		if action == "flag" || action == "clear_flag" || action == "signout" || action == "disable" {
-			return nil
-		}
-	}
-	return domain.ErrForbidden
-}
-
 func DirectBanAllowed(t ruleReader) error {
 	r, e := t.Rule("", true)
 	if e != nil {
@@ -166,6 +123,9 @@ func DirectBanAllowed(t ruleReader) error {
 }
 
 func (s AccountsService) SubmitUsers(t submissionTx, a domain.Operator, app string, c UserCommand) (string, error) {
+	if _, ok := lookupAction(c.Action); !ok {
+		return "", domain.ErrInvalid
+	}
 	if e := t.LockOwners(); e != nil {
 		return "", e
 	}
@@ -182,12 +142,10 @@ func (s AccountsService) SubmitUsers(t submissionTx, a domain.Operator, app stri
 	if e = validateCommand(c, s.deps.Now()); e != nil {
 		return "", e
 	}
-	seen := map[string]bool{}
+	if !c.validReviewTargets(a.ID) {
+		return "", domain.ErrInvalid
+	}
 	for _, v := range c.Targets {
-		if !canonicalID(v.ID) || seen[v.ID] || v.ID == a.ID {
-			return "", domain.ErrInvalid
-		}
-		seen[v.ID] = true
 		u, err := t.User(v.ID, false)
 		if err != nil {
 			return "", err
@@ -200,34 +158,29 @@ func (s AccountsService) SubmitUsers(t submissionTx, a domain.Operator, app stri
 	w.Command = &c
 	return w.ID, saveJob(t, app, a.ID, "submit", c.Reason, &w)
 }
-func needsReview(action string, count int) bool {
-	switch action {
-	case "disable", "enable", "reset_password", "clear_flag":
-		return true
-	case "flag", "appeal", "reject_appeal", "signout":
-		return count > 1
-	}
-	return false
-}
 
-func (s AccountsService) makerAllowed(t managerReader, app string, w job, action string) error {
-	role, err := t.CurrentManager(w.Maker, w.Platform)
-	if errors.Is(err, domain.ErrNotFound) {
-		return domain.ErrForbidden
-	}
-	if err != nil {
-		return err
-	}
-	a := domain.Operator{ID: w.Maker, Role: role}
-	if !w.Platform {
-		a.AppID = app
-	}
-	return s.allowed(t, a, action)
+// The static shape is also checked when loading a stored approval. An expired
+// ban deadline does not corrupt history, but must be refused at execution.
+func (c UserCommand) validShape() bool {
+	_, known := lookupAction(c.Action)
+	return known && len(c.Targets) >= 1 && len(c.Targets) <= 50 && ValidReason(c.Reason) &&
+		(c.Until == 0 || c.Action == "disable" && c.Until > 0)
 }
 
 func validateCommand(c UserCommand, now time.Time) error {
-	if len(c.Targets) < 1 || len(c.Targets) > 50 || !ValidReason(c.Reason) || strings.TrimSpace(c.Action) == "" || c.Until != 0 && (c.Action != "disable" || c.Until <= now.Unix() || c.Until > now.AddDate(1, 0, 0).Unix()) {
+	if !c.validShape() || c.Until != 0 && (c.Until <= now.Unix() || c.Until > now.AddDate(1, 0, 0).Unix()) {
 		return domain.ErrInvalid
 	}
 	return nil
+}
+
+func (c UserCommand) validReviewTargets(maker string) bool {
+	seen := make(map[string]bool, len(c.Targets))
+	for _, target := range c.Targets {
+		if !canonicalID(target.ID) || target.ID == maker || seen[target.ID] || target.Epoch < 1 || target.Revision < 0 {
+			return false
+		}
+		seen[target.ID] = true
+	}
+	return true
 }

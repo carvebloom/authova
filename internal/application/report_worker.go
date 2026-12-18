@@ -45,7 +45,7 @@ func (s ReportingService) advanceReport(t ports.ReportBatchTx, scope domain.Scop
 	if w.Kind != domain.WorkExport || w.State != domain.Queued {
 		return domain.ErrUnavailable
 	}
-	if err = s.accounts.makerAllowed(t, scope.ID(), w, "work"); errors.Is(err, domain.ErrForbidden) {
+	if err = s.policy.makerAllowed(t, scope.ID(), w, "work"); errors.Is(err, domain.ErrForbidden) {
 		w.State = domain.Canceled
 		return saveJob(t, scope.ID(), "report-worker", "cancel", "manager access revoked", &w)
 	} else if err != nil {

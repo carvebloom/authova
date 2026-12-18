@@ -28,6 +28,9 @@ type AccountFact struct {
 	Disabled, MFA, Risk, Appeal bool
 }
 
+// WorkList fetches one extra row to detect the next page without a count.
+const WorkPageSize = 20
+
 type WorkFilter struct {
 	Before                string
 	Now                   int64

@@ -93,7 +93,7 @@ func (t *tx) WorkList(f ports.WorkFilter) ([]ports.Work, error) {
 		q += " AND id<?"
 		args = append(args, before)
 	}
-	rows, err := t.rows(q+" ORDER BY id DESC LIMIT 21", args...)
+	rows, err := t.rows(q+" ORDER BY id DESC LIMIT ?", append(args, ports.WorkPageSize+1)...)
 	if err != nil {
 		return nil, err
 	}

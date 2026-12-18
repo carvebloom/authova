@@ -35,7 +35,7 @@ function count(n: number) {
   return Number.isSafeInteger(n) && n >= 0
 }
 function text(v: string) {
-  return typeof v === 'string' && v.length > 0
+  return typeof v === 'string' && v.trim().length > 0
 }
 export function validJob(job: Job) {
   if (
@@ -45,7 +45,8 @@ export function validJob(job: Job) {
     !count(job.rows) ||
     !count(job.revision) ||
     job.revision === 0 ||
-    !count(job.expires)
+    !count(job.expires) ||
+    job.expires === 0
   )
     return false
   if (job.kind === 'review') {
@@ -56,15 +57,17 @@ export function validJob(job: Job) {
       isCommand(c.action) &&
       text(c.reason) &&
       count(c.until) &&
+      (c.until === 0 || c.action === 'disable') &&
       Array.isArray(c.targets) &&
       c.targets.length > 0 &&
       c.targets.length <= 50 &&
-      c.targets.every((row) => text(row?.id))
+      c.targets.every((row) => text(row?.id) && row.id !== job.maker) &&
+      new Set(c.targets.map((row) => row.id)).size === c.targets.length
     )
   }
   return (
     job.kind === 'export' &&
-    !job.command &&
+    job.command === undefined &&
     ['queued', 'paused', 'completed', 'canceled'].includes(job.state)
   )
 }
@@ -79,7 +82,8 @@ export async function listJobs(path: string, cursor: string, signal: AbortSignal
     typeof data.can_export !== 'boolean' ||
     !text(data.viewer) ||
     typeof data.next_cursor !== 'string' ||
-    (data.next_cursor && data.next_cursor === cursor)
+    (data.next_cursor &&
+      (data.next_cursor === cursor || data.next_cursor !== data.items.at(-1)?.id))
   )
     throw new Error('任务列表格式异常')
   return data
@@ -90,7 +94,8 @@ export async function currentReport(path: string, job: Job, signal: AbortSignal)
   if (signal.aborted) return
   if (
     !validJob(report) ||
-    report.id !== job.id ||
+    !sameJob(report, job) ||
+    report.rows !== job.rows ||
     report.revision !== job.revision ||
     report.state !== 'completed' ||
     report.kind !== 'export'
@@ -98,9 +103,29 @@ export async function currentReport(path: string, job: Job, signal: AbortSignal)
     throw new Error('报表状态已变更')
   return report
 }
+function sameJob(a: Job, b: Job) {
+  return (
+    a.id === b.id &&
+    a.maker === b.maker &&
+    a.kind === b.kind &&
+    a.expires === b.expires &&
+    a.from === b.from &&
+    a.to === b.to
+  )
+}
+
+const resultStates = {
+  approve: 'approved',
+  reject: 'rejected',
+  cancel: 'canceled',
+  pause: 'paused',
+  resume: 'queued',
+  export: 'queued',
+} as const satisfies Record<string, Job['state']>
+
 export async function changeJob(
   path: string,
-  intent: { action: string; job?: Job },
+  intent: { action: keyof typeof resultStates; job?: Job },
   days: number,
   reason: string,
 ) {
@@ -115,7 +140,10 @@ export async function changeJob(
   })
   if (
     !validJob(result) ||
-    (intent.job && (result.id !== intent.job.id || result.revision !== intent.job.revision + 1))
+    result.state !== resultStates[intent.action] ||
+    (intent.job
+      ? !sameJob(result, intent.job) || result.revision !== intent.job.revision + 1
+      : intent.action !== 'export' || result.kind !== 'export' || result.revision !== 1)
   )
     throw new ApiError({
       status: 0,

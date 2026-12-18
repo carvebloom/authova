@@ -9,7 +9,9 @@ MINIMUM = {
     "domain/work.go": {"ValidFor": 100, "Transition": 100},
     "application/app_management.go": {"authorize": 100},
     "application/report_batch.go": {"validateBatch": 100},
-    "application/governance.go": {"permits": 100, "needsReview": 100, "OperationAccess": 80},
+    "application/account_policy.go": {"permits": 100, "needsReview": 100, "lookupAction": 100},
+    "application/governance.go": {"OperationAccess": 80, "validShape": 100},
+    "application/jobs.go": {"matchesRecord": 100, "validPayload": 100, "accessibleBy": 100},
     "application/report_worker.go": {"accumulate": 100, "runBatch": 80},
 }
 

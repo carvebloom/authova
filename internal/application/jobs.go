@@ -54,10 +54,32 @@ func newJob(a domain.Operator, kind domain.WorkKind, state domain.WorkState, now
 }
 func readJob(raw ports.Work) (job, error) {
 	var w job
-	if json.Unmarshal(raw.Payload, &w) != nil || !w.State.ValidFor(w.Kind) || w.Maker == "" || w.ID != raw.ID || w.Revision != raw.Revision || w.State != raw.State || w.Kind != raw.Kind || w.Expires != raw.Expires || w.Kind == domain.WorkReview && w.Command == nil {
+	if json.Unmarshal(raw.Payload, &w) != nil || !w.matchesRecord(raw) || !w.validPayload() {
 		return job{}, domain.ErrUnavailable
 	}
 	return w, nil
+}
+
+func (w job) matchesRecord(r ports.Work) bool {
+	return w.ID != "" && w.ID == r.ID && w.Revision > 0 && w.Revision == r.Revision &&
+		w.State == r.State && w.Kind == r.Kind && w.Expires == r.Expires
+}
+
+func (w job) validPayload() bool {
+	if !w.State.ValidFor(w.Kind) || w.Maker == "" || w.Rows < 0 || w.Expires <= 0 {
+		return false
+	}
+	if w.Kind == domain.WorkExport {
+		return w.Command == nil
+	}
+	if w.Command == nil || !w.Command.validShape() {
+		return false
+	}
+	return w.Command.validReviewTargets(w.Maker)
+}
+
+func (w job) accessibleBy(a domain.Operator) bool {
+	return a.Role == "owner" || a.ID == w.Maker && w.Platform == (a.AppID == "")
 }
 
 type jobWriter interface {
@@ -107,19 +129,21 @@ func (s AccountsService) Jobs(t jobReader, a domain.Operator, cursor string) (Jo
 	if err != nil {
 		return page, err
 	}
-	for _, r := range rows[:min(len(rows), 20)] {
+	visible := rows[:min(len(rows), ports.WorkPageSize)]
+	page.Items = make([]JobInfo, 0, len(visible))
+	for _, r := range visible {
 		w, e := readJob(r)
 		if e != nil {
 			return page, e
 		}
-		if page.Owner || w.Maker == a.ID && w.Platform == (a.AppID == "") && (page.CanExport || w.Kind == domain.WorkReview) {
+		if w.accessibleBy(a) && (page.CanExport || w.Kind == domain.WorkReview) {
 			page.Items = append(page.Items, w.JobInfo)
 		} else {
 			return JobPage{}, domain.ErrUnavailable
 		}
 	}
-	if len(rows) > 20 {
-		page.Next = rows[19].ID
+	if len(rows) > ports.WorkPageSize {
+		page.Next = rows[ports.WorkPageSize-1].ID
 	}
 	return page, nil
 }
@@ -168,7 +192,7 @@ func (s AccountsService) ChangeJob(t decisionTx, a domain.Operator, app string, 
 	if w.Revision != c.Revision || w.Expires <= now.Unix() {
 		return zero, domain.ErrConflict
 	}
-	if a.Role != "owner" && (a.ID != w.Maker || w.Platform != (a.AppID == "")) {
+	if !w.accessibleBy(a) {
 		return zero, domain.ErrForbidden
 	}
 	next, err := w.State.Transition(c.Action)
@@ -217,7 +241,7 @@ func (s AccountsService) CompletedReport(t reportReader, a domain.Operator, id s
 	if err != nil {
 		return JobInfo{}, err
 	}
-	if w.Kind != domain.WorkExport || w.State != domain.Completed || w.Expires <= s.deps.Now().Unix() || a.Role != "owner" && (a.ID != w.Maker || w.Platform != (a.AppID == "")) {
+	if w.Kind != domain.WorkExport || w.State != domain.Completed || w.Expires <= s.deps.Now().Unix() || !w.accessibleBy(a) {
 		return JobInfo{}, domain.ErrNotFound
 	}
 	return w.JobInfo, nil

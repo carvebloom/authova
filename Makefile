@@ -105,4 +105,4 @@ quality-code: boundaries
 quality-coverage:
 	python3 -B scripts/quality/coverage.py
 benchmark:
-	go test -run '^$$' -bench '^(BenchmarkReportBatch|BenchmarkTokenProfileCPU)$$' -benchmem -count=3 -p=1 ./internal/application ./internal/protocol
+	go test -run '^$$' -bench '^(BenchmarkJobPage|BenchmarkReportBatch|BenchmarkTokenProfileCPU)$$' -benchmem -count=3 -p=1 ./internal/application ./internal/protocol
