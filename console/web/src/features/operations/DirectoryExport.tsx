@@ -2,6 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { listAccounts } from '../../api/accountQueries'
 import { Button } from '../../shared/components/Button'
 
+import { downloadReportCsv } from './reportCsv'
+
+type RegistrationCounts = {
+  total: number
+  disabled: number
+  mfa: number
+  flagged: number
+  appeals: number
+}
 type Filter = { path: string; status: string; from: string; to: string }
 // Only calendar days and counts enter the file, never identifiers or free text.
 export function DirectoryExport({ path, status, from, to }: Filter) {
@@ -15,7 +24,7 @@ export function DirectoryExport({ path, status, from, to }: Filter) {
     active.current = controller
     const signal = controller.signal
     let cursor = ''
-    const days = new Map<string, number[]>()
+    const days = new Map<string, RegistrationCounts>()
     const seen = new Set<string>()
     note('')
     show(0)
@@ -34,13 +43,13 @@ export function DirectoryExport({ path, status, from, to }: Filter) {
           seen.add(u.id)
           const date = new Date(Date.parse(u.created) + 8 * 3600000).toISOString().slice(0, 10)
           if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Error()
-          const totals = days.get(date) ?? [0, 0, 0, 0, 0]
-          days.set(
-            date,
-            totals.map(
-              (n, i) => n + Number([true, u.status === 'disabled', u.mfa, u.flag, u.appeal][i]),
-            ),
-          )
+          const totals = days.get(date) ?? { total: 0, disabled: 0, mfa: 0, flagged: 0, appeals: 0 }
+          totals.total++
+          if (u.status === 'disabled') totals.disabled++
+          if (u.mfa) totals.mfa++
+          if (u.flag) totals.flagged++
+          if (u.appeal) totals.appeals++
+          days.set(date, totals)
         }
         show(seen.size)
         cursor = page.next
@@ -57,16 +66,12 @@ export function DirectoryExport({ path, status, from, to }: Filter) {
       }
       const csv = [
         '注册日期 (UTC+8),账号数,已禁用,已绑定 MFA,已标记风险,待复核申诉',
-        ...[...days.keys()].sort().map((date) => [date, ...days.get(date)!].join(',')),
-      ].join('\r\n')
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
-      link.download = 'authova-registration-summary.csv'
-      try {
-        link.click()
-      } finally {
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-      }
+        ...[...days.keys()].sort().map((date) => {
+          const row = days.get(date)!
+          return [date, row.total, row.disabled, row.mfa, row.flagged, row.appeals].join(',')
+        }),
+      ]
+      downloadReportCsv('authova-registration-summary.csv', csv)
       note('已按注册日期汇总 ' + seen.size + ' 人，文件不含个人标识。')
     } catch {
       if (!signal.aborted) note('读取失败或记录重复，未生成文件。请刷新后再试。')

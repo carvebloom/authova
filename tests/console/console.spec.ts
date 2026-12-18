@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 // Exercise the compiled SPA without a listener, credentials or upstream services.
@@ -368,9 +369,20 @@ for (const width of [375, 1280])
       await page.getByText("导出每日 CSV").click();
       const csv = await file;
       expect(csv.suggestedFilename()).toMatch(/^authova-.*\.csv$/);
+      const lines = (await readFile(await csv.path(), "utf8")).split("\r\n");
+      expect(lines).toHaveLength(91);
+      expect(lines[0]).toBe("\uFEFF日期 UTC+8,新增用户,登录用户,成功会话,密码验证失败");
+      expect(lines[90]).toBe("2026-12-16,48,167,274,9");
       await csv.delete();
       await page.goto(origin + "/#/apps/one/users");
       await page.getByText("筛选与批量管理").click();
+      const summary = page.waitForEvent("download");
+      await page.getByText("导出筛选汇总 CSV").click();
+      const directory = await summary;
+      expect(await readFile(await directory.path(), "utf8")).toBe(
+        "\uFEFF注册日期 (UTC+8),账号数,已禁用,已绑定 MFA,已标记风险,待复核申诉\r\n2026-12-02,1,0,0,0,0",
+      );
+      await directory.delete();
       await page.getByLabel("选择 staff-1").check();
       await expect(
         page.getByRole("button", { name: "强制全部下线", exact: true }),

@@ -78,7 +78,13 @@ export async function directory(signal: AbortSignal) {
     if (
       !Array.isArray(page?.items) ||
       page.items.length > 100 ||
-      page.items.some((a) => typeof a?.id !== 'string' || !a.id || typeof a.name !== 'string') ||
+      page.items.some(
+        (a) =>
+          typeof a?.id !== 'string' ||
+          !a.id ||
+          typeof a.name !== 'string' ||
+          (a.slug !== undefined && typeof a.slug !== 'string'),
+      ) ||
       (page.next_cursor != null && typeof page.next_cursor !== 'string')
     )
       throw Error('应用目录异常')

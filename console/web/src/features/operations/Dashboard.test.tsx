@@ -43,6 +43,7 @@ it('统计不完整时列出失败应用，保留已核实结果', async () => {
   renderWithSession(<Dashboard />, makeSession(), ['/dashboard'])
   expect(await screen.findByRole('alert')).toHaveTextContent(/未计入.*B/)
   expect(screen.getByText('55')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '导出每日 CSV' })).toBeDisabled()
   expect(screen.getByText('20.0%')).toBeInTheDocument()
 })
 it('拒绝目录游标重复，停止进一步翻页', async () => {
@@ -93,6 +94,7 @@ it('500 应用分 25 批读取，排行每页十项，搜索不改变统计范�
   })
   renderWithSession(<Dashboard />, makeSession(), ['/dashboard'])
   expect(await screen.findByText('27500', {}, { timeout: 3000 })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '导出每日 CSV' })).toBeEnabled()
   expect(batches).toBe(25)
   expect(calls).toHaveLength(30)
   expect(screen.getAllByRole('link')).toHaveLength(10)
@@ -102,4 +104,40 @@ it('500 应用分 25 批读取，排行每页十项，搜索不改变统计范�
   expect(screen.getAllByRole('option', { name: /应用499/ })).toHaveLength(1)
   expect(screen.getByText('27500')).toBeInTheDocument()
   expect(calls).toHaveLength(30)
+})
+
+it('刷新被拒后清除旧目录和报表，重试期间也不恢复旧选项', async () => {
+  let revoked = false
+  stubFetch((c) => {
+    if (c.url.includes('/operations')) return revoked ? jsonResponse({}, 403) : jsonResponse(sample)
+    return jsonResponse({ items: [{ id: 'one', name: '受限应用' }] })
+  })
+  renderWithSession(<Dashboard />, makeSession(), ['/dashboard'])
+  await screen.findByText('55')
+  expect(screen.getByRole('option', { name: /受限应用/ })).toBeInTheDocument()
+  revoked = true
+  fireEvent.click(screen.getByRole('button', { name: /刷新/ }))
+  await screen.findByRole('alert')
+  expect(screen.queryByText('55')).not.toBeInTheDocument()
+  expect(screen.queryByRole('option', { name: /受限应用/ })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(screen.queryByRole('option', { name: /受限应用/ })).not.toBeInTheDocument()
+  await screen.findByRole('alert')
+})
+
+it('一份报表含无效日期行时仍展示同批其他应用，禁止导出不完整数据', async () => {
+  stubFetch((c) =>
+    c.url.includes('/dashboard/summary')
+      ? jsonResponse({ one: { ...sample, days: [null, ...sample.days.slice(1)] }, two: sample })
+      : jsonResponse({
+          items: [
+            { id: 'one', name: '甲' },
+            { id: 'two', name: '乙' },
+          ],
+        }),
+  )
+  renderWithSession(<Dashboard />, makeSession(), ['/dashboard'])
+  expect(await screen.findByRole('alert')).toHaveTextContent(/未计入.*甲/)
+  expect(screen.getByText('55')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '导出每日 CSV' })).toBeDisabled()
 })

@@ -1,3 +1,4 @@
+import { downloadReportCsv } from './reportCsv'
 import { currentReport, type Job } from '../../api/reportJobs'
 export async function downloadCurrent(path: string, job: Job, signal: AbortSignal) {
   const report = await currentReport(path, job, signal)
@@ -17,12 +18,5 @@ function download(job: Job) {
     lines.push([day, ...values].join(','))
   }
   if (total !== job.rows) throw new Error('报表不完整')
-  const link = document.createElement('a')
-  const url = URL.createObjectURL(
-    new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }),
-  )
-  link.href = url
-  link.download = 'authova-registration.csv'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadReportCsv('authova-registration.csv', lines)
 }

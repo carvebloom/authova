@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { directory, reports, type Row, type Report } from '../../api/dashboard'
 import { useAsync } from '../../shared/hooks/useAsync'
@@ -6,17 +6,17 @@ import { Button } from '../../shared/components/Button'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { Loading } from '../../shared/components/States'
 import { auditActionLabel } from '../audit/auditLabels'
+import { DashboardTrend } from './DashboardTrend'
 
-const metrics = { new: '新增用户', active: '登录用户', logins: '登录成功', failed: '密码验证失败' }
-type Metric = keyof typeof metrics
+const reportingDay = () => Math.floor((Date.now() + 8 * 3600000) / 86400000)
 export function Dashboard() {
   const [id, select] = useState('')
   const [days, range] = useState(7)
   const [search, setSearch] = useState('')
-  const day = () => Math.floor((Date.now() + 8 * 3600000) / 86400000)
-  const [date, setDate] = useState(day)
+
+  const [date, setDate] = useState(reportingDay)
   useEffect(() => {
-    const check = () => setDate(day())
+    const check = () => setDate(reportingDay())
     const timer = window.setInterval(check, 60000)
     document.addEventListener('visibilitychange', check)
     return () => {
@@ -33,7 +33,8 @@ export function Dashboard() {
       ...(await reports(selected, days, signal)),
     }
   })
-  const apps = data.data?.apps ?? []
+  // A failed refresh must not retain names from a previous authorization.
+  const apps = data.error || data.refreshing ? [] : (data.data?.apps ?? [])
   const query = search.trim().toLowerCase()
   const options = apps.filter(
     (a) => a.id === id || [a.name, a.slug, a.id].some((v) => v?.toLowerCase().includes(query)),
@@ -104,11 +105,11 @@ export function Dashboard() {
             <p className="ops-warning" role="alert">
               统计不完整，{data.data.unavailable.length} 个应用未计入 ·{' '}
               {data.data.unavailable.slice(0, 5).join('、')}
-              {data.data.unavailable.length > 5 ? ' 等' : ''}
+              {data.data.unavailable.length > 5 ? ' 等' : ''}。数据补齐后可导出。
             </p>
           )}
           {rows.length ? (
-            <Summary key={id + days} rows={rows} />
+            <Summary key={id + days} rows={rows} complete={!data.data?.unavailable.length} />
           ) : (
             <p>
               {apps.length ? '暂无可核实的数据' : '还没有应用。'}{' '}
@@ -122,14 +123,7 @@ export function Dashboard() {
     </section>
   )
 }
-function Summary({ rows }: { rows: Row[] }) {
-  const [page, setPage] = useState(0)
-  const ranked = rows
-    .map((row) => ({ ...row, added: growth(row.report) }))
-    .sort((a, b) => b.added - a.added)
-  const lastPage = Math.ceil(rows.length / 10) - 1
-  const current = Math.min(page, lastPage)
-  const [metric, choose] = useState<Metric>('new')
+function Summary({ rows, complete }: { rows: Row[]; complete: boolean }) {
   const sum = (f: (r: Report) => number) => rows.reduce((n, x) => n + f(x.report), 0)
   const series = rows[0]!.report.days.map((d, i) => ({
     date: d.date,
@@ -139,28 +133,15 @@ function Summary({ rows }: { rows: Row[] }) {
     failed: sum((r) => r.days[i]!.failed),
     verified: sum((r) => r.days[i]!.verified),
   }))
-  const verified = sum((r) => r.days.reduce((n, d) => n + d.verified, 0)),
-    attempts = verified + sum((r) => r.days.reduce((n, d) => n + d.failed, 0))
+  const verified = series.reduce((n, d) => n + d.verified, 0)
+  const attempts = verified + series.reduce((n, d) => n + d.failed, 0)
   const today = series[series.length - 1]!
-  const [focus, setFocus] = useState(series.length - 1)
-  const max = Math.max(1, ...series.map((d) => d[metric]))
   const active = sum((r) => r.active)
   const rate = active ? ((100 * sum((r) => r.mfa)) / active).toFixed(1) + '%' : '—'
   const recent = rows
     .flatMap(({ app, report }) => report.recent.map((line) => ({ app, line })))
-    .sort((a, b) => b.line.localeCompare(a.line))
+    .sort((a, b) => b.line.slice(0, 16).localeCompare(a.line.slice(0, 16)))
     .slice(0, 6)
-  function download() {
-    const csv = [
-      '日期 UTC+8,新增用户,登录用户,成功会话,密码验证失败',
-      ...series.map((d) => [d.date, d.new, d.active, d.logins, d.failed].join(',')),
-    ].join('\r\n')
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
-    link.download = 'authova-' + series[0]!.date + '-' + today.date + '.csv'
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-  }
   return (
     <>
       <div className="ops-metrics">
@@ -179,54 +160,7 @@ function Summary({ rows }: { rows: Row[] }) {
         ))}
       </div>
       <div className="ops-grid">
-        <section className="panel">
-          <div className="page-head">
-            <h2 className="section-title">用户趋势</h2>
-            <Button size="sm" onClick={download}>
-              导出每日 CSV
-            </Button>
-          </div>
-          <div className="ops-controls">
-            {(Object.keys(metrics) as Metric[]).map((k) => (
-              <Button
-                size="sm"
-                key={k}
-                aria-pressed={metric === k}
-                variant={metric === k ? 'primary' : 'secondary'}
-                onClick={() => choose(k)}
-              >
-                {metrics[k]}
-              </Button>
-            ))}
-          </div>
-          <p aria-live="polite">
-            {series[focus]!.date} · {metrics[metric]} <strong>{series[focus]![metric]}</strong>
-          </p>
-          <div className="ops-chart" aria-label={metrics[metric]}>
-            {series.map((d, i) => (
-              <button
-                type="button"
-                key={d.date}
-                aria-label={d.date + ' ' + metrics[metric] + ' ' + d[metric]}
-                aria-pressed={focus === i}
-                onFocus={() => setFocus(i)}
-                onMouseEnter={() => setFocus(i)}
-                onClick={() => setFocus(i)}
-              >
-                <i style={{ height: (d[metric] / max) * 100 + '%' }} />
-              </button>
-            ))}
-          </div>
-          <div className="ops-axis">
-            <span>{series[0]!.date}</span>
-            <span>峰值 {max === 1 && !series.some((d) => d[metric]) ? 0 : max}</span>
-            <span>{today.date}</span>
-          </div>
-          <p className="form-help">
-            登录按创建会话计，各应用内按日去重。密码成功率仅按启用采集后留存的验证事件计算，不含后续
-            MFA。失败次数为已记录值。
-          </p>
-        </section>
+        <DashboardTrend series={series} complete={complete} />
         <section className="panel">
           <h2 className="section-title">安全与活跃</h2>
           {[
@@ -256,32 +190,7 @@ function Summary({ rows }: { rows: Row[] }) {
             )}
           </div>
         </section>
-        <section className="panel">
-          <h2 className="section-title">应用排行 · 周期新增</h2>
-          {ranked.slice(current * 10, current * 10 + 10).map(({ app, report: r, added }) => (
-            <div className="ops-line" key={app.id}>
-              <Link className="table-link" to={'/apps/' + app.id + '/users'}>
-                {app.name}
-              </Link>
-              <span>
-                新增 {added} · 今登录 {r.dau} · 待复核 {r.appeals}
-              </span>
-            </div>
-          ))}
-          {lastPage > 0 && (
-            <nav className="ops-controls" aria-label="应用排行翻页">
-              <Button disabled={!current} onClick={() => setPage(current - 1)}>
-                上一页
-              </Button>
-              <span aria-live="polite">
-                {current + 1} / {lastPage + 1}
-              </span>
-              <Button disabled={current === lastPage} onClick={() => setPage(current + 1)}>
-                下一页
-              </Button>
-            </nav>
-          )}
-        </section>
+        <AppRanking rows={rows} />
         <section className="panel">
           <h2 className="section-title">最近动态</h2>
           {!recent.length && <p>本周期暂无记录</p>}
@@ -296,6 +205,46 @@ function Summary({ rows }: { rows: Row[] }) {
         </section>
       </div>
     </>
+  )
+}
+const pageSize = 10
+function AppRanking({ rows }: { rows: Row[] }) {
+  const [page, setPage] = useState(0)
+  const ranked = useMemo(
+    () =>
+      rows.map((row) => ({ ...row, added: growth(row.report) })).sort((a, b) => b.added - a.added),
+    [rows],
+  )
+  const lastPage = Math.ceil(rows.length / pageSize) - 1
+  const current = Math.min(page, lastPage)
+  const start = current * pageSize
+  return (
+    <section className="panel">
+      <h2 className="section-title">应用排行 · 周期新增</h2>
+      {ranked.slice(start, start + pageSize).map(({ app, report: r, added }) => (
+        <div className="ops-line" key={app.id}>
+          <Link className="table-link" to={'/apps/' + app.id + '/users'}>
+            {app.name}
+          </Link>
+          <span>
+            新增 {added} · 今登录 {r.dau} · 待复核 {r.appeals}
+          </span>
+        </div>
+      ))}
+      {lastPage > 0 && (
+        <nav className="ops-controls" aria-label="应用排行翻页">
+          <Button disabled={!current} onClick={() => setPage(current - 1)}>
+            上一页
+          </Button>
+          <span aria-live="polite">
+            {current + 1} / {lastPage + 1}
+          </span>
+          <Button disabled={current === lastPage} onClick={() => setPage(current + 1)}>
+            下一页
+          </Button>
+        </nav>
+      )}
+    </section>
   )
 }
 function growth(r: Report) {
