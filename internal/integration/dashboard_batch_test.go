@@ -112,5 +112,11 @@ func TestSyntheticDirectoryProjection(t *testing.T) {
 			t.Fatal("summary mismatch")
 		}
 		t.Logf("capacity summary90d=%s", time.Since(start))
+		if os.Getenv("AUTHOVA_TEST_DIRECTORY_LOAD") == "120s" {
+			if count != 100000 {
+				t.Fatal("load requires 100000 synthetic accounts")
+			}
+			exerciseDirectoryLoad(t, f, scope, count, 120*time.Second)
+		}
 	})
 }

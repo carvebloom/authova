@@ -298,3 +298,14 @@ is not DB, test-level-skip-free or full-CI qualification. See the scope in the
 `TestSyntheticDirectoryProjection` 默认分两次装入共 501 个合成账号，核对游标顺序、总数与报表渠道。仅在已按上述流程准备的独立、可销毁 MySQL 和 Valkey 夹具上，可设置 `AUTHOVA_TEST_DIRECTORY_SCALE=100000` 运行该用例。单独运行后应更换全新夹具再跑完整矩阵。不要对开发演示库或共享库运行造数。实测范围见 [子系统检查](docs/subsystem-review.md)。
 
 GitHub Actions 将 `make quality-coverage` 纳入静态和单元检查，并在 MySQL 作业运行 `make coverage-integration TEST_DATABASE_DIALECT=mysql`。本地覆盖率和托管作业的执行结果分别记录。
+
+#### 持续并发读写（手动选用）
+
+在全新测试专用 MySQL 和 Valkey 上完成前述初始化，确认测试 DSN、授权范围与清理责任后，执行以下单项测试。缺少夹具时的跳过不算通过。
+
+```sh
+AUTHOVA_TEST_DIRECTORY_SCALE=100000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
+  go test -race -count=1 -p 1 -v -run '^TestSyntheticDirectoryProjection$' ./internal/integration
+```
+
+该用例遍历全部账号后，以 8 个独立写入任务分别翻转一个合成账号的风险标记，另用 4 个任务并发读取同一应用 90 天的概览。每个写入任务每 10 ms 至多启动一次事务，每个读取任务每 100 ms 至多一次。各任务串行等待自己的上一笔事务完成，落后时允许丢弃时钟节拍。延迟包含连接池等待及事务提交，不含等待节拍的时间。失败后取消同组任务，全部退出后按逐账号写入次数的奇偶性核对最终风险计数。默认矩阵不启用这段两分钟的负载。
