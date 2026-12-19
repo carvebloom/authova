@@ -78,7 +78,7 @@ func Generation(v int64) predicate.RefreshToken {
 }
 
 // Used applies equality check predicate on the "used" field. It's identical to UsedEQ.
-func Used(v int16) predicate.RefreshToken {
+func Used(v int8) predicate.RefreshToken {
 	return predicate.RefreshToken(sql.FieldEQ(FieldUsed, v))
 }
 
@@ -263,42 +263,42 @@ func GenerationLTE(v int64) predicate.RefreshToken {
 }
 
 // UsedEQ applies the EQ predicate on the "used" field.
-func UsedEQ(v int16) predicate.RefreshToken {
+func UsedEQ(v int8) predicate.RefreshToken {
 	return predicate.RefreshToken(sql.FieldEQ(FieldUsed, v))
 }
 
 // UsedNEQ applies the NEQ predicate on the "used" field.
-func UsedNEQ(v int16) predicate.RefreshToken {
+func UsedNEQ(v int8) predicate.RefreshToken {
 	return predicate.RefreshToken(sql.FieldNEQ(FieldUsed, v))
 }
 
 // UsedIn applies the In predicate on the "used" field.
-func UsedIn(vs ...int16) predicate.RefreshToken {
+func UsedIn(vs ...int8) predicate.RefreshToken {
 	return predicate.RefreshToken(sql.FieldIn(FieldUsed, vs...))
 }
 
 // UsedNotIn applies the NotIn predicate on the "used" field.
-func UsedNotIn(vs ...int16) predicate.RefreshToken {
+func UsedNotIn(vs ...int8) predicate.RefreshToken {
 	return predicate.RefreshToken(sql.FieldNotIn(FieldUsed, vs...))
 }
 
 // UsedGT applies the GT predicate on the "used" field.
-func UsedGT(v int16) predicate.RefreshToken {
+func UsedGT(v int8) predicate.RefreshToken {
 	return predicate.RefreshToken(sql.FieldGT(FieldUsed, v))
 }
 
 // UsedGTE applies the GTE predicate on the "used" field.
-func UsedGTE(v int16) predicate.RefreshToken {
+func UsedGTE(v int8) predicate.RefreshToken {
 	return predicate.RefreshToken(sql.FieldGTE(FieldUsed, v))
 }
 
 // UsedLT applies the LT predicate on the "used" field.
-func UsedLT(v int16) predicate.RefreshToken {
+func UsedLT(v int8) predicate.RefreshToken {
 	return predicate.RefreshToken(sql.FieldLT(FieldUsed, v))
 }
 
 // UsedLTE applies the LTE predicate on the "used" field.
-func UsedLTE(v int16) predicate.RefreshToken {
+func UsedLTE(v int8) predicate.RefreshToken {
 	return predicate.RefreshToken(sql.FieldLTE(FieldUsed, v))
 }
 

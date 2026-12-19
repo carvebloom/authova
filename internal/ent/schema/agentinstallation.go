@@ -26,5 +26,5 @@ func (AgentInstallation) Annotations() []schema.Annotation {
 }
 
 func (AgentInstallation) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("app_id", "agent_id", "id").StorageKey("agent_installations_agent"), index.Fields("app_id", "tenant_id", "id").StorageKey("agent_installations_tenant"), index.Fields("app_id", "user_id", "id").StorageKey("agent_installations_user")}
+	return []ent.Index{index.Fields("app_id", "expires_at").StorageKey("idx_agent_installations_expiry"), index.Fields("app_id", "agent_id", "id").StorageKey("agent_installations_agent"), index.Fields("app_id", "tenant_id", "id").StorageKey("agent_installations_tenant"), index.Fields("app_id", "user_id", "id").StorageKey("agent_installations_user")}
 }

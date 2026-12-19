@@ -35,7 +35,7 @@ func (_c *ManagementSessionCreate) SetExpiresAt(v int64) *ManagementSessionCreat
 }
 
 // SetRevoked sets the "revoked" field.
-func (_c *ManagementSessionCreate) SetRevoked(v int16) *ManagementSessionCreate {
+func (_c *ManagementSessionCreate) SetRevoked(v int8) *ManagementSessionCreate {
 	_c.mutation.SetRevoked(v)
 	return _c
 }
@@ -153,7 +153,7 @@ func (_c *ManagementSessionCreate) createSpec() (*ManagementSession, *sqlgraph.C
 		_node.ExpiresAt = value
 	}
 	if value, ok := _c.mutation.Revoked(); ok {
-		_spec.SetField(managementsession.FieldRevoked, field.TypeInt16, value)
+		_spec.SetField(managementsession.FieldRevoked, field.TypeInt8, value)
 		_node.Revoked = value
 	}
 	if value, ok := _c.mutation.Payload(); ok {
@@ -243,7 +243,7 @@ func (u *ManagementSessionUpsert) AddExpiresAt(v int64) *ManagementSessionUpsert
 }
 
 // SetRevoked sets the "revoked" field.
-func (u *ManagementSessionUpsert) SetRevoked(v int16) *ManagementSessionUpsert {
+func (u *ManagementSessionUpsert) SetRevoked(v int8) *ManagementSessionUpsert {
 	u.Set(managementsession.FieldRevoked, v)
 	return u
 }
@@ -255,7 +255,7 @@ func (u *ManagementSessionUpsert) UpdateRevoked() *ManagementSessionUpsert {
 }
 
 // AddRevoked adds v to the "revoked" field.
-func (u *ManagementSessionUpsert) AddRevoked(v int16) *ManagementSessionUpsert {
+func (u *ManagementSessionUpsert) AddRevoked(v int8) *ManagementSessionUpsert {
 	u.Add(managementsession.FieldRevoked, v)
 	return u
 }
@@ -356,14 +356,14 @@ func (u *ManagementSessionUpsertOne) UpdateExpiresAt() *ManagementSessionUpsertO
 }
 
 // SetRevoked sets the "revoked" field.
-func (u *ManagementSessionUpsertOne) SetRevoked(v int16) *ManagementSessionUpsertOne {
+func (u *ManagementSessionUpsertOne) SetRevoked(v int8) *ManagementSessionUpsertOne {
 	return u.Update(func(s *ManagementSessionUpsert) {
 		s.SetRevoked(v)
 	})
 }
 
 // AddRevoked adds v to the "revoked" field.
-func (u *ManagementSessionUpsertOne) AddRevoked(v int16) *ManagementSessionUpsertOne {
+func (u *ManagementSessionUpsertOne) AddRevoked(v int8) *ManagementSessionUpsertOne {
 	return u.Update(func(s *ManagementSessionUpsert) {
 		s.AddRevoked(v)
 	})
@@ -640,14 +640,14 @@ func (u *ManagementSessionUpsertBulk) UpdateExpiresAt() *ManagementSessionUpsert
 }
 
 // SetRevoked sets the "revoked" field.
-func (u *ManagementSessionUpsertBulk) SetRevoked(v int16) *ManagementSessionUpsertBulk {
+func (u *ManagementSessionUpsertBulk) SetRevoked(v int8) *ManagementSessionUpsertBulk {
 	return u.Update(func(s *ManagementSessionUpsert) {
 		s.SetRevoked(v)
 	})
 }
 
 // AddRevoked adds v to the "revoked" field.
-func (u *ManagementSessionUpsertBulk) AddRevoked(v int16) *ManagementSessionUpsertBulk {
+func (u *ManagementSessionUpsertBulk) AddRevoked(v int8) *ManagementSessionUpsertBulk {
 	return u.Update(func(s *ManagementSessionUpsert) {
 		s.AddRevoked(v)
 	})

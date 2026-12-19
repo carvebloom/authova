@@ -34,3 +34,20 @@ The completed Ent-to-Atlas planning graph composes generated field/index metadat
 with explicit compound PK/FK/check/special-index definitions. Use the review-only
 `schema-plan` command, not the unextended Ent table slice or Schema.Create.
 See SCHEMA-PLANNING.md for generation, review and verification.
+
+## MySQL v7 conventions
+
+Keep lookup keys, expiry, status, counters and relationship columns typed.
+Use app-scoped foreign keys and explicit names. A digest is still linkable
+metadata. Keep it out of logs, together with identities and sealed payloads.
+Private entity content stays in the versioned codec with its original AAD.
+A byte column alone cannot establish encryption. A new query projection needs
+a purpose, minimal fields, same-transaction updates and a consistency check.
+
+Use BIGINT Unix seconds for ordinary timestamps. Only the scheduling columns
+`operation_work.served_at_us`, `outbox_dispatch.last_dispatch_at_us` and
+`outbox_dispatch.next_dispatch_at_us` in migration 007 are renamed from their
+original microsecond fields, preserving values verbatim. Use TINYINT and an
+explicit 0/1 check for binary flags. The outbox completion field has three
+states. Application expiry scans lead with (app_id, expires_at), platform scans
+with expires_at. Keep the selected index and locking predicate under test.

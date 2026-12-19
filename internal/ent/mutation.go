@@ -101,8 +101,8 @@ type AccessTokenMutation struct {
 	family_id     *string
 	expires_at    *int64
 	addexpires_at *int64
-	revoked       *int16
-	addrevoked    *int16
+	revoked       *int8
+	addrevoked    *int8
 	payload       *[]byte
 	clearedFields map[string]struct{}
 	done          bool
@@ -490,13 +490,13 @@ func (m *AccessTokenMutation) ResetExpiresAt() {
 }
 
 // SetRevoked sets the "revoked" field.
-func (m *AccessTokenMutation) SetRevoked(i int16) {
+func (m *AccessTokenMutation) SetRevoked(i int8) {
 	m.revoked = &i
 	m.addrevoked = nil
 }
 
 // Revoked returns the value of the "revoked" field in the mutation.
-func (m *AccessTokenMutation) Revoked() (r int16, exists bool) {
+func (m *AccessTokenMutation) Revoked() (r int8, exists bool) {
 	v := m.revoked
 	if v == nil {
 		return
@@ -507,7 +507,7 @@ func (m *AccessTokenMutation) Revoked() (r int16, exists bool) {
 // OldRevoked returns the old "revoked" field's value of the AccessToken entity.
 // If the AccessToken object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AccessTokenMutation) OldRevoked(ctx context.Context) (v int16, err error) {
+func (m *AccessTokenMutation) OldRevoked(ctx context.Context) (v int8, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldRevoked is only allowed on UpdateOne operations")
 	}
@@ -522,7 +522,7 @@ func (m *AccessTokenMutation) OldRevoked(ctx context.Context) (v int16, err erro
 }
 
 // AddRevoked adds i to the "revoked" field.
-func (m *AccessTokenMutation) AddRevoked(i int16) {
+func (m *AccessTokenMutation) AddRevoked(i int8) {
 	if m.addrevoked != nil {
 		*m.addrevoked += i
 	} else {
@@ -531,7 +531,7 @@ func (m *AccessTokenMutation) AddRevoked(i int16) {
 }
 
 // AddedRevoked returns the value that was added to the "revoked" field in this mutation.
-func (m *AccessTokenMutation) AddedRevoked() (r int16, exists bool) {
+func (m *AccessTokenMutation) AddedRevoked() (r int8, exists bool) {
 	v := m.addrevoked
 	if v == nil {
 		return
@@ -741,7 +741,7 @@ func (m *AccessTokenMutation) SetField(name string, value ent.Value) error {
 		m.SetExpiresAt(v)
 		return nil
 	case accesstoken.FieldRevoked:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -797,7 +797,7 @@ func (m *AccessTokenMutation) AddField(name string, value ent.Value) error {
 		m.AddExpiresAt(v)
 		return nil
 	case accesstoken.FieldRevoked:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -4433,8 +4433,8 @@ type AppMutation struct {
 	addconfig_version     *int64
 	created_at            *int64
 	addcreated_at         *int64
-	require_mfa           *int16
-	addrequire_mfa        *int16
+	require_mfa           *int8
+	addrequire_mfa        *int8
 	issuer                *string
 	authentication_policy *string
 	key_epoch             *int64
@@ -4807,13 +4807,13 @@ func (m *AppMutation) ResetCreatedAt() {
 }
 
 // SetRequireMfa sets the "require_mfa" field.
-func (m *AppMutation) SetRequireMfa(i int16) {
+func (m *AppMutation) SetRequireMfa(i int8) {
 	m.require_mfa = &i
 	m.addrequire_mfa = nil
 }
 
 // RequireMfa returns the value of the "require_mfa" field in the mutation.
-func (m *AppMutation) RequireMfa() (r int16, exists bool) {
+func (m *AppMutation) RequireMfa() (r int8, exists bool) {
 	v := m.require_mfa
 	if v == nil {
 		return
@@ -4824,7 +4824,7 @@ func (m *AppMutation) RequireMfa() (r int16, exists bool) {
 // OldRequireMfa returns the old "require_mfa" field's value of the App entity.
 // If the App object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AppMutation) OldRequireMfa(ctx context.Context) (v int16, err error) {
+func (m *AppMutation) OldRequireMfa(ctx context.Context) (v int8, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldRequireMfa is only allowed on UpdateOne operations")
 	}
@@ -4839,7 +4839,7 @@ func (m *AppMutation) OldRequireMfa(ctx context.Context) (v int16, err error) {
 }
 
 // AddRequireMfa adds i to the "require_mfa" field.
-func (m *AppMutation) AddRequireMfa(i int16) {
+func (m *AppMutation) AddRequireMfa(i int8) {
 	if m.addrequire_mfa != nil {
 		*m.addrequire_mfa += i
 	} else {
@@ -4848,7 +4848,7 @@ func (m *AppMutation) AddRequireMfa(i int16) {
 }
 
 // AddedRequireMfa returns the value that was added to the "require_mfa" field in this mutation.
-func (m *AppMutation) AddedRequireMfa() (r int16, exists bool) {
+func (m *AppMutation) AddedRequireMfa() (r int8, exists bool) {
 	v := m.addrequire_mfa
 	if v == nil {
 		return
@@ -5207,7 +5207,7 @@ func (m *AppMutation) SetField(name string, value ent.Value) error {
 		m.SetCreatedAt(v)
 		return nil
 	case app.FieldRequireMfa:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -5301,7 +5301,7 @@ func (m *AppMutation) AddField(name string, value ent.Value) error {
 		m.AddCreatedAt(v)
 		return nil
 	case app.FieldRequireMfa:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -6074,8 +6074,8 @@ type AuthorizationCodeMutation struct {
 	flow_id       *string
 	expires_at    *int64
 	addexpires_at *int64
-	used          *int16
-	addused       *int16
+	used          *int8
+	addused       *int8
 	clearedFields map[string]struct{}
 	done          bool
 	oldValue      func(context.Context) (*AuthorizationCode, error)
@@ -6315,13 +6315,13 @@ func (m *AuthorizationCodeMutation) ResetExpiresAt() {
 }
 
 // SetUsed sets the "used" field.
-func (m *AuthorizationCodeMutation) SetUsed(i int16) {
+func (m *AuthorizationCodeMutation) SetUsed(i int8) {
 	m.used = &i
 	m.addused = nil
 }
 
 // Used returns the value of the "used" field in the mutation.
-func (m *AuthorizationCodeMutation) Used() (r int16, exists bool) {
+func (m *AuthorizationCodeMutation) Used() (r int8, exists bool) {
 	v := m.used
 	if v == nil {
 		return
@@ -6332,7 +6332,7 @@ func (m *AuthorizationCodeMutation) Used() (r int16, exists bool) {
 // OldUsed returns the old "used" field's value of the AuthorizationCode entity.
 // If the AuthorizationCode object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AuthorizationCodeMutation) OldUsed(ctx context.Context) (v int16, err error) {
+func (m *AuthorizationCodeMutation) OldUsed(ctx context.Context) (v int8, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldUsed is only allowed on UpdateOne operations")
 	}
@@ -6347,7 +6347,7 @@ func (m *AuthorizationCodeMutation) OldUsed(ctx context.Context) (v int16, err e
 }
 
 // AddUsed adds i to the "used" field.
-func (m *AuthorizationCodeMutation) AddUsed(i int16) {
+func (m *AuthorizationCodeMutation) AddUsed(i int8) {
 	if m.addused != nil {
 		*m.addused += i
 	} else {
@@ -6356,7 +6356,7 @@ func (m *AuthorizationCodeMutation) AddUsed(i int16) {
 }
 
 // AddedUsed returns the value that was added to the "used" field in this mutation.
-func (m *AuthorizationCodeMutation) AddedUsed() (r int16, exists bool) {
+func (m *AuthorizationCodeMutation) AddedUsed() (r int8, exists bool) {
 	v := m.addused
 	if v == nil {
 		return
@@ -6481,7 +6481,7 @@ func (m *AuthorizationCodeMutation) SetField(name string, value ent.Value) error
 		m.SetExpiresAt(v)
 		return nil
 	case authorizationcode.FieldUsed:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -6530,7 +6530,7 @@ func (m *AuthorizationCodeMutation) AddField(name string, value ent.Value) error
 		m.AddExpiresAt(v)
 		return nil
 	case authorizationcode.FieldUsed:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -9492,8 +9492,8 @@ type ManagementSessionMutation struct {
 	operator_id   *string
 	expires_at    *int64
 	addexpires_at *int64
-	revoked       *int16
-	addrevoked    *int16
+	revoked       *int8
+	addrevoked    *int8
 	payload       *[]byte
 	clearedFields map[string]struct{}
 	done          bool
@@ -9698,13 +9698,13 @@ func (m *ManagementSessionMutation) ResetExpiresAt() {
 }
 
 // SetRevoked sets the "revoked" field.
-func (m *ManagementSessionMutation) SetRevoked(i int16) {
+func (m *ManagementSessionMutation) SetRevoked(i int8) {
 	m.revoked = &i
 	m.addrevoked = nil
 }
 
 // Revoked returns the value of the "revoked" field in the mutation.
-func (m *ManagementSessionMutation) Revoked() (r int16, exists bool) {
+func (m *ManagementSessionMutation) Revoked() (r int8, exists bool) {
 	v := m.revoked
 	if v == nil {
 		return
@@ -9715,7 +9715,7 @@ func (m *ManagementSessionMutation) Revoked() (r int16, exists bool) {
 // OldRevoked returns the old "revoked" field's value of the ManagementSession entity.
 // If the ManagementSession object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ManagementSessionMutation) OldRevoked(ctx context.Context) (v int16, err error) {
+func (m *ManagementSessionMutation) OldRevoked(ctx context.Context) (v int8, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldRevoked is only allowed on UpdateOne operations")
 	}
@@ -9730,7 +9730,7 @@ func (m *ManagementSessionMutation) OldRevoked(ctx context.Context) (v int16, er
 }
 
 // AddRevoked adds i to the "revoked" field.
-func (m *ManagementSessionMutation) AddRevoked(i int16) {
+func (m *ManagementSessionMutation) AddRevoked(i int8) {
 	if m.addrevoked != nil {
 		*m.addrevoked += i
 	} else {
@@ -9739,7 +9739,7 @@ func (m *ManagementSessionMutation) AddRevoked(i int16) {
 }
 
 // AddedRevoked returns the value that was added to the "revoked" field in this mutation.
-func (m *ManagementSessionMutation) AddedRevoked() (r int16, exists bool) {
+func (m *ManagementSessionMutation) AddedRevoked() (r int8, exists bool) {
 	v := m.addrevoked
 	if v == nil {
 		return
@@ -9893,7 +9893,7 @@ func (m *ManagementSessionMutation) SetField(name string, value ent.Value) error
 		m.SetExpiresAt(v)
 		return nil
 	case managementsession.FieldRevoked:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -9949,7 +9949,7 @@ func (m *ManagementSessionMutation) AddField(name string, value ent.Value) error
 		m.AddExpiresAt(v)
 		return nil
 	case managementsession.FieldRevoked:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -14245,8 +14245,8 @@ type OutboxMessageMutation struct {
 	delivery_state     *string
 	failure_phase      *string
 	failure_code       *string
-	outcome_unknown    *int16
-	addoutcome_unknown *int16
+	outcome_unknown    *int8
+	addoutcome_unknown *int8
 	app_id             *string
 	available_at       *int64
 	addavailable_at    *int64
@@ -14474,13 +14474,13 @@ func (m *OutboxMessageMutation) ResetFailureCode() {
 }
 
 // SetOutcomeUnknown sets the "outcome_unknown" field.
-func (m *OutboxMessageMutation) SetOutcomeUnknown(i int16) {
+func (m *OutboxMessageMutation) SetOutcomeUnknown(i int8) {
 	m.outcome_unknown = &i
 	m.addoutcome_unknown = nil
 }
 
 // OutcomeUnknown returns the value of the "outcome_unknown" field in the mutation.
-func (m *OutboxMessageMutation) OutcomeUnknown() (r int16, exists bool) {
+func (m *OutboxMessageMutation) OutcomeUnknown() (r int8, exists bool) {
 	v := m.outcome_unknown
 	if v == nil {
 		return
@@ -14491,7 +14491,7 @@ func (m *OutboxMessageMutation) OutcomeUnknown() (r int16, exists bool) {
 // OldOutcomeUnknown returns the old "outcome_unknown" field's value of the OutboxMessage entity.
 // If the OutboxMessage object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OutboxMessageMutation) OldOutcomeUnknown(ctx context.Context) (v int16, err error) {
+func (m *OutboxMessageMutation) OldOutcomeUnknown(ctx context.Context) (v int8, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldOutcomeUnknown is only allowed on UpdateOne operations")
 	}
@@ -14506,7 +14506,7 @@ func (m *OutboxMessageMutation) OldOutcomeUnknown(ctx context.Context) (v int16,
 }
 
 // AddOutcomeUnknown adds i to the "outcome_unknown" field.
-func (m *OutboxMessageMutation) AddOutcomeUnknown(i int16) {
+func (m *OutboxMessageMutation) AddOutcomeUnknown(i int8) {
 	if m.addoutcome_unknown != nil {
 		*m.addoutcome_unknown += i
 	} else {
@@ -14515,7 +14515,7 @@ func (m *OutboxMessageMutation) AddOutcomeUnknown(i int16) {
 }
 
 // AddedOutcomeUnknown returns the value that was added to the "outcome_unknown" field in this mutation.
-func (m *OutboxMessageMutation) AddedOutcomeUnknown() (r int16, exists bool) {
+func (m *OutboxMessageMutation) AddedOutcomeUnknown() (r int8, exists bool) {
 	v := m.addoutcome_unknown
 	if v == nil {
 		return
@@ -14915,7 +14915,7 @@ func (m *OutboxMessageMutation) SetField(name string, value ent.Value) error {
 		m.SetFailureCode(v)
 		return nil
 	case outboxmessage.FieldOutcomeUnknown:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -15002,7 +15002,7 @@ func (m *OutboxMessageMutation) AddedField(name string) (ent.Value, bool) {
 func (m *OutboxMessageMutation) AddField(name string, value ent.Value) error {
 	switch name {
 	case outboxmessage.FieldOutcomeUnknown:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -16964,8 +16964,8 @@ type RefreshFamilyMutation struct {
 	session_id    *string
 	expires_at    *int64
 	addexpires_at *int64
-	revoked       *int16
-	addrevoked    *int16
+	revoked       *int8
+	addrevoked    *int8
 	clearedFields map[string]struct{}
 	done          bool
 	oldValue      func(context.Context) (*RefreshFamily, error)
@@ -17241,13 +17241,13 @@ func (m *RefreshFamilyMutation) ResetExpiresAt() {
 }
 
 // SetRevoked sets the "revoked" field.
-func (m *RefreshFamilyMutation) SetRevoked(i int16) {
+func (m *RefreshFamilyMutation) SetRevoked(i int8) {
 	m.revoked = &i
 	m.addrevoked = nil
 }
 
 // Revoked returns the value of the "revoked" field in the mutation.
-func (m *RefreshFamilyMutation) Revoked() (r int16, exists bool) {
+func (m *RefreshFamilyMutation) Revoked() (r int8, exists bool) {
 	v := m.revoked
 	if v == nil {
 		return
@@ -17258,7 +17258,7 @@ func (m *RefreshFamilyMutation) Revoked() (r int16, exists bool) {
 // OldRevoked returns the old "revoked" field's value of the RefreshFamily entity.
 // If the RefreshFamily object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *RefreshFamilyMutation) OldRevoked(ctx context.Context) (v int16, err error) {
+func (m *RefreshFamilyMutation) OldRevoked(ctx context.Context) (v int8, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldRevoked is only allowed on UpdateOne operations")
 	}
@@ -17273,7 +17273,7 @@ func (m *RefreshFamilyMutation) OldRevoked(ctx context.Context) (v int16, err er
 }
 
 // AddRevoked adds i to the "revoked" field.
-func (m *RefreshFamilyMutation) AddRevoked(i int16) {
+func (m *RefreshFamilyMutation) AddRevoked(i int8) {
 	if m.addrevoked != nil {
 		*m.addrevoked += i
 	} else {
@@ -17282,7 +17282,7 @@ func (m *RefreshFamilyMutation) AddRevoked(i int16) {
 }
 
 // AddedRevoked returns the value that was added to the "revoked" field in this mutation.
-func (m *RefreshFamilyMutation) AddedRevoked() (r int16, exists bool) {
+func (m *RefreshFamilyMutation) AddedRevoked() (r int8, exists bool) {
 	v := m.addrevoked
 	if v == nil {
 		return
@@ -17421,7 +17421,7 @@ func (m *RefreshFamilyMutation) SetField(name string, value ent.Value) error {
 		m.SetExpiresAt(v)
 		return nil
 	case refreshfamily.FieldRevoked:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -17470,7 +17470,7 @@ func (m *RefreshFamilyMutation) AddField(name string, value ent.Value) error {
 		m.AddExpiresAt(v)
 		return nil
 	case refreshfamily.FieldRevoked:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -17580,8 +17580,8 @@ type RefreshTokenMutation struct {
 	family_id     *string
 	generation    *int64
 	addgeneration *int64
-	used          *int16
-	addused       *int16
+	used          *int8
+	addused       *int8
 	expires_at    *int64
 	addexpires_at *int64
 	payload       *[]byte
@@ -17824,13 +17824,13 @@ func (m *RefreshTokenMutation) ResetGeneration() {
 }
 
 // SetUsed sets the "used" field.
-func (m *RefreshTokenMutation) SetUsed(i int16) {
+func (m *RefreshTokenMutation) SetUsed(i int8) {
 	m.used = &i
 	m.addused = nil
 }
 
 // Used returns the value of the "used" field in the mutation.
-func (m *RefreshTokenMutation) Used() (r int16, exists bool) {
+func (m *RefreshTokenMutation) Used() (r int8, exists bool) {
 	v := m.used
 	if v == nil {
 		return
@@ -17841,7 +17841,7 @@ func (m *RefreshTokenMutation) Used() (r int16, exists bool) {
 // OldUsed returns the old "used" field's value of the RefreshToken entity.
 // If the RefreshToken object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *RefreshTokenMutation) OldUsed(ctx context.Context) (v int16, err error) {
+func (m *RefreshTokenMutation) OldUsed(ctx context.Context) (v int8, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldUsed is only allowed on UpdateOne operations")
 	}
@@ -17856,7 +17856,7 @@ func (m *RefreshTokenMutation) OldUsed(ctx context.Context) (v int16, err error)
 }
 
 // AddUsed adds i to the "used" field.
-func (m *RefreshTokenMutation) AddUsed(i int16) {
+func (m *RefreshTokenMutation) AddUsed(i int8) {
 	if m.addused != nil {
 		*m.addused += i
 	} else {
@@ -17865,7 +17865,7 @@ func (m *RefreshTokenMutation) AddUsed(i int16) {
 }
 
 // AddedUsed returns the value that was added to the "used" field in this mutation.
-func (m *RefreshTokenMutation) AddedUsed() (r int16, exists bool) {
+func (m *RefreshTokenMutation) AddedUsed() (r int8, exists bool) {
 	v := m.addused
 	if v == nil {
 		return
@@ -18096,7 +18096,7 @@ func (m *RefreshTokenMutation) SetField(name string, value ent.Value) error {
 		m.SetGeneration(v)
 		return nil
 	case refreshtoken.FieldUsed:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -18164,7 +18164,7 @@ func (m *RefreshTokenMutation) AddField(name string, value ent.Value) error {
 		m.AddGeneration(v)
 		return nil
 	case refreshtoken.FieldUsed:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -19006,8 +19006,8 @@ type SigningKeyMutation struct {
 	typ            string
 	id             *string
 	app_id         *string
-	current_key    *int16
-	addcurrent_key *int16
+	current_key    *int8
+	addcurrent_key *int8
 	retire_at      *int64
 	addretire_at   *int64
 	revoked_at     *int64
@@ -19160,13 +19160,13 @@ func (m *SigningKeyMutation) ResetAppID() {
 }
 
 // SetCurrentKey sets the "current_key" field.
-func (m *SigningKeyMutation) SetCurrentKey(i int16) {
+func (m *SigningKeyMutation) SetCurrentKey(i int8) {
 	m.current_key = &i
 	m.addcurrent_key = nil
 }
 
 // CurrentKey returns the value of the "current_key" field in the mutation.
-func (m *SigningKeyMutation) CurrentKey() (r int16, exists bool) {
+func (m *SigningKeyMutation) CurrentKey() (r int8, exists bool) {
 	v := m.current_key
 	if v == nil {
 		return
@@ -19177,7 +19177,7 @@ func (m *SigningKeyMutation) CurrentKey() (r int16, exists bool) {
 // OldCurrentKey returns the old "current_key" field's value of the SigningKey entity.
 // If the SigningKey object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SigningKeyMutation) OldCurrentKey(ctx context.Context) (v int16, err error) {
+func (m *SigningKeyMutation) OldCurrentKey(ctx context.Context) (v int8, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldCurrentKey is only allowed on UpdateOne operations")
 	}
@@ -19192,7 +19192,7 @@ func (m *SigningKeyMutation) OldCurrentKey(ctx context.Context) (v int16, err er
 }
 
 // AddCurrentKey adds i to the "current_key" field.
-func (m *SigningKeyMutation) AddCurrentKey(i int16) {
+func (m *SigningKeyMutation) AddCurrentKey(i int8) {
 	if m.addcurrent_key != nil {
 		*m.addcurrent_key += i
 	} else {
@@ -19201,7 +19201,7 @@ func (m *SigningKeyMutation) AddCurrentKey(i int16) {
 }
 
 // AddedCurrentKey returns the value that was added to the "current_key" field in this mutation.
-func (m *SigningKeyMutation) AddedCurrentKey() (r int16, exists bool) {
+func (m *SigningKeyMutation) AddedCurrentKey() (r int8, exists bool) {
 	v := m.addcurrent_key
 	if v == nil {
 		return
@@ -19467,7 +19467,7 @@ func (m *SigningKeyMutation) SetField(name string, value ent.Value) error {
 		m.SetAppID(v)
 		return nil
 	case signingkey.FieldCurrentKey:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -19535,7 +19535,7 @@ func (m *SigningKeyMutation) AddedField(name string) (ent.Value, bool) {
 func (m *SigningKeyMutation) AddField(name string, value ent.Value) error {
 	switch name {
 	case signingkey.FieldCurrentKey:
-		v, ok := value.(int16)
+		v, ok := value.(int8)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}

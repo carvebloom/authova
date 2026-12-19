@@ -135,7 +135,7 @@ func (p *platformTx) PutApp(a domain.App) error {
 	if a.KeyEpoch == 0 {
 		a.KeyEpoch = 1
 	}
-	q := p.entities().App.Create().SetID(a.ID).SetAppKey(a.Key).SetSlug(a.Slug).SetName(a.Name).SetStatus(a.Status).SetConfigVersion(a.Version).SetCreatedAt(a.CreatedAt.Unix()).SetRequireMfa(int16(boolInt(a.RequireMFA))).SetIssuer(a.Issuer).SetAuthenticationPolicy(string(policy)).SetKeyEpoch(a.KeyEpoch).SetResourceLimits(string(resources)).OnConflict(p.conflictColumns([]string{"id"}, []string{"slug", "name", "status", "config_version", "require_mfa", "authentication_policy", "key_epoch", "resource_limits"})...)
+	q := p.entities().App.Create().SetID(a.ID).SetAppKey(a.Key).SetSlug(a.Slug).SetName(a.Name).SetStatus(a.Status).SetConfigVersion(a.Version).SetCreatedAt(a.CreatedAt.Unix()).SetRequireMfa(int8(boolInt(a.RequireMFA))).SetIssuer(a.Issuer).SetAuthenticationPolicy(string(policy)).SetKeyEpoch(a.KeyEpoch).SetResourceLimits(string(resources)).OnConflict(p.conflictColumns([]string{"id"}, []string{"slug", "name", "status", "config_version", "require_mfa", "authentication_policy", "key_epoch", "resource_limits"})...)
 	return p.typedUpsert(func() error { return q.Exec(p.ctx) }, func() (bool, error) { return p.entities().App.Query().Where(app.IDEQ(a.ID)).Exist(p.ctx) })
 }
 func (p *platformTx) Operator(id string, lock bool) (domain.Operator, error) {
@@ -239,7 +239,7 @@ func (p *platformTx) PutManagementSession(m domain.ManagementSession) error {
 	if e != nil {
 		return e
 	}
-	q := p.entities().ManagementSession.Create().SetID(m.Digest).SetOperatorID(m.OperatorID).SetExpiresAt(m.Expires).SetRevoked(int16(boolInt(m.Revoked))).SetPayload(b).OnConflict(p.conflictColumns([]string{"digest"}, []string{"revoked", "payload"})...)
+	q := p.entities().ManagementSession.Create().SetID(m.Digest).SetOperatorID(m.OperatorID).SetExpiresAt(m.Expires).SetRevoked(int8(boolInt(m.Revoked))).SetPayload(b).OnConflict(p.conflictColumns([]string{"digest"}, []string{"revoked", "payload"})...)
 	return p.typedUpsert(func() error { return q.Exec(p.ctx) }, func() (bool, error) {
 		return p.entities().ManagementSession.Query().Where(managementsession.IDEQ(m.Digest)).Exist(p.ctx)
 	})

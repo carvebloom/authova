@@ -15,7 +15,7 @@ func (RefreshToken) Fields() []ent.Field {
 		field.String("app_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}),
 		field.String("family_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}),
 		field.Int64("generation").SchemaType(map[string]string{"mysql": "bigint"}),
-		field.Int16("used").SchemaType(map[string]string{"mysql": "smallint"}),
+		field.Int8("used").SchemaType(map[string]string{"mysql": "tinyint"}),
 		field.Int64("expires_at").SchemaType(map[string]string{"mysql": "bigint"}),
 		field.Bytes("payload").SchemaType(map[string]string{"mysql": "longblob"})}
 }

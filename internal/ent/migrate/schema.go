@@ -18,7 +18,7 @@ var (
 		{Name: "session_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "family_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
-		{Name: "revoked", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "revoked", Type: field.TypeInt8, SchemaType: map[string]string{"mysql": "tinyint"}},
 		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// AccessTokensTable holds the schema information for the "access_tokens" table.
@@ -127,6 +127,11 @@ var (
 		PrimaryKey: []*schema.Column{AgentInstallationsColumns[0]},
 		Indexes: []*schema.Index{
 			{
+				Name:    "idx_agent_installations_expiry",
+				Unique:  false,
+				Columns: []*schema.Column{AgentInstallationsColumns[1], AgentInstallationsColumns[7]},
+			},
+			{
 				Name:    "agent_installations_agent",
 				Unique:  false,
 				Columns: []*schema.Column{AgentInstallationsColumns[1], AgentInstallationsColumns[2], AgentInstallationsColumns[0]},
@@ -179,7 +184,7 @@ var (
 		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
 		{Name: "config_version", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 		{Name: "created_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
-		{Name: "require_mfa", Type: field.TypeInt16, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "require_mfa", Type: field.TypeInt8, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "tinyint"}},
 		{Name: "issuer", Type: field.TypeString, Default: map[string]schema.Expr{"mysql": "\"\""}, SchemaType: map[string]string{"mysql": "varchar(512)"}},
 		{Name: "authentication_policy", Type: field.TypeString, Default: map[string]schema.Expr{"mysql": "\"{\\\"registration_enabled\\\":true,\\\"password_login_enabled\\\":true,\\\"email_otp_enabled\\\":true,\\\"phone_otp_enabled\\\":true,\\\"federation_enabled\\\":true,\\\"external_registration_enabled\\\":true,\\\"passkey_enabled\\\":false}\""}, SchemaType: map[string]string{"mysql": "varchar(1024)"}},
 		{Name: "key_epoch", Type: field.TypeInt64, Default: map[string]schema.Expr{"mysql": "1"}, SchemaType: map[string]string{"mysql": "bigint"}},
@@ -247,13 +252,20 @@ var (
 		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "flow_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
 		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
-		{Name: "used", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "used", Type: field.TypeInt8, SchemaType: map[string]string{"mysql": "tinyint"}},
 	}
 	// CodesTable holds the schema information for the "codes" table.
 	CodesTable = &schema.Table{
 		Name:       "codes",
 		Columns:    CodesColumns,
 		PrimaryKey: []*schema.Column{CodesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "idx_codes_expiry",
+				Unique:  false,
+				Columns: []*schema.Column{CodesColumns[1], CodesColumns[3]},
+			},
+		},
 	}
 	// ChallengesColumns holds the columns for the "challenges" table.
 	ChallengesColumns = []*schema.Column{
@@ -342,6 +354,13 @@ var (
 		Name:       "idempotency",
 		Columns:    IdempotencyColumns,
 		PrimaryKey: []*schema.Column{IdempotencyColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "idx_idempotency_expiry",
+				Unique:  false,
+				Columns: []*schema.Column{IdempotencyColumns[1], IdempotencyColumns[3]},
+			},
+		},
 	}
 	// IdentifiersColumns holds the columns for the "identifiers" table.
 	IdentifiersColumns = []*schema.Column{
@@ -361,7 +380,7 @@ var (
 		{Name: "digest", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
 		{Name: "operator_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
-		{Name: "revoked", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "revoked", Type: field.TypeInt8, SchemaType: map[string]string{"mysql": "tinyint"}},
 		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
 	// ManagementSessionsTable holds the schema information for the "management_sessions" table.
@@ -369,6 +388,13 @@ var (
 		Name:       "management_sessions",
 		Columns:    ManagementSessionsColumns,
 		PrimaryKey: []*schema.Column{ManagementSessionsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "idx_management_sessions_expiry",
+				Unique:  false,
+				Columns: []*schema.Column{ManagementSessionsColumns[2]},
+			},
+		},
 	}
 	// ClientsColumns holds the columns for the "clients" table.
 	ClientsColumns = []*schema.Column{
@@ -550,7 +576,7 @@ var (
 		{Name: "delivery_state", Type: field.TypeString, Size: 16, Default: "unknown", SchemaType: map[string]string{"mysql": "varchar(16)"}},
 		{Name: "failure_phase", Type: field.TypeString, Size: 16, Default: "unknown", SchemaType: map[string]string{"mysql": "varchar(16)"}},
 		{Name: "failure_code", Type: field.TypeString, Size: 32, Default: "unknown", SchemaType: map[string]string{"mysql": "varchar(32)"}},
-		{Name: "outcome_unknown", Type: field.TypeInt16, Default: 0},
+		{Name: "outcome_unknown", Type: field.TypeInt8, Default: 0},
 		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "available_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 		{Name: "attempts", Type: field.TypeInt, SchemaType: map[string]string{"mysql": "int"}},
@@ -619,9 +645,9 @@ var (
 		PrimaryKey: []*schema.Column{PasskeyCeremoniesColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "passkey_ceremonies_expiry",
+				Name:    "idx_passkey_ceremonies_expiry",
 				Unique:  false,
-				Columns: []*schema.Column{PasskeyCeremoniesColumns[3]},
+				Columns: []*schema.Column{PasskeyCeremoniesColumns[1], PasskeyCeremoniesColumns[3]},
 			},
 		},
 	}
@@ -638,6 +664,13 @@ var (
 		Name:       "platform_idempotency",
 		Columns:    PlatformIdempotencyColumns,
 		PrimaryKey: []*schema.Column{PlatformIdempotencyColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "idx_platform_idempotency_expiry",
+				Unique:  false,
+				Columns: []*schema.Column{PlatformIdempotencyColumns[3]},
+			},
+		},
 	}
 	// RefreshFamiliesColumns holds the columns for the "refresh_families" table.
 	RefreshFamiliesColumns = []*schema.Column{
@@ -646,13 +679,20 @@ var (
 		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
 		{Name: "session_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
-		{Name: "revoked", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "revoked", Type: field.TypeInt8, SchemaType: map[string]string{"mysql": "tinyint"}},
 	}
 	// RefreshFamiliesTable holds the schema information for the "refresh_families" table.
 	RefreshFamiliesTable = &schema.Table{
 		Name:       "refresh_families",
 		Columns:    RefreshFamiliesColumns,
 		PrimaryKey: []*schema.Column{RefreshFamiliesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "idx_refresh_families_expiry",
+				Unique:  false,
+				Columns: []*schema.Column{RefreshFamiliesColumns[1], RefreshFamiliesColumns[4]},
+			},
+		},
 	}
 	// RefreshTokensColumns holds the columns for the "refresh_tokens" table.
 	RefreshTokensColumns = []*schema.Column{
@@ -660,7 +700,7 @@ var (
 		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "family_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "generation", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
-		{Name: "used", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "used", Type: field.TypeInt8, SchemaType: map[string]string{"mysql": "tinyint"}},
 		{Name: "expires_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 	}
@@ -720,7 +760,7 @@ var (
 	SigningKeysColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
-		{Name: "current_key", Type: field.TypeInt16, SchemaType: map[string]string{"mysql": "smallint"}},
+		{Name: "current_key", Type: field.TypeInt8, SchemaType: map[string]string{"mysql": "tinyint"}},
 		{Name: "retire_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 		{Name: "revoked_at", Type: field.TypeInt64, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "bigint"}},
 		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},

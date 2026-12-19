@@ -78,7 +78,7 @@ func FailureCode(v string) predicate.OutboxMessage {
 }
 
 // OutcomeUnknown applies equality check predicate on the "outcome_unknown" field. It's identical to OutcomeUnknownEQ.
-func OutcomeUnknown(v int16) predicate.OutboxMessage {
+func OutcomeUnknown(v int8) predicate.OutboxMessage {
 	return predicate.OutboxMessage(sql.FieldEQ(FieldOutcomeUnknown, v))
 }
 
@@ -303,42 +303,42 @@ func FailureCodeContainsFold(v string) predicate.OutboxMessage {
 }
 
 // OutcomeUnknownEQ applies the EQ predicate on the "outcome_unknown" field.
-func OutcomeUnknownEQ(v int16) predicate.OutboxMessage {
+func OutcomeUnknownEQ(v int8) predicate.OutboxMessage {
 	return predicate.OutboxMessage(sql.FieldEQ(FieldOutcomeUnknown, v))
 }
 
 // OutcomeUnknownNEQ applies the NEQ predicate on the "outcome_unknown" field.
-func OutcomeUnknownNEQ(v int16) predicate.OutboxMessage {
+func OutcomeUnknownNEQ(v int8) predicate.OutboxMessage {
 	return predicate.OutboxMessage(sql.FieldNEQ(FieldOutcomeUnknown, v))
 }
 
 // OutcomeUnknownIn applies the In predicate on the "outcome_unknown" field.
-func OutcomeUnknownIn(vs ...int16) predicate.OutboxMessage {
+func OutcomeUnknownIn(vs ...int8) predicate.OutboxMessage {
 	return predicate.OutboxMessage(sql.FieldIn(FieldOutcomeUnknown, vs...))
 }
 
 // OutcomeUnknownNotIn applies the NotIn predicate on the "outcome_unknown" field.
-func OutcomeUnknownNotIn(vs ...int16) predicate.OutboxMessage {
+func OutcomeUnknownNotIn(vs ...int8) predicate.OutboxMessage {
 	return predicate.OutboxMessage(sql.FieldNotIn(FieldOutcomeUnknown, vs...))
 }
 
 // OutcomeUnknownGT applies the GT predicate on the "outcome_unknown" field.
-func OutcomeUnknownGT(v int16) predicate.OutboxMessage {
+func OutcomeUnknownGT(v int8) predicate.OutboxMessage {
 	return predicate.OutboxMessage(sql.FieldGT(FieldOutcomeUnknown, v))
 }
 
 // OutcomeUnknownGTE applies the GTE predicate on the "outcome_unknown" field.
-func OutcomeUnknownGTE(v int16) predicate.OutboxMessage {
+func OutcomeUnknownGTE(v int8) predicate.OutboxMessage {
 	return predicate.OutboxMessage(sql.FieldGTE(FieldOutcomeUnknown, v))
 }
 
 // OutcomeUnknownLT applies the LT predicate on the "outcome_unknown" field.
-func OutcomeUnknownLT(v int16) predicate.OutboxMessage {
+func OutcomeUnknownLT(v int8) predicate.OutboxMessage {
 	return predicate.OutboxMessage(sql.FieldLT(FieldOutcomeUnknown, v))
 }
 
 // OutcomeUnknownLTE applies the LTE predicate on the "outcome_unknown" field.
-func OutcomeUnknownLTE(v int16) predicate.OutboxMessage {
+func OutcomeUnknownLTE(v int8) predicate.OutboxMessage {
 	return predicate.OutboxMessage(sql.FieldLTE(FieldOutcomeUnknown, v))
 }
 

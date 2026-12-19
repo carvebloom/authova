@@ -126,14 +126,14 @@ func (_u *AppUpdate) AddCreatedAt(v int64) *AppUpdate {
 }
 
 // SetRequireMfa sets the "require_mfa" field.
-func (_u *AppUpdate) SetRequireMfa(v int16) *AppUpdate {
+func (_u *AppUpdate) SetRequireMfa(v int8) *AppUpdate {
 	_u.mutation.ResetRequireMfa()
 	_u.mutation.SetRequireMfa(v)
 	return _u
 }
 
 // SetNillableRequireMfa sets the "require_mfa" field if the given value is not nil.
-func (_u *AppUpdate) SetNillableRequireMfa(v *int16) *AppUpdate {
+func (_u *AppUpdate) SetNillableRequireMfa(v *int8) *AppUpdate {
 	if v != nil {
 		_u.SetRequireMfa(*v)
 	}
@@ -141,7 +141,7 @@ func (_u *AppUpdate) SetNillableRequireMfa(v *int16) *AppUpdate {
 }
 
 // AddRequireMfa adds value to the "require_mfa" field.
-func (_u *AppUpdate) AddRequireMfa(v int16) *AppUpdate {
+func (_u *AppUpdate) AddRequireMfa(v int8) *AppUpdate {
 	_u.mutation.AddRequireMfa(v)
 	return _u
 }
@@ -303,10 +303,10 @@ func (_u *AppUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		_spec.AddField(app.FieldCreatedAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.RequireMfa(); ok {
-		_spec.SetField(app.FieldRequireMfa, field.TypeInt16, value)
+		_spec.SetField(app.FieldRequireMfa, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedRequireMfa(); ok {
-		_spec.AddField(app.FieldRequireMfa, field.TypeInt16, value)
+		_spec.AddField(app.FieldRequireMfa, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.Issuer(); ok {
 		_spec.SetField(app.FieldIssuer, field.TypeString, value)
@@ -442,14 +442,14 @@ func (_u *AppUpdateOne) AddCreatedAt(v int64) *AppUpdateOne {
 }
 
 // SetRequireMfa sets the "require_mfa" field.
-func (_u *AppUpdateOne) SetRequireMfa(v int16) *AppUpdateOne {
+func (_u *AppUpdateOne) SetRequireMfa(v int8) *AppUpdateOne {
 	_u.mutation.ResetRequireMfa()
 	_u.mutation.SetRequireMfa(v)
 	return _u
 }
 
 // SetNillableRequireMfa sets the "require_mfa" field if the given value is not nil.
-func (_u *AppUpdateOne) SetNillableRequireMfa(v *int16) *AppUpdateOne {
+func (_u *AppUpdateOne) SetNillableRequireMfa(v *int8) *AppUpdateOne {
 	if v != nil {
 		_u.SetRequireMfa(*v)
 	}
@@ -457,7 +457,7 @@ func (_u *AppUpdateOne) SetNillableRequireMfa(v *int16) *AppUpdateOne {
 }
 
 // AddRequireMfa adds value to the "require_mfa" field.
-func (_u *AppUpdateOne) AddRequireMfa(v int16) *AppUpdateOne {
+func (_u *AppUpdateOne) AddRequireMfa(v int8) *AppUpdateOne {
 	_u.mutation.AddRequireMfa(v)
 	return _u
 }
@@ -649,10 +649,10 @@ func (_u *AppUpdateOne) sqlSave(ctx context.Context) (_node *App, err error) {
 		_spec.AddField(app.FieldCreatedAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.RequireMfa(); ok {
-		_spec.SetField(app.FieldRequireMfa, field.TypeInt16, value)
+		_spec.SetField(app.FieldRequireMfa, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedRequireMfa(); ok {
-		_spec.AddField(app.FieldRequireMfa, field.TypeInt16, value)
+		_spec.AddField(app.FieldRequireMfa, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.Issuer(); ok {
 		_spec.SetField(app.FieldIssuer, field.TypeString, value)

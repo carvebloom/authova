@@ -29,7 +29,7 @@ func (t *tx) Enqueue(m domain.Message) error {
 	if err != nil {
 		return err
 	}
-	query := `INSERT INTO outbox_dispatch(app_id,last_dispatch_at,next_dispatch_at) VALUES (?,0,?) ON DUPLICATE KEY UPDATE next_dispatch_at=CASE WHEN next_dispatch_at IS NULL THEN GREATEST(last_dispatch_at,VALUES(next_dispatch_at)) ELSE LEAST(next_dispatch_at,GREATEST(last_dispatch_at,VALUES(next_dispatch_at))) END`
+	query := `INSERT INTO outbox_dispatch(app_id,last_dispatch_at_us,next_dispatch_at_us) VALUES (?,0,?) ON DUPLICATE KEY UPDATE next_dispatch_at_us=CASE WHEN next_dispatch_at_us IS NULL THEN GREATEST(last_dispatch_at_us,VALUES(next_dispatch_at_us)) ELSE LEAST(next_dispatch_at_us,GREATEST(last_dispatch_at_us,VALUES(next_dispatch_at_us))) END`
 	if err = t.exec(query, t.app, m.Available*1000000); err != nil {
 		return err
 	}
@@ -78,7 +78,7 @@ func (s *Store) LeaseMessages(ctx context.Context, request ports.DeliveryLeaseRe
 			}
 		}
 		sort.Strings(excluded)
-		query := "SELECT app_id,last_dispatch_at FROM outbox_dispatch WHERE next_dispatch_at<=?"
+		query := "SELECT app_id,last_dispatch_at_us FROM outbox_dispatch WHERE next_dispatch_at_us<=?"
 		args := []any{now}
 		if len(excluded) != 0 {
 			query += " AND app_id NOT IN (?" + strings.Repeat(",?", len(excluded)-1) + ")"
@@ -86,7 +86,7 @@ func (s *Store) LeaseMessages(ctx context.Context, request ports.DeliveryLeaseRe
 				args = append(args, app)
 			}
 		}
-		query += " ORDER BY next_dispatch_at,app_id LIMIT ? FOR UPDATE SKIP LOCKED"
+		query += " ORDER BY next_dispatch_at_us,app_id LIMIT ? FOR UPDATE SKIP LOCKED"
 		args = append(args, min(64, request.Limit*4))
 		rows, err := t.rows(query, args...)
 		if err != nil {
@@ -129,7 +129,7 @@ func (s *Store) LeaseMessages(ctx context.Context, request ports.DeliveryLeaseRe
 				// Keep ciphertext and attempts intact: a temporarily missing old
 				// key must not silently destroy valid mail. Isolate this App so
 				// another App can still make progress until the fault is repaired.
-				if err = t.exec("UPDATE outbox_dispatch SET last_dispatch_at=?,next_dispatch_at=? WHERE app_id=?", stamp, max(stamp, now+5000000), app.app); err != nil {
+				if err = t.exec("UPDATE outbox_dispatch SET last_dispatch_at_us=?,next_dispatch_at_us=? WHERE app_id=?", stamp, max(stamp, now+5000000), app.app); err != nil {
 					return err
 				}
 				slog.Error("outbox payload unavailable", "app_id", app.app, "message_id", unavailable)
@@ -201,12 +201,12 @@ func (t *tx) scheduleOutbox(app string, last int64) error {
 		return classify(err)
 	}
 	if !next.Valid {
-		return t.exec("UPDATE outbox_dispatch SET last_dispatch_at=?,next_dispatch_at=NULL WHERE app_id=?", last, app)
+		return t.exec("UPDATE outbox_dispatch SET last_dispatch_at_us=?,next_dispatch_at_us=NULL WHERE app_id=?", last, app)
 	}
 	if next.Int64 < 0 || next.Int64 > math.MaxInt64/1000000 {
 		return domain.ErrInvalid
 	}
-	return t.exec("UPDATE outbox_dispatch SET last_dispatch_at=?,next_dispatch_at=? WHERE app_id=?", last, max(last, next.Int64*1000000), app)
+	return t.exec("UPDATE outbox_dispatch SET last_dispatch_at_us=?,next_dispatch_at_us=? WHERE app_id=?", last, max(last, next.Int64*1000000), app)
 }
 
 func (s *Store) FinishMessage(ctx context.Context, id string, attempt, outcome int, next int64) error {
@@ -251,7 +251,7 @@ func (s *Store) finishMessage(ctx context.Context, id string, attempt, outcome i
 			return classify(err)
 		}
 		var last int64
-		if err = t.one("SELECT last_dispatch_at FROM outbox_dispatch WHERE app_id=? FOR UPDATE", app).Scan(&last); err != nil {
+		if err = t.one("SELECT last_dispatch_at_us FROM outbox_dispatch WHERE app_id=? FOR UPDATE", app).Scan(&last); err != nil {
 			return classify(err)
 		}
 		result, err := t.sql.ExecContext(t.ctx, "UPDATE outbox SET completed=?,available_at=?,failure_phase=?,failure_code=?,outcome_unknown=?,delivery_state=? WHERE app_id=? AND id=? AND attempts=? AND completed=0", outcome, next, f.Phase, f.Code, boolInt(f.OutcomeUnknown), f.DeliveryState, app, id, attempt)

@@ -48,13 +48,13 @@ with tempfile.TemporaryDirectory(prefix='authova-errors-') as directory:
   gate('build-current',['go','build','-o',str(d/'core'),'./cmd/authova'],env)
   for dialect,s in engines:
    e=env|{'AUTHOVA_DATABASE_DRIVER':dialect,'AUTHOVA_DATABASE_URL':admin[dialect]}
-   gate('v6-init-'+dialect,[str(d/'core'),'migrate'],e)
-   # Fresh v6 baseline supplies bounded defaults, and repeated migrate preserves rows.
+   gate('v7-init-'+dialect,[str(d/'core'),'migrate'],e)
+   # Fresh v7 baseline supplies bounded defaults, and repeated migrate preserves rows.
    insert="INSERT INTO apps(id,app_key,slug,name,status,config_version,created_at) VALUES('old','old','old','old','active',1,0); INSERT INTO outbox(id,app_id,available_at,attempts,completed,payload) VALUES('legacy','old',0,0,0,"+"X'00'"+");"
    assert sql(s,insert).returncode==0
-   gate('v6-rerun-with-row-'+dialect,[str(d/'core'),'migrate'],e)
+   gate('v7-rerun-with-row-'+dialect,[str(d/'core'),'migrate'],e)
    version=sql(s,'SELECT version FROM authova_schema WHERE singleton=1 AND dirty=0;')
-   assert version.returncode==0 and version.stdout.strip()=='6'
+   assert version.returncode==0 and version.stdout.strip()=='7'
    check=sql(s,"SELECT failure_phase,failure_code,delivery_state,outcome_unknown FROM outbox WHERE id='legacy';")
    assert check.returncode==0 and check.stdout.strip().replace('|','\t').split()==['unknown','unknown','unknown','0']
    assert sql(s,"DELETE FROM outbox WHERE id='legacy'; DELETE FROM apps WHERE id='old';").returncode==0

@@ -41,7 +41,7 @@ func (_c *RefreshTokenCreate) SetGeneration(v int64) *RefreshTokenCreate {
 }
 
 // SetUsed sets the "used" field.
-func (_c *RefreshTokenCreate) SetUsed(v int16) *RefreshTokenCreate {
+func (_c *RefreshTokenCreate) SetUsed(v int8) *RefreshTokenCreate {
 	_c.mutation.SetUsed(v)
 	return _c
 }
@@ -180,7 +180,7 @@ func (_c *RefreshTokenCreate) createSpec() (*RefreshToken, *sqlgraph.CreateSpec)
 		_node.Generation = value
 	}
 	if value, ok := _c.mutation.Used(); ok {
-		_spec.SetField(refreshtoken.FieldUsed, field.TypeInt16, value)
+		_spec.SetField(refreshtoken.FieldUsed, field.TypeInt8, value)
 		_node.Used = value
 	}
 	if value, ok := _c.mutation.ExpiresAt(); ok {
@@ -286,7 +286,7 @@ func (u *RefreshTokenUpsert) AddGeneration(v int64) *RefreshTokenUpsert {
 }
 
 // SetUsed sets the "used" field.
-func (u *RefreshTokenUpsert) SetUsed(v int16) *RefreshTokenUpsert {
+func (u *RefreshTokenUpsert) SetUsed(v int8) *RefreshTokenUpsert {
 	u.Set(refreshtoken.FieldUsed, v)
 	return u
 }
@@ -298,7 +298,7 @@ func (u *RefreshTokenUpsert) UpdateUsed() *RefreshTokenUpsert {
 }
 
 // AddUsed adds v to the "used" field.
-func (u *RefreshTokenUpsert) AddUsed(v int16) *RefreshTokenUpsert {
+func (u *RefreshTokenUpsert) AddUsed(v int8) *RefreshTokenUpsert {
 	u.Add(refreshtoken.FieldUsed, v)
 	return u
 }
@@ -431,14 +431,14 @@ func (u *RefreshTokenUpsertOne) UpdateGeneration() *RefreshTokenUpsertOne {
 }
 
 // SetUsed sets the "used" field.
-func (u *RefreshTokenUpsertOne) SetUsed(v int16) *RefreshTokenUpsertOne {
+func (u *RefreshTokenUpsertOne) SetUsed(v int8) *RefreshTokenUpsertOne {
 	return u.Update(func(s *RefreshTokenUpsert) {
 		s.SetUsed(v)
 	})
 }
 
 // AddUsed adds v to the "used" field.
-func (u *RefreshTokenUpsertOne) AddUsed(v int16) *RefreshTokenUpsertOne {
+func (u *RefreshTokenUpsertOne) AddUsed(v int8) *RefreshTokenUpsertOne {
 	return u.Update(func(s *RefreshTokenUpsert) {
 		s.AddUsed(v)
 	})
@@ -750,14 +750,14 @@ func (u *RefreshTokenUpsertBulk) UpdateGeneration() *RefreshTokenUpsertBulk {
 }
 
 // SetUsed sets the "used" field.
-func (u *RefreshTokenUpsertBulk) SetUsed(v int16) *RefreshTokenUpsertBulk {
+func (u *RefreshTokenUpsertBulk) SetUsed(v int8) *RefreshTokenUpsertBulk {
 	return u.Update(func(s *RefreshTokenUpsert) {
 		s.SetUsed(v)
 	})
 }
 
 // AddUsed adds v to the "used" field.
-func (u *RefreshTokenUpsertBulk) AddUsed(v int16) *RefreshTokenUpsertBulk {
+func (u *RefreshTokenUpsertBulk) AddUsed(v int8) *RefreshTokenUpsertBulk {
 	return u.Update(func(s *RefreshTokenUpsert) {
 		s.AddUsed(v)
 	})

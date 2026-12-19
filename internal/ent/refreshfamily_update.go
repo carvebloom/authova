@@ -91,14 +91,14 @@ func (_u *RefreshFamilyUpdate) AddExpiresAt(v int64) *RefreshFamilyUpdate {
 }
 
 // SetRevoked sets the "revoked" field.
-func (_u *RefreshFamilyUpdate) SetRevoked(v int16) *RefreshFamilyUpdate {
+func (_u *RefreshFamilyUpdate) SetRevoked(v int8) *RefreshFamilyUpdate {
 	_u.mutation.ResetRevoked()
 	_u.mutation.SetRevoked(v)
 	return _u
 }
 
 // SetNillableRevoked sets the "revoked" field if the given value is not nil.
-func (_u *RefreshFamilyUpdate) SetNillableRevoked(v *int16) *RefreshFamilyUpdate {
+func (_u *RefreshFamilyUpdate) SetNillableRevoked(v *int8) *RefreshFamilyUpdate {
 	if v != nil {
 		_u.SetRevoked(*v)
 	}
@@ -106,7 +106,7 @@ func (_u *RefreshFamilyUpdate) SetNillableRevoked(v *int16) *RefreshFamilyUpdate
 }
 
 // AddRevoked adds value to the "revoked" field.
-func (_u *RefreshFamilyUpdate) AddRevoked(v int16) *RefreshFamilyUpdate {
+func (_u *RefreshFamilyUpdate) AddRevoked(v int8) *RefreshFamilyUpdate {
 	_u.mutation.AddRevoked(v)
 	return _u
 }
@@ -191,10 +191,10 @@ func (_u *RefreshFamilyUpdate) sqlSave(ctx context.Context) (_node int, err erro
 		_spec.AddField(refreshfamily.FieldExpiresAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Revoked(); ok {
-		_spec.SetField(refreshfamily.FieldRevoked, field.TypeInt16, value)
+		_spec.SetField(refreshfamily.FieldRevoked, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedRevoked(); ok {
-		_spec.AddField(refreshfamily.FieldRevoked, field.TypeInt16, value)
+		_spec.AddField(refreshfamily.FieldRevoked, field.TypeInt8, value)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -280,14 +280,14 @@ func (_u *RefreshFamilyUpdateOne) AddExpiresAt(v int64) *RefreshFamilyUpdateOne 
 }
 
 // SetRevoked sets the "revoked" field.
-func (_u *RefreshFamilyUpdateOne) SetRevoked(v int16) *RefreshFamilyUpdateOne {
+func (_u *RefreshFamilyUpdateOne) SetRevoked(v int8) *RefreshFamilyUpdateOne {
 	_u.mutation.ResetRevoked()
 	_u.mutation.SetRevoked(v)
 	return _u
 }
 
 // SetNillableRevoked sets the "revoked" field if the given value is not nil.
-func (_u *RefreshFamilyUpdateOne) SetNillableRevoked(v *int16) *RefreshFamilyUpdateOne {
+func (_u *RefreshFamilyUpdateOne) SetNillableRevoked(v *int8) *RefreshFamilyUpdateOne {
 	if v != nil {
 		_u.SetRevoked(*v)
 	}
@@ -295,7 +295,7 @@ func (_u *RefreshFamilyUpdateOne) SetNillableRevoked(v *int16) *RefreshFamilyUpd
 }
 
 // AddRevoked adds value to the "revoked" field.
-func (_u *RefreshFamilyUpdateOne) AddRevoked(v int16) *RefreshFamilyUpdateOne {
+func (_u *RefreshFamilyUpdateOne) AddRevoked(v int8) *RefreshFamilyUpdateOne {
 	_u.mutation.AddRevoked(v)
 	return _u
 }
@@ -410,10 +410,10 @@ func (_u *RefreshFamilyUpdateOne) sqlSave(ctx context.Context) (_node *RefreshFa
 		_spec.AddField(refreshfamily.FieldExpiresAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Revoked(); ok {
-		_spec.SetField(refreshfamily.FieldRevoked, field.TypeInt16, value)
+		_spec.SetField(refreshfamily.FieldRevoked, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedRevoked(); ok {
-		_spec.AddField(refreshfamily.FieldRevoked, field.TypeInt16, value)
+		_spec.AddField(refreshfamily.FieldRevoked, field.TypeInt8, value)
 	}
 	_node = &RefreshFamily{config: _u.config}
 	_spec.Assign = _node.assignValues

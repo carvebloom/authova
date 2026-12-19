@@ -65,13 +65,13 @@ func (_c *OutboxMessageCreate) SetNillableFailureCode(v *string) *OutboxMessageC
 }
 
 // SetOutcomeUnknown sets the "outcome_unknown" field.
-func (_c *OutboxMessageCreate) SetOutcomeUnknown(v int16) *OutboxMessageCreate {
+func (_c *OutboxMessageCreate) SetOutcomeUnknown(v int8) *OutboxMessageCreate {
 	_c.mutation.SetOutcomeUnknown(v)
 	return _c
 }
 
 // SetNillableOutcomeUnknown sets the "outcome_unknown" field if the given value is not nil.
-func (_c *OutboxMessageCreate) SetNillableOutcomeUnknown(v *int16) *OutboxMessageCreate {
+func (_c *OutboxMessageCreate) SetNillableOutcomeUnknown(v *int8) *OutboxMessageCreate {
 	if v != nil {
 		_c.SetOutcomeUnknown(*v)
 	}
@@ -270,7 +270,7 @@ func (_c *OutboxMessageCreate) createSpec() (*OutboxMessage, *sqlgraph.CreateSpe
 		_node.FailureCode = value
 	}
 	if value, ok := _c.mutation.OutcomeUnknown(); ok {
-		_spec.SetField(outboxmessage.FieldOutcomeUnknown, field.TypeInt16, value)
+		_spec.SetField(outboxmessage.FieldOutcomeUnknown, field.TypeInt8, value)
 		_node.OutcomeUnknown = value
 	}
 	if value, ok := _c.mutation.AppID(); ok {
@@ -382,7 +382,7 @@ func (u *OutboxMessageUpsert) UpdateFailureCode() *OutboxMessageUpsert {
 }
 
 // SetOutcomeUnknown sets the "outcome_unknown" field.
-func (u *OutboxMessageUpsert) SetOutcomeUnknown(v int16) *OutboxMessageUpsert {
+func (u *OutboxMessageUpsert) SetOutcomeUnknown(v int8) *OutboxMessageUpsert {
 	u.Set(outboxmessage.FieldOutcomeUnknown, v)
 	return u
 }
@@ -394,7 +394,7 @@ func (u *OutboxMessageUpsert) UpdateOutcomeUnknown() *OutboxMessageUpsert {
 }
 
 // AddOutcomeUnknown adds v to the "outcome_unknown" field.
-func (u *OutboxMessageUpsert) AddOutcomeUnknown(v int16) *OutboxMessageUpsert {
+func (u *OutboxMessageUpsert) AddOutcomeUnknown(v int8) *OutboxMessageUpsert {
 	u.Add(outboxmessage.FieldOutcomeUnknown, v)
 	return u
 }
@@ -568,14 +568,14 @@ func (u *OutboxMessageUpsertOne) UpdateFailureCode() *OutboxMessageUpsertOne {
 }
 
 // SetOutcomeUnknown sets the "outcome_unknown" field.
-func (u *OutboxMessageUpsertOne) SetOutcomeUnknown(v int16) *OutboxMessageUpsertOne {
+func (u *OutboxMessageUpsertOne) SetOutcomeUnknown(v int8) *OutboxMessageUpsertOne {
 	return u.Update(func(s *OutboxMessageUpsert) {
 		s.SetOutcomeUnknown(v)
 	})
 }
 
 // AddOutcomeUnknown adds v to the "outcome_unknown" field.
-func (u *OutboxMessageUpsertOne) AddOutcomeUnknown(v int16) *OutboxMessageUpsertOne {
+func (u *OutboxMessageUpsertOne) AddOutcomeUnknown(v int8) *OutboxMessageUpsertOne {
 	return u.Update(func(s *OutboxMessageUpsert) {
 		s.AddOutcomeUnknown(v)
 	})
@@ -937,14 +937,14 @@ func (u *OutboxMessageUpsertBulk) UpdateFailureCode() *OutboxMessageUpsertBulk {
 }
 
 // SetOutcomeUnknown sets the "outcome_unknown" field.
-func (u *OutboxMessageUpsertBulk) SetOutcomeUnknown(v int16) *OutboxMessageUpsertBulk {
+func (u *OutboxMessageUpsertBulk) SetOutcomeUnknown(v int8) *OutboxMessageUpsertBulk {
 	return u.Update(func(s *OutboxMessageUpsert) {
 		s.SetOutcomeUnknown(v)
 	})
 }
 
 // AddOutcomeUnknown adds v to the "outcome_unknown" field.
-func (u *OutboxMessageUpsertBulk) AddOutcomeUnknown(v int16) *OutboxMessageUpsertBulk {
+func (u *OutboxMessageUpsertBulk) AddOutcomeUnknown(v int8) *OutboxMessageUpsertBulk {
 	return u.Update(func(s *OutboxMessageUpsert) {
 		s.AddOutcomeUnknown(v)
 	})

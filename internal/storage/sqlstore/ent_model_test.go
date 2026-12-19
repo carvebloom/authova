@@ -208,8 +208,8 @@ func checkSQLTables(t *testing.T, physical *schema.Schema, mapped map[string][]s
 		{"audit_events", "audit_events_actor_idx", "app_id,actor_key,created_at,id"},
 		{"audit_events", "audit_events_subject_idx", "app_id,subject_key,created_at,id"},
 		{"audit_events", "audit_events_action_idx", "app_id,action_key,created_at,id"},
-		{"operation_work", "work_turn_idx", "app_id,state,served_at,id"},
-		{"outbox_dispatch", "outbox_dispatch_due", "next_dispatch_at,app_id"},
+		{"operation_work", "work_turn_idx", "app_id,state,served_at_us,id"},
+		{"outbox_dispatch", "outbox_dispatch_due", "next_dispatch_at_us,app_id"},
 	} {
 		table, _ := physical.Table(item.table)
 		index, ok := table.Index(item.name)

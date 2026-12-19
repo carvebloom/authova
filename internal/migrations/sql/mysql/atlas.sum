@@ -1,7 +1,8 @@
-h1:sCV6KA9EBkunDb1aHBeuKOjeLPG30YruzsLXNgonP/E=
+h1:pLVkxqY3J/NXOxCn176EWNDOFC1MZUwU3BAsbsYqBvM=
 001_initial.sql h1:8kIQM/GuoFoSuQN6MHWO01Ie32HkDes5sBpod2MA1PE=
 002_organizations.sql h1:NDUURc5NGm1CShlzusXT5RzeJUcOpaiYFC5qZRjfDlw=
 003_operations.sql h1:7zQ8gp32UZ7j+++N8tDY5biHpa0U0SQFnETV42wyHDU=
 004_governance.sql h1:8AygwVTB74hzKSpyobFEt8rzGwC/C0BTchdKOHE7nS8=
 005_work_queue.sql h1:hclLltXCnehMwIk2bu4LVeJyIHyXcWHnmzFr4Gs9MuI=
 006_fold_indexes.sql h1:NwafjozURwmaz6fCneGTDvosrMGCc6+S2b67Hc8zd3M=
+007_storage_contract.sql h1:P9ZV1zE4uVcoEAok9/xS+mTQ0yBrtBbK4SgT0jWOavg=

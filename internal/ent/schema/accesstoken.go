@@ -18,7 +18,7 @@ func (AccessToken) Fields() []ent.Field {
 		field.String("session_id").MaxLen(36).Optional().Nillable().SchemaType(map[string]string{"mysql": "varchar(36)"}),
 		field.String("family_id").MaxLen(36).Optional().Nillable().SchemaType(map[string]string{"mysql": "varchar(36)"}),
 		field.Int64("expires_at").SchemaType(map[string]string{"mysql": "bigint"}),
-		field.Int16("revoked").SchemaType(map[string]string{"mysql": "smallint"}),
+		field.Int8("revoked").SchemaType(map[string]string{"mysql": "tinyint"}),
 		field.Bytes("payload").SchemaType(map[string]string{"mysql": "longblob"})}
 }
 func (AccessToken) Annotations() []schema.Annotation {

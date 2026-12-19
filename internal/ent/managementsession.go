@@ -21,7 +21,7 @@ type ManagementSession struct {
 	// ExpiresAt holds the value of the "expires_at" field.
 	ExpiresAt int64 `json:"expires_at,omitempty"`
 	// Revoked holds the value of the "revoked" field.
-	Revoked int16 `json:"revoked,omitempty"`
+	Revoked int8 `json:"revoked,omitempty"`
 	// Payload holds the value of the "payload" field.
 	Payload      []byte `json:"payload,omitempty"`
 	selectValues sql.SelectValues
@@ -75,7 +75,7 @@ func (_m *ManagementSession) assignValues(columns []string, values []any) error 
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field revoked", values[i])
 			} else if value.Valid {
-				_m.Revoked = int16(value.Int64)
+				_m.Revoked = int8(value.Int64)
 			}
 		case managementsession.FieldPayload:
 			if value, ok := values[i].(*[]byte); !ok {

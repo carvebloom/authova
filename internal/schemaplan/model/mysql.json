@@ -1,6 +1,9 @@
 {
   "access_tokens": {
-    "checks": {},
+    "checks": {
+      "ck_access_tokens_revoked": "revoked IN (0,1)",
+      "ck_access_tokens_binding": "(user_id IS NULL AND session_id IS NULL AND family_id IS NULL) OR (user_id IS NOT NULL AND session_id IS NOT NULL)"
+    },
     "columns": {},
     "foreign_keys": [
       {
@@ -8,7 +11,7 @@
           "app_id",
           "client_id"
         ],
-        "name": "access_tokens_ibfk_1",
+        "name": "fk_access_tokens_clients",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -22,7 +25,7 @@
           "app_id",
           "user_id"
         ],
-        "name": "access_tokens_ibfk_2",
+        "name": "fk_access_tokens_users",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -36,7 +39,7 @@
           "app_id",
           "session_id"
         ],
-        "name": "access_tokens_ibfk_3",
+        "name": "fk_access_tokens_sessions",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -50,7 +53,7 @@
           "app_id",
           "family_id"
         ],
-        "name": "access_tokens_ibfk_4",
+        "name": "fk_access_tokens_refresh_families",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -74,7 +77,7 @@
           false,
           false
         ],
-        "name": "app_id",
+        "name": "idx_access_tokens_app_id_client_id",
         "predicate": "",
         "unique": false
       },
@@ -87,7 +90,7 @@
           false,
           false
         ],
-        "name": "app_id_2",
+        "name": "idx_access_tokens_app_id_user_id",
         "predicate": "",
         "unique": false
       },
@@ -100,7 +103,7 @@
           false,
           false
         ],
-        "name": "app_id_3",
+        "name": "idx_access_tokens_app_id_session_id",
         "predicate": "",
         "unique": false
       },
@@ -113,7 +116,7 @@
           false,
           false
         ],
-        "name": "app_id_4",
+        "name": "idx_access_tokens_app_id_family_id",
         "predicate": "",
         "unique": false
       }
@@ -134,7 +137,7 @@
           "app_id",
           "user_id"
         ],
-        "name": "admin_grants_ibfk_1",
+        "name": "fk_admin_grants_users",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -151,7 +154,10 @@
     ]
   },
   "agent_grants": {
-    "checks": {},
+    "checks": {
+      "ck_agent_grants_status": "status IN ('active','revoked')",
+      "ck_agent_grants_version": "config_version > 0"
+    },
     "columns": {},
     "foreign_keys": [
       {
@@ -159,7 +165,7 @@
           "app_id",
           "agent_id"
         ],
-        "name": "agent_grants_ibfk_1",
+        "name": "fk_agent_grants_agents",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -173,7 +179,7 @@
           "app_id",
           "installation_id"
         ],
-        "name": "agent_grants_ibfk_2",
+        "name": "fk_agent_grants_agent_installations",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -187,7 +193,7 @@
           "app_id",
           "user_id"
         ],
-        "name": "agent_grants_ibfk_3",
+        "name": "fk_agent_grants_users",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -221,7 +227,10 @@
     ]
   },
   "agent_installations": {
-    "checks": {},
+    "checks": {
+      "ck_agent_installations_status": "status IN ('active','disabled')",
+      "ck_agent_installations_version": "config_version > 0"
+    },
     "columns": {},
     "foreign_keys": [
       {
@@ -229,7 +238,7 @@
           "app_id",
           "agent_id"
         ],
-        "name": "agent_installations_ibfk_1",
+        "name": "fk_agent_installations_agents",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -243,7 +252,7 @@
           "app_id",
           "user_id"
         ],
-        "name": "agent_installations_ibfk_2",
+        "name": "fk_agent_installations_users",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -265,6 +274,10 @@
       {
         "name": "agent_installations_user",
         "ent_index": "agent_installations_user"
+      },
+      {
+        "name": "idx_agent_installations_expiry",
+        "ent_index": "idx_agent_installations_expiry"
       }
     ],
     "primary_key": [
@@ -273,7 +286,10 @@
     ]
   },
   "agent_tokens": {
-    "checks": {},
+    "checks": {
+      "ck_agent_tokens_versions": "agent_version > 0 AND installation_version > 0 AND grant_version > 0",
+      "ck_agent_tokens_mode": "(mode = 'delegated' AND user_id <> '') OR (mode = 'autonomous' AND user_id = '')"
+    },
     "columns": {},
     "foreign_keys": [
       {
@@ -281,7 +297,7 @@
           "app_id",
           "token_id"
         ],
-        "name": "agent_tokens_ibfk_1",
+        "name": "fk_agent_tokens_access_tokens",
         "on_delete": "CASCADE",
         "on_update": "NO ACTION",
         "references": [
@@ -295,7 +311,7 @@
           "app_id",
           "agent_id"
         ],
-        "name": "agent_tokens_ibfk_2",
+        "name": "fk_agent_tokens_agents",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -309,7 +325,7 @@
           "app_id",
           "installation_id"
         ],
-        "name": "agent_tokens_ibfk_3",
+        "name": "fk_agent_tokens_agent_installations",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -323,7 +339,7 @@
           "app_id",
           "grant_id"
         ],
-        "name": "agent_tokens_ibfk_4",
+        "name": "fk_agent_tokens_agent_grants",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -347,7 +363,7 @@
           false,
           false
         ],
-        "name": "app_id",
+        "name": "idx_agent_tokens_app_id_agent_id",
         "predicate": "",
         "unique": false
       },
@@ -360,7 +376,7 @@
           false,
           false
         ],
-        "name": "app_id_2",
+        "name": "idx_agent_tokens_app_id_installation_id",
         "predicate": "",
         "unique": false
       }
@@ -371,7 +387,10 @@
     ]
   },
   "agents": {
-    "checks": {},
+    "checks": {
+      "ck_agents_status": "status IN ('active','disabled')",
+      "ck_agents_version": "config_version > 0"
+    },
     "columns": {},
     "foreign_keys": [
       {
@@ -379,7 +398,7 @@
           "app_id",
           "client_id"
         ],
-        "name": "agents_ibfk_1",
+        "name": "fk_agents_clients",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -391,7 +410,7 @@
     ],
     "indexes": [
       {
-        "name": "app_id",
+        "name": "uk_agents_app_id_client_id",
         "ent_index": "agents_app_id_client_id_key"
       }
     ],
@@ -402,17 +421,19 @@
   },
   "apps": {
     "checks": {
-      "apps_status_recovery_check": "(`status` in (_utf8mb4'active',_utf8mb4'suspended',_utf8mb4'quarantined'))"
+      "apps_status_recovery_check": "(`status` in (_utf8mb4'active',_utf8mb4'suspended',_utf8mb4'quarantined'))",
+      "ck_apps_require_mfa": "require_mfa IN (0,1)",
+      "ck_apps_version": "config_version > 0"
     },
     "columns": {},
     "foreign_keys": [],
     "indexes": [
       {
-        "name": "app_key",
+        "name": "uk_apps_app_key",
         "ent_index": "apps_app_key_key"
       },
       {
-        "name": "slug",
+        "name": "uk_apps_slug",
         "ent_index": "apps_slug_key"
       }
     ],
@@ -456,7 +477,7 @@
           "app_id",
           "flow_id"
         ],
-        "name": "challenges_ibfk_1",
+        "name": "fk_challenges_flows",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -476,7 +497,7 @@
           false,
           false
         ],
-        "name": "app_id",
+        "name": "idx_challenges_app_id_flow_id",
         "predicate": "",
         "unique": false
       },
@@ -492,7 +513,10 @@
   },
   "clients": {
     "checks": {
-      "clients_introspection_kind": "((`kind` = _utf8mb4'confidential') or (`introspection_count` = 0))"
+      "clients_introspection_kind": "((`kind` = _utf8mb4'confidential') or (`introspection_count` = 0))",
+      "ck_clients_status": "status IN ('active','disabled')",
+      "ck_clients_introspection_count": "introspection_count >= 0",
+      "ck_clients_kind": "kind IN ('public','confidential')"
     },
     "columns": {},
     "foreign_keys": [
@@ -500,7 +524,7 @@
         "columns": [
           "app_id"
         ],
-        "name": "clients_ibfk_1",
+        "name": "fk_clients_apps",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -511,7 +535,7 @@
     ],
     "indexes": [
       {
-        "name": "app_id",
+        "name": "uk_clients_app_id_client_id",
         "ent_index": "clients_app_id_client_id_key"
       }
     ],
@@ -521,7 +545,9 @@
     ]
   },
   "codes": {
-    "checks": {},
+    "checks": {
+      "ck_codes_used": "used IN (0,1)"
+    },
     "columns": {},
     "foreign_keys": [
       {
@@ -529,7 +555,7 @@
           "app_id",
           "flow_id"
         ],
-        "name": "codes_ibfk_1",
+        "name": "fk_codes_flows",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -549,9 +575,13 @@
           false,
           false
         ],
-        "name": "app_id",
+        "name": "idx_codes_app_id_flow_id",
         "predicate": "",
         "unique": false
+      },
+      {
+        "name": "idx_codes_expiry",
+        "ent_index": "idx_codes_expiry"
       }
     ],
     "primary_key": [
@@ -567,7 +597,7 @@
         "columns": [
           "app_id"
         ],
-        "name": "connections_ibfk_1",
+        "name": "fk_connections_apps",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -591,7 +621,7 @@
           "app_id",
           "connection_id"
         ],
-        "name": "external_identities_ibfk_1",
+        "name": "fk_external_identities_connections",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -605,7 +635,7 @@
           "app_id",
           "user_id"
         ],
-        "name": "external_identities_ibfk_2",
+        "name": "fk_external_identities_users",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -636,7 +666,7 @@
           "app_id",
           "client_id"
         ],
-        "name": "flows_ibfk_1",
+        "name": "fk_flows_clients",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -656,7 +686,7 @@
           false,
           false
         ],
-        "name": "app_id",
+        "name": "idx_flows_app_id_client_id",
         "predicate": "",
         "unique": false
       },
@@ -678,7 +708,7 @@
         "columns": [
           "app_id"
         ],
-        "name": "idempotency_ibfk_1",
+        "name": "fk_idempotency_apps",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -687,7 +717,12 @@
         "table": "apps"
       }
     ],
-    "indexes": [],
+    "indexes": [
+      {
+        "name": "idx_idempotency_expiry",
+        "ent_index": "idx_idempotency_expiry"
+      }
+    ],
     "primary_key": [
       "app_id",
       "idem_key"
@@ -702,7 +737,7 @@
           "app_id",
           "user_id"
         ],
-        "name": "identifiers_ibfk_1",
+        "name": "fk_identifiers_users",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -722,7 +757,7 @@
           false,
           false
         ],
-        "name": "app_id",
+        "name": "idx_identifiers_app_id_user_id",
         "predicate": "",
         "unique": false
       }
@@ -734,14 +769,16 @@
     ]
   },
   "management_sessions": {
-    "checks": {},
+    "checks": {
+      "ck_management_sessions_revoked": "revoked IN (0,1)"
+    },
     "columns": {},
     "foreign_keys": [
       {
         "columns": [
           "operator_id"
         ],
-        "name": "management_sessions_ibfk_1",
+        "name": "fk_management_sessions_operators",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -758,9 +795,13 @@
         "descending": [
           false
         ],
-        "name": "operator_id",
+        "name": "idx_management_sessions_operator",
         "predicate": "",
         "unique": false
+      },
+      {
+        "name": "idx_management_sessions_expiry",
+        "ent_index": "idx_management_sessions_expiry"
       }
     ],
     "primary_key": [
@@ -776,7 +817,7 @@
           "app_id",
           "user_id"
         ],
-        "name": "oauth_consents_ibfk_1",
+        "name": "fk_oauth_consents_users",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -790,7 +831,7 @@
           "app_id",
           "client_id"
         ],
-        "name": "oauth_consents_ibfk_2",
+        "name": "fk_oauth_consents_clients",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -810,7 +851,7 @@
           false,
           false
         ],
-        "name": "app_id",
+        "name": "idx_oauth_consents_app_id_client_id",
         "predicate": "",
         "unique": false
       }
@@ -823,13 +864,14 @@
   },
   "operators": {
     "checks": {
-      "operators_chk_1": "(`role` in (_utf8mb4'owner',_utf8mb4'admin',_utf8mb4'auditor'))"
+      "operators_chk_1": "(`role` in (_utf8mb4'owner',_utf8mb4'admin',_utf8mb4'auditor'))",
+      "ck_operators_status": "status IN ('active','disabled','quarantined')"
     },
     "columns": {},
     "foreign_keys": [],
     "indexes": [
       {
-        "name": "email_digest",
+        "name": "uk_operators_email_digest",
         "ent_index": "operators_email_digest_key"
       }
     ],
@@ -838,14 +880,18 @@
     ]
   },
   "outbox": {
-    "checks": {},
+    "checks": {
+      "ck_outbox_outcome_unknown": "outcome_unknown IN (0,1)",
+      "ck_outbox_attempts": "attempts >= 0",
+      "ck_outbox_completed": "completed IN (0,1,2)"
+    },
     "columns": {},
     "foreign_keys": [
       {
         "columns": [
           "app_id"
         ],
-        "name": "outbox_ibfk_1",
+        "name": "fk_outbox_apps",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -877,13 +923,13 @@
         "null": false,
         "type": "varchar(36)"
       },
-      "last_dispatch_at": {
+      "last_dispatch_at_us": {
         "default": "0",
         "generated": "",
         "null": false,
         "type": "bigint"
       },
-      "next_dispatch_at": {
+      "next_dispatch_at_us": {
         "default": "",
         "generated": "",
         "null": true,
@@ -895,7 +941,7 @@
         "columns": [
           "app_id"
         ],
-        "name": "outbox_dispatch_ibfk_1",
+        "name": "fk_outbox_dispatch_apps",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -907,7 +953,7 @@
     "indexes": [
       {
         "columns": [
-          "next_dispatch_at",
+          "next_dispatch_at_us",
           "app_id"
         ],
         "descending": [
@@ -931,7 +977,7 @@
         "columns": [
           "app_id"
         ],
-        "name": "passkey_ceremonies_ibfk_1",
+        "name": "fk_passkey_ceremonies_apps",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -942,8 +988,8 @@
     ],
     "indexes": [
       {
-        "name": "passkey_ceremonies_expiry",
-        "ent_index": "passkey_ceremonies_expiry"
+        "name": "idx_passkey_ceremonies_expiry",
+        "ent_index": "idx_passkey_ceremonies_expiry"
       }
     ],
     "primary_key": [
@@ -952,7 +998,10 @@
     ]
   },
   "passkeys": {
-    "checks": {},
+    "checks": {
+      "ck_passkeys_dates": "updated_at >= created_at",
+      "ck_passkeys_version": "config_version > 0"
+    },
     "columns": {},
     "foreign_keys": [
       {
@@ -960,7 +1009,7 @@
           "app_id",
           "user_id"
         ],
-        "name": "passkeys_ibfk_1",
+        "name": "fk_passkeys_users",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -972,7 +1021,7 @@
     ],
     "indexes": [
       {
-        "name": "app_id",
+        "name": "uk_passkeys_app_id_credential_hash",
         "ent_index": "passkeys_app_id_credential_hash_key"
       },
       {
@@ -993,7 +1042,7 @@
         "columns": [
           "operator_id"
         ],
-        "name": "platform_idempotency_ibfk_1",
+        "name": "fk_platform_idempotency_operators",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -1002,14 +1051,21 @@
         "table": "operators"
       }
     ],
-    "indexes": [],
+    "indexes": [
+      {
+        "name": "idx_platform_idempotency_expiry",
+        "ent_index": "idx_platform_idempotency_expiry"
+      }
+    ],
     "primary_key": [
       "operator_id",
       "idem_key"
     ]
   },
   "refresh_families": {
-    "checks": {},
+    "checks": {
+      "ck_refresh_families_revoked": "revoked IN (0,1)"
+    },
     "columns": {},
     "foreign_keys": [
       {
@@ -1017,7 +1073,7 @@
           "app_id",
           "session_id"
         ],
-        "name": "refresh_families_ibfk_1",
+        "name": "fk_refresh_families_sessions",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -1031,7 +1087,7 @@
           "app_id",
           "client_id"
         ],
-        "name": "refresh_families_ibfk_2",
+        "name": "fk_refresh_families_clients",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -1051,7 +1107,7 @@
           false,
           false
         ],
-        "name": "app_id",
+        "name": "idx_refresh_families_app_id_session_id",
         "predicate": "",
         "unique": false
       },
@@ -1064,9 +1120,13 @@
           false,
           false
         ],
-        "name": "app_id_2",
+        "name": "idx_refresh_families_app_id_client_id",
         "predicate": "",
         "unique": false
+      },
+      {
+        "name": "idx_refresh_families_expiry",
+        "ent_index": "idx_refresh_families_expiry"
       }
     ],
     "primary_key": [
@@ -1075,7 +1135,10 @@
     ]
   },
   "refresh_tokens": {
-    "checks": {},
+    "checks": {
+      "ck_refresh_tokens_used": "used IN (0,1)",
+      "ck_refresh_tokens_generation": "generation >= 0"
+    },
     "columns": {},
     "foreign_keys": [
       {
@@ -1083,7 +1146,7 @@
           "app_id",
           "family_id"
         ],
-        "name": "refresh_tokens_ibfk_1",
+        "name": "fk_refresh_tokens_refresh_families",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -1095,7 +1158,7 @@
     ],
     "indexes": [
       {
-        "name": "app_id",
+        "name": "uk_refresh_tokens_app_id_family_id_generation",
         "ent_index": "refresh_tokens_app_id_family_id_generation_key"
       },
       {
@@ -1109,7 +1172,10 @@
     ]
   },
   "sessions": {
-    "checks": {},
+    "checks": {
+      "ck_sessions_status": "status IN ('active','revoked','expired')",
+      "ck_sessions_session_epoch": "session_epoch >= 0"
+    },
     "columns": {},
     "foreign_keys": [
       {
@@ -1117,7 +1183,7 @@
           "app_id",
           "user_id"
         ],
-        "name": "sessions_ibfk_1",
+        "name": "fk_sessions_users",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -1129,7 +1195,7 @@
     ],
     "indexes": [
       {
-        "name": "app_id",
+        "name": "uk_sessions_app_id_handle_digest",
         "ent_index": "sessions_app_id_handle_digest_key"
       },
       {
@@ -1155,7 +1221,9 @@
     ]
   },
   "signing_keys": {
-    "checks": {},
+    "checks": {
+      "ck_signing_keys_current_key": "current_key IN (0,1)"
+    },
     "columns": {
       "current_app_id": {
         "default": "",
@@ -1169,7 +1237,7 @@
         "columns": [
           "app_id"
         ],
-        "name": "signing_keys_ibfk_1",
+        "name": "fk_signing_keys_apps",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -1197,14 +1265,22 @@
     ]
   },
   "users": {
-    "checks": {},
+    "checks": {
+      "ck_users_mfa": "mfa IN (0,1)",
+      "ck_users_risk": "risk IN (0,1)",
+      "ck_users_appeal": "appeal IN (0,1)",
+      "ck_users_status": "status IN ('active','disabled','deleted','quarantined')",
+      "ck_users_session_epoch": "session_epoch >= 0",
+      "ck_users_ban_until": "ban_until >= 0",
+      "ck_users_last_login": "last_login >= 0"
+    },
     "columns": {},
     "foreign_keys": [
       {
         "columns": [
           "app_id"
         ],
-        "name": "users_ibfk_1",
+        "name": "fk_users_apps",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
@@ -1400,7 +1476,9 @@
     ]
   },
   "organization_tokens": {
-    "checks": {},
+    "checks": {
+      "ck_organization_tokens_versions": "organization_version > 0 AND member_version > 0 AND admission_version > 0"
+    },
     "columns": {},
     "foreign_keys": [
       {
@@ -1551,7 +1629,10 @@
     ]
   },
   "ops_activity": {
-    "checks": {},
+    "checks": {
+      "ck_ops_activity_failures": "failures >= 0",
+      "ck_ops_activity_logins": "logins >= 0"
+    },
     "columns": {
       "app_id": {
         "default": "",
@@ -1755,14 +1836,14 @@
         "generated": "",
         "null": false
       },
-      "served_at": {
-        "type": "bigint",
+      "state": {
+        "type": "varchar(16)",
         "default": "",
         "generated": "",
         "null": false
       },
-      "state": {
-        "type": "varchar(16)",
+      "served_at_us": {
+        "type": "bigint",
         "default": "",
         "generated": "",
         "null": false
@@ -1812,7 +1893,7 @@
         "columns": [
           "app_id",
           "state",
-          "served_at",
+          "served_at_us",
           "id"
         ]
       }

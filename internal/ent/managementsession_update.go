@@ -63,14 +63,14 @@ func (_u *ManagementSessionUpdate) AddExpiresAt(v int64) *ManagementSessionUpdat
 }
 
 // SetRevoked sets the "revoked" field.
-func (_u *ManagementSessionUpdate) SetRevoked(v int16) *ManagementSessionUpdate {
+func (_u *ManagementSessionUpdate) SetRevoked(v int8) *ManagementSessionUpdate {
 	_u.mutation.ResetRevoked()
 	_u.mutation.SetRevoked(v)
 	return _u
 }
 
 // SetNillableRevoked sets the "revoked" field if the given value is not nil.
-func (_u *ManagementSessionUpdate) SetNillableRevoked(v *int16) *ManagementSessionUpdate {
+func (_u *ManagementSessionUpdate) SetNillableRevoked(v *int8) *ManagementSessionUpdate {
 	if v != nil {
 		_u.SetRevoked(*v)
 	}
@@ -78,7 +78,7 @@ func (_u *ManagementSessionUpdate) SetNillableRevoked(v *int16) *ManagementSessi
 }
 
 // AddRevoked adds value to the "revoked" field.
-func (_u *ManagementSessionUpdate) AddRevoked(v int16) *ManagementSessionUpdate {
+func (_u *ManagementSessionUpdate) AddRevoked(v int8) *ManagementSessionUpdate {
 	_u.mutation.AddRevoked(v)
 	return _u
 }
@@ -153,10 +153,10 @@ func (_u *ManagementSessionUpdate) sqlSave(ctx context.Context) (_node int, err 
 		_spec.AddField(managementsession.FieldExpiresAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Revoked(); ok {
-		_spec.SetField(managementsession.FieldRevoked, field.TypeInt16, value)
+		_spec.SetField(managementsession.FieldRevoked, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedRevoked(); ok {
-		_spec.AddField(managementsession.FieldRevoked, field.TypeInt16, value)
+		_spec.AddField(managementsession.FieldRevoked, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.Payload(); ok {
 		_spec.SetField(managementsession.FieldPayload, field.TypeBytes, value)
@@ -217,14 +217,14 @@ func (_u *ManagementSessionUpdateOne) AddExpiresAt(v int64) *ManagementSessionUp
 }
 
 // SetRevoked sets the "revoked" field.
-func (_u *ManagementSessionUpdateOne) SetRevoked(v int16) *ManagementSessionUpdateOne {
+func (_u *ManagementSessionUpdateOne) SetRevoked(v int8) *ManagementSessionUpdateOne {
 	_u.mutation.ResetRevoked()
 	_u.mutation.SetRevoked(v)
 	return _u
 }
 
 // SetNillableRevoked sets the "revoked" field if the given value is not nil.
-func (_u *ManagementSessionUpdateOne) SetNillableRevoked(v *int16) *ManagementSessionUpdateOne {
+func (_u *ManagementSessionUpdateOne) SetNillableRevoked(v *int8) *ManagementSessionUpdateOne {
 	if v != nil {
 		_u.SetRevoked(*v)
 	}
@@ -232,7 +232,7 @@ func (_u *ManagementSessionUpdateOne) SetNillableRevoked(v *int16) *ManagementSe
 }
 
 // AddRevoked adds value to the "revoked" field.
-func (_u *ManagementSessionUpdateOne) AddRevoked(v int16) *ManagementSessionUpdateOne {
+func (_u *ManagementSessionUpdateOne) AddRevoked(v int8) *ManagementSessionUpdateOne {
 	_u.mutation.AddRevoked(v)
 	return _u
 }
@@ -337,10 +337,10 @@ func (_u *ManagementSessionUpdateOne) sqlSave(ctx context.Context) (_node *Manag
 		_spec.AddField(managementsession.FieldExpiresAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Revoked(); ok {
-		_spec.SetField(managementsession.FieldRevoked, field.TypeInt16, value)
+		_spec.SetField(managementsession.FieldRevoked, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedRevoked(); ok {
-		_spec.AddField(managementsession.FieldRevoked, field.TypeInt16, value)
+		_spec.AddField(managementsession.FieldRevoked, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.Payload(); ok {
 		_spec.SetField(managementsession.FieldPayload, field.TypeBytes, value)

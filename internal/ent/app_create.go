@@ -59,7 +59,7 @@ func (_c *AppCreate) SetCreatedAt(v int64) *AppCreate {
 }
 
 // SetRequireMfa sets the "require_mfa" field.
-func (_c *AppCreate) SetRequireMfa(v int16) *AppCreate {
+func (_c *AppCreate) SetRequireMfa(v int8) *AppCreate {
 	_c.mutation.SetRequireMfa(v)
 	return _c
 }
@@ -262,7 +262,7 @@ func (_c *AppCreate) createSpec() (*App, *sqlgraph.CreateSpec) {
 		_node.CreatedAt = value
 	}
 	if value, ok := _c.mutation.RequireMfa(); ok {
-		_spec.SetField(app.FieldRequireMfa, field.TypeInt16, value)
+		_spec.SetField(app.FieldRequireMfa, field.TypeInt8, value)
 		_node.RequireMfa = value
 	}
 	if value, ok := _c.mutation.Issuer(); ok {
@@ -418,7 +418,7 @@ func (u *AppUpsert) AddCreatedAt(v int64) *AppUpsert {
 }
 
 // SetRequireMfa sets the "require_mfa" field.
-func (u *AppUpsert) SetRequireMfa(v int16) *AppUpsert {
+func (u *AppUpsert) SetRequireMfa(v int8) *AppUpsert {
 	u.Set(app.FieldRequireMfa, v)
 	return u
 }
@@ -430,7 +430,7 @@ func (u *AppUpsert) UpdateRequireMfa() *AppUpsert {
 }
 
 // AddRequireMfa adds v to the "require_mfa" field.
-func (u *AppUpsert) AddRequireMfa(v int16) *AppUpsert {
+func (u *AppUpsert) AddRequireMfa(v int8) *AppUpsert {
 	u.Add(app.FieldRequireMfa, v)
 	return u
 }
@@ -636,14 +636,14 @@ func (u *AppUpsertOne) UpdateCreatedAt() *AppUpsertOne {
 }
 
 // SetRequireMfa sets the "require_mfa" field.
-func (u *AppUpsertOne) SetRequireMfa(v int16) *AppUpsertOne {
+func (u *AppUpsertOne) SetRequireMfa(v int8) *AppUpsertOne {
 	return u.Update(func(s *AppUpsert) {
 		s.SetRequireMfa(v)
 	})
 }
 
 // AddRequireMfa adds v to the "require_mfa" field.
-func (u *AppUpsertOne) AddRequireMfa(v int16) *AppUpsertOne {
+func (u *AppUpsertOne) AddRequireMfa(v int8) *AppUpsertOne {
 	return u.Update(func(s *AppUpsert) {
 		s.AddRequireMfa(v)
 	})
@@ -1032,14 +1032,14 @@ func (u *AppUpsertBulk) UpdateCreatedAt() *AppUpsertBulk {
 }
 
 // SetRequireMfa sets the "require_mfa" field.
-func (u *AppUpsertBulk) SetRequireMfa(v int16) *AppUpsertBulk {
+func (u *AppUpsertBulk) SetRequireMfa(v int8) *AppUpsertBulk {
 	return u.Update(func(s *AppUpsert) {
 		s.SetRequireMfa(v)
 	})
 }
 
 // AddRequireMfa adds v to the "require_mfa" field.
-func (u *AppUpsertBulk) AddRequireMfa(v int16) *AppUpsertBulk {
+func (u *AppUpsertBulk) AddRequireMfa(v int8) *AppUpsertBulk {
 	return u.Update(func(s *AppUpsert) {
 		s.AddRequireMfa(v)
 	})

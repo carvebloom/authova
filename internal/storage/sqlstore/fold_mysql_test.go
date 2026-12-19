@@ -65,7 +65,7 @@ func TestFoldIndexesUpgrade(t *testing.T) {
 	}
 	refuse := func() {
 		t.Helper()
-		if err := s.MigrateFrom(ctx, 5, 6); err == nil || !strings.Contains(err.Error(), "v6 source mismatch") {
+		if err := s.migrate(ctx, 5, 6); err == nil || !strings.Contains(err.Error(), "v6 source mismatch") {
 			t.Fatalf("unexpected migration outcome: %v", err)
 		}
 		var v, d int
@@ -84,7 +84,24 @@ func TestFoldIndexesUpgrade(t *testing.T) {
 	refuse()
 	exec("DELETE FROM audit_search")
 	must(s.backfillOperations(ctx, c, names[3]))
-	must(s.MigrateFrom(ctx, 5, 6))
+	must(s.migrate(ctx, 5, 6))
+	exec("INSERT INTO outbox_dispatch(app_id,last_dispatch_at,next_dispatch_at) VALUES('a',1234567890123456,1234567890123457)")
+	exec("UPDATE apps SET require_mfa=2 WHERE id='a'")
+	if err := s.MigrateFrom(ctx, 6, 7); err == nil || !strings.Contains(err.Error(), "constraints on apps") {
+		t.Fatalf("invalid flag accepted: %v", err)
+	}
+	var clean int
+	must(c.QueryRowContext(ctx, "SELECT COUNT(*) FROM authova_schema WHERE version=6 AND dirty=0").Scan(&clean))
+	if clean != 1 {
+		t.Fatal("invalid flag changed migration state")
+	}
+	exec("UPDATE apps SET require_mfa=1 WHERE id='a'")
+	must(s.MigrateFrom(ctx, 6, 7))
+	var last, next int64
+	must(c.QueryRowContext(ctx, "SELECT last_dispatch_at_us,next_dispatch_at_us FROM outbox_dispatch WHERE app_id='a'").Scan(&last, &next))
+	if last != 1234567890123456 || next != 1234567890123457 {
+		t.Fatal("dispatch precision changed")
+	}
 	must(s.Migrate(ctx))
 	for n, app := range []string{"a", "b"} {
 		must(s.VerifyOperations(ctx, app))

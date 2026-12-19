@@ -41,7 +41,7 @@ func (_c *AuthorizationCodeCreate) SetExpiresAt(v int64) *AuthorizationCodeCreat
 }
 
 // SetUsed sets the "used" field.
-func (_c *AuthorizationCodeCreate) SetUsed(v int16) *AuthorizationCodeCreate {
+func (_c *AuthorizationCodeCreate) SetUsed(v int8) *AuthorizationCodeCreate {
 	_c.mutation.SetUsed(v)
 	return _c
 }
@@ -162,7 +162,7 @@ func (_c *AuthorizationCodeCreate) createSpec() (*AuthorizationCode, *sqlgraph.C
 		_node.ExpiresAt = value
 	}
 	if value, ok := _c.mutation.Used(); ok {
-		_spec.SetField(authorizationcode.FieldUsed, field.TypeInt16, value)
+		_spec.SetField(authorizationcode.FieldUsed, field.TypeInt8, value)
 		_node.Used = value
 	}
 	return _node, _spec
@@ -260,7 +260,7 @@ func (u *AuthorizationCodeUpsert) AddExpiresAt(v int64) *AuthorizationCodeUpsert
 }
 
 // SetUsed sets the "used" field.
-func (u *AuthorizationCodeUpsert) SetUsed(v int16) *AuthorizationCodeUpsert {
+func (u *AuthorizationCodeUpsert) SetUsed(v int8) *AuthorizationCodeUpsert {
 	u.Set(authorizationcode.FieldUsed, v)
 	return u
 }
@@ -272,7 +272,7 @@ func (u *AuthorizationCodeUpsert) UpdateUsed() *AuthorizationCodeUpsert {
 }
 
 // AddUsed adds v to the "used" field.
-func (u *AuthorizationCodeUpsert) AddUsed(v int16) *AuthorizationCodeUpsert {
+func (u *AuthorizationCodeUpsert) AddUsed(v int8) *AuthorizationCodeUpsert {
 	u.Add(authorizationcode.FieldUsed, v)
 	return u
 }
@@ -375,14 +375,14 @@ func (u *AuthorizationCodeUpsertOne) UpdateExpiresAt() *AuthorizationCodeUpsertO
 }
 
 // SetUsed sets the "used" field.
-func (u *AuthorizationCodeUpsertOne) SetUsed(v int16) *AuthorizationCodeUpsertOne {
+func (u *AuthorizationCodeUpsertOne) SetUsed(v int8) *AuthorizationCodeUpsertOne {
 	return u.Update(func(s *AuthorizationCodeUpsert) {
 		s.SetUsed(v)
 	})
 }
 
 // AddUsed adds v to the "used" field.
-func (u *AuthorizationCodeUpsertOne) AddUsed(v int16) *AuthorizationCodeUpsertOne {
+func (u *AuthorizationCodeUpsertOne) AddUsed(v int8) *AuthorizationCodeUpsertOne {
 	return u.Update(func(s *AuthorizationCodeUpsert) {
 		s.AddUsed(v)
 	})
@@ -659,14 +659,14 @@ func (u *AuthorizationCodeUpsertBulk) UpdateExpiresAt() *AuthorizationCodeUpsert
 }
 
 // SetUsed sets the "used" field.
-func (u *AuthorizationCodeUpsertBulk) SetUsed(v int16) *AuthorizationCodeUpsertBulk {
+func (u *AuthorizationCodeUpsertBulk) SetUsed(v int8) *AuthorizationCodeUpsertBulk {
 	return u.Update(func(s *AuthorizationCodeUpsert) {
 		s.SetUsed(v)
 	})
 }
 
 // AddUsed adds v to the "used" field.
-func (u *AuthorizationCodeUpsertBulk) AddUsed(v int16) *AuthorizationCodeUpsertBulk {
+func (u *AuthorizationCodeUpsertBulk) AddUsed(v int8) *AuthorizationCodeUpsertBulk {
 	return u.Update(func(s *AuthorizationCodeUpsert) {
 		s.AddUsed(v)
 	})

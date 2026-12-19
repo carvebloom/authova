@@ -47,7 +47,7 @@ func (_c *RefreshFamilyCreate) SetExpiresAt(v int64) *RefreshFamilyCreate {
 }
 
 // SetRevoked sets the "revoked" field.
-func (_c *RefreshFamilyCreate) SetRevoked(v int16) *RefreshFamilyCreate {
+func (_c *RefreshFamilyCreate) SetRevoked(v int8) *RefreshFamilyCreate {
 	_c.mutation.SetRevoked(v)
 	return _c
 }
@@ -180,7 +180,7 @@ func (_c *RefreshFamilyCreate) createSpec() (*RefreshFamily, *sqlgraph.CreateSpe
 		_node.ExpiresAt = value
 	}
 	if value, ok := _c.mutation.Revoked(); ok {
-		_spec.SetField(refreshfamily.FieldRevoked, field.TypeInt16, value)
+		_spec.SetField(refreshfamily.FieldRevoked, field.TypeInt8, value)
 		_node.Revoked = value
 	}
 	return _node, _spec
@@ -290,7 +290,7 @@ func (u *RefreshFamilyUpsert) AddExpiresAt(v int64) *RefreshFamilyUpsert {
 }
 
 // SetRevoked sets the "revoked" field.
-func (u *RefreshFamilyUpsert) SetRevoked(v int16) *RefreshFamilyUpsert {
+func (u *RefreshFamilyUpsert) SetRevoked(v int8) *RefreshFamilyUpsert {
 	u.Set(refreshfamily.FieldRevoked, v)
 	return u
 }
@@ -302,7 +302,7 @@ func (u *RefreshFamilyUpsert) UpdateRevoked() *RefreshFamilyUpsert {
 }
 
 // AddRevoked adds v to the "revoked" field.
-func (u *RefreshFamilyUpsert) AddRevoked(v int16) *RefreshFamilyUpsert {
+func (u *RefreshFamilyUpsert) AddRevoked(v int8) *RefreshFamilyUpsert {
 	u.Add(refreshfamily.FieldRevoked, v)
 	return u
 }
@@ -419,14 +419,14 @@ func (u *RefreshFamilyUpsertOne) UpdateExpiresAt() *RefreshFamilyUpsertOne {
 }
 
 // SetRevoked sets the "revoked" field.
-func (u *RefreshFamilyUpsertOne) SetRevoked(v int16) *RefreshFamilyUpsertOne {
+func (u *RefreshFamilyUpsertOne) SetRevoked(v int8) *RefreshFamilyUpsertOne {
 	return u.Update(func(s *RefreshFamilyUpsert) {
 		s.SetRevoked(v)
 	})
 }
 
 // AddRevoked adds v to the "revoked" field.
-func (u *RefreshFamilyUpsertOne) AddRevoked(v int16) *RefreshFamilyUpsertOne {
+func (u *RefreshFamilyUpsertOne) AddRevoked(v int8) *RefreshFamilyUpsertOne {
 	return u.Update(func(s *RefreshFamilyUpsert) {
 		s.AddRevoked(v)
 	})
@@ -717,14 +717,14 @@ func (u *RefreshFamilyUpsertBulk) UpdateExpiresAt() *RefreshFamilyUpsertBulk {
 }
 
 // SetRevoked sets the "revoked" field.
-func (u *RefreshFamilyUpsertBulk) SetRevoked(v int16) *RefreshFamilyUpsertBulk {
+func (u *RefreshFamilyUpsertBulk) SetRevoked(v int8) *RefreshFamilyUpsertBulk {
 	return u.Update(func(s *RefreshFamilyUpsert) {
 		s.SetRevoked(v)
 	})
 }
 
 // AddRevoked adds v to the "revoked" field.
-func (u *RefreshFamilyUpsertBulk) AddRevoked(v int16) *RefreshFamilyUpsertBulk {
+func (u *RefreshFamilyUpsertBulk) AddRevoked(v int8) *RefreshFamilyUpsertBulk {
 	return u.Update(func(s *RefreshFamilyUpsert) {
 		s.AddRevoked(v)
 	})

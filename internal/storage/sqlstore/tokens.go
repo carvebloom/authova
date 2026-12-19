@@ -60,7 +60,7 @@ func (t *tx) Code(digest string, lock bool) (domain.Code, error) {
 }
 
 func (t *tx) PutCode(c domain.Code) error {
-	q := t.entities().AuthorizationCode.Create().SetAppID(t.app).SetID(c.Digest).SetFlowID(c.FlowID).SetExpiresAt(c.Expires).SetUsed(int16(boolInt(c.Used))).OnConflict(t.conflictColumns([]string{"app_id", "digest"}, []string{"used"})...)
+	q := t.entities().AuthorizationCode.Create().SetAppID(t.app).SetID(c.Digest).SetFlowID(c.FlowID).SetExpiresAt(c.Expires).SetUsed(int8(boolInt(c.Used))).OnConflict(t.conflictColumns([]string{"app_id", "digest"}, []string{"used"})...)
 	return t.typedUpsert(func() error { return q.Exec(t.ctx) }, func() (bool, error) {
 		return t.entities().AuthorizationCode.Query().Where(authorizationcode.AppIDEQ(t.app), authorizationcode.IDEQ(c.Digest)).Exist(t.ctx)
 	})
@@ -81,7 +81,7 @@ func (t *tx) PutToken(tok domain.Token) error {
 	if e != nil {
 		return e
 	}
-	q := t.entities().AccessToken.Create().SetAppID(t.app).SetID(tok.ID).SetClientID(tok.ClientID).SetNillableUserID(optionalString(tok.UserID)).SetNillableSessionID(optionalString(tok.SessionID)).SetNillableFamilyID(optionalString(tok.FamilyID)).SetExpiresAt(tok.Expires).SetRevoked(int16(boolInt(tok.Revoked))).SetPayload(b).OnConflict(t.conflictColumns([]string{"app_id", "id"}, []string{"revoked", "payload"})...)
+	q := t.entities().AccessToken.Create().SetAppID(t.app).SetID(tok.ID).SetClientID(tok.ClientID).SetNillableUserID(optionalString(tok.UserID)).SetNillableSessionID(optionalString(tok.SessionID)).SetNillableFamilyID(optionalString(tok.FamilyID)).SetExpiresAt(tok.Expires).SetRevoked(int8(boolInt(tok.Revoked))).SetPayload(b).OnConflict(t.conflictColumns([]string{"app_id", "id"}, []string{"revoked", "payload"})...)
 	return t.typedUpsert(func() error { return q.Exec(t.ctx) }, func() (bool, error) {
 		return t.entities().AccessToken.Query().Where(accesstoken.AppIDEQ(t.app), accesstoken.IDEQ(tok.ID)).Exist(t.ctx)
 	})
@@ -131,7 +131,7 @@ func (t *tx) PutRefresh(r domain.Refresh) error {
 	if e != nil {
 		return e
 	}
-	q := t.entities().RefreshToken.Create().SetAppID(t.app).SetID(r.Digest).SetFamilyID(r.FamilyID).SetGeneration(r.Generation).SetUsed(int16(boolInt(r.Used))).SetExpiresAt(r.Expires).SetPayload(b).OnConflict(t.conflictColumns([]string{"app_id", "digest"}, []string{"used", "payload"})...)
+	q := t.entities().RefreshToken.Create().SetAppID(t.app).SetID(r.Digest).SetFamilyID(r.FamilyID).SetGeneration(r.Generation).SetUsed(int8(boolInt(r.Used))).SetExpiresAt(r.Expires).SetPayload(b).OnConflict(t.conflictColumns([]string{"app_id", "digest"}, []string{"used", "payload"})...)
 	return t.typedUpsert(func() error { return q.Exec(t.ctx) }, func() (bool, error) {
 		return t.entities().RefreshToken.Query().Where(refreshtoken.AppIDEQ(t.app), refreshtoken.IDEQ(r.Digest)).Exist(t.ctx)
 	})

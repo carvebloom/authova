@@ -93,7 +93,7 @@ func ExpiresAt(v int64) predicate.AccessToken {
 }
 
 // Revoked applies equality check predicate on the "revoked" field. It's identical to RevokedEQ.
-func Revoked(v int16) predicate.AccessToken {
+func Revoked(v int8) predicate.AccessToken {
 	return predicate.AccessToken(sql.FieldEQ(FieldRevoked, v))
 }
 
@@ -498,42 +498,42 @@ func ExpiresAtLTE(v int64) predicate.AccessToken {
 }
 
 // RevokedEQ applies the EQ predicate on the "revoked" field.
-func RevokedEQ(v int16) predicate.AccessToken {
+func RevokedEQ(v int8) predicate.AccessToken {
 	return predicate.AccessToken(sql.FieldEQ(FieldRevoked, v))
 }
 
 // RevokedNEQ applies the NEQ predicate on the "revoked" field.
-func RevokedNEQ(v int16) predicate.AccessToken {
+func RevokedNEQ(v int8) predicate.AccessToken {
 	return predicate.AccessToken(sql.FieldNEQ(FieldRevoked, v))
 }
 
 // RevokedIn applies the In predicate on the "revoked" field.
-func RevokedIn(vs ...int16) predicate.AccessToken {
+func RevokedIn(vs ...int8) predicate.AccessToken {
 	return predicate.AccessToken(sql.FieldIn(FieldRevoked, vs...))
 }
 
 // RevokedNotIn applies the NotIn predicate on the "revoked" field.
-func RevokedNotIn(vs ...int16) predicate.AccessToken {
+func RevokedNotIn(vs ...int8) predicate.AccessToken {
 	return predicate.AccessToken(sql.FieldNotIn(FieldRevoked, vs...))
 }
 
 // RevokedGT applies the GT predicate on the "revoked" field.
-func RevokedGT(v int16) predicate.AccessToken {
+func RevokedGT(v int8) predicate.AccessToken {
 	return predicate.AccessToken(sql.FieldGT(FieldRevoked, v))
 }
 
 // RevokedGTE applies the GTE predicate on the "revoked" field.
-func RevokedGTE(v int16) predicate.AccessToken {
+func RevokedGTE(v int8) predicate.AccessToken {
 	return predicate.AccessToken(sql.FieldGTE(FieldRevoked, v))
 }
 
 // RevokedLT applies the LT predicate on the "revoked" field.
-func RevokedLT(v int16) predicate.AccessToken {
+func RevokedLT(v int8) predicate.AccessToken {
 	return predicate.AccessToken(sql.FieldLT(FieldRevoked, v))
 }
 
 // RevokedLTE applies the LTE predicate on the "revoked" field.
-func RevokedLTE(v int16) predicate.AccessToken {
+func RevokedLTE(v int8) predicate.AccessToken {
 	return predicate.AccessToken(sql.FieldLTE(FieldRevoked, v))
 }
 

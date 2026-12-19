@@ -228,14 +228,14 @@ func TestMaintenanceGates(t *testing.T) {
 				}
 			}
 			healthy()
-			exec(migrator, "UPDATE authova_schema SET version=8")
+			exec(migrator, "UPDATE authova_schema SET version=?", schemaVersion+1)
 			reject()
 			if e = migrator.Migrate(ctx); e == nil {
-				t.Fatal("pre-consolidation schema was renumbered")
+				t.Fatal("newer schema was renumbered")
 			}
 			var preservedVersion int
-			if e = migrator.db.QueryRowContext(ctx, "SELECT version FROM authova_schema WHERE singleton=1").Scan(&preservedVersion); e != nil || preservedVersion != 8 {
-				t.Fatal("refused old history was modified", preservedVersion, e)
+			if e = migrator.db.QueryRowContext(ctx, "SELECT version FROM authova_schema WHERE singleton=1").Scan(&preservedVersion); e != nil || preservedVersion != schemaVersion+1 {
+				t.Fatal("refused newer history was modified", preservedVersion, e)
 			}
 			exec(migrator, "UPDATE authova_schema SET version=?", schemaVersion)
 			if e = migrator.CheckRuntime(ctx); e == nil {
@@ -335,7 +335,7 @@ func TestMaintenanceGates(t *testing.T) {
 				t.Fatalf("lease exposed twice %d %v", len(again), e)
 			}
 			exec(migrator, "UPDATE outbox SET available_at=?", old)
-			exec(migrator, "UPDATE outbox_dispatch SET next_dispatch_at=?", old*1000000)
+			exec(migrator, "UPDATE outbox_dispatch SET next_dispatch_at_us=?", old*1000000)
 			second, e := runtime.LeaseMessages(ctx, ports.DeliveryLeaseRequest{Limit: 20, AppLimit: 2})
 			if e != nil || len(second) != 1 {
 				t.Fatalf("second lease %d %v", len(second), e)

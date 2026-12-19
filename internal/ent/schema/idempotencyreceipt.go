@@ -5,6 +5,7 @@ import (
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
 )
 
 type IdempotencyReceipt struct{ ent.Schema }
@@ -18,4 +19,8 @@ func (IdempotencyReceipt) Fields() []ent.Field {
 }
 func (IdempotencyReceipt) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "idempotency"}}
+}
+
+func (IdempotencyReceipt) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("app_id", "expires_at").StorageKey("idx_idempotency_expiry")}
 }

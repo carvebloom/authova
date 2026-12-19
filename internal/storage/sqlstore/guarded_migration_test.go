@@ -62,48 +62,57 @@ func (r *migrationAdmissionRows) Next(dest []driver.Value) error {
 }
 
 func TestGuardedMigrationApprovesOnlyExactSourceBeforeWrites(t *testing.T) {
-	const checksum = "a1db734a974638780c9aa29140e406d525d23e6388dd79cac191b11321ce38f5"
-	const fourth = "513246aab85713831a338b24791c818eef65ae23b6977c1b59fadc6934eb4220"
-	const third = "e921cb53e87ff6afd71a8fcc2e664d7c24349f0bdfc299b846703cca20087050"
-	const previous = "92fffe90e6cbcfe93dd11b93beaa2d4c60289e25f9270318d1c38917dc0348c3"
-	const second = "3c0298657565ba7109fbc3b09d6731dacc2186dc53ba2a77d785990dcd0ea6dd"
+	// Pin the historical checksums independently of the embedded catalog.
+	const checksum = "b7a217cacfa45d1395b2962f88d59833f8dafe527b363b2e0cdffef5fab46ece"
+	earlier := [...]string{
+		"92fffe90e6cbcfe93dd11b93beaa2d4c60289e25f9270318d1c38917dc0348c3",
+		"3c0298657565ba7109fbc3b09d6731dacc2186dc53ba2a77d785990dcd0ea6dd",
+		"e921cb53e87ff6afd71a8fcc2e664d7c24349f0bdfc299b846703cca20087050",
+		"513246aab85713831a338b24791c818eef65ae23b6977c1b59fadc6934eb4220",
+		"a1db734a974638780c9aa29140e406d525d23e6388dd79cac191b11321ce38f5",
+	}
 	for _, tc := range []struct {
-		name      string
-		target    int
-		source    int64
-		dirty     int64
-		current   string
-		count     int64
-		history   string
-		wantErr   string
-		wantWrite bool
+		name         string
+		target       int
+		source       int64
+		dirty        int64
+		current      string
+		count        int64
+		history      string
+		invalidTable string
+		wantErr      string
+		wantWrite    bool
 	}{
-		{name: "exact", target: 6, source: 5, current: checksum, count: 5, history: checksum, wantWrite: true},
-		{name: "wrong compiled target", target: 7, wantErr: "target must be"},
-		{name: "already applied", target: 6, source: 6, wantErr: "source version mismatch"},
-		{name: "dirty", target: 6, source: 5, dirty: 1, wantErr: "dirty migration"},
-		{name: "incomplete history", target: 6, source: 5, current: checksum, wantErr: "history count mismatch"},
-		{name: "history tampered", target: 6, source: 5, current: checksum, count: 5, history: "other", wantErr: "checksum mismatch"},
-		{name: "wrong current checksum", target: 6, source: 5, current: "other", count: 5, history: checksum, wantErr: "checksum mismatch"},
+		{name: "exact", target: 7, source: 6, current: checksum, count: 6, history: checksum, wantWrite: true},
+		{name: "invalid source data", target: 7, source: 6, current: checksum, count: 6, history: checksum, invalidTable: "users", wantErr: "constraints on users"},
+		{name: "wrong compiled target", target: 8, wantErr: "target must be"},
+		{name: "already applied", target: 7, source: 7, wantErr: "source version mismatch"},
+		{name: "dirty", target: 7, source: 6, dirty: 1, wantErr: "dirty migration"},
+		{name: "incomplete history", target: 7, source: 6, current: checksum, wantErr: "history count mismatch"},
+		{name: "history tampered", target: 7, source: 6, current: checksum, count: 6, history: "other", wantErr: "checksum mismatch"},
+		{name: "wrong current checksum", target: 7, source: 6, current: "other", count: 6, history: checksum, wantErr: "checksum mismatch"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &migrationAdmissionFixture{}
-			if tc.target == 6 {
+			if tc.target == 7 {
 				f.want = []migrationRead{
 					{"SELECT GET_LOCK(", []driver.Value{int64(1)}},
 					{"SELECT COUNT(*) FROM information_schema.tables", []driver.Value{int64(1)}},
 					{"SELECT version,dirty,checksum FROM authova_schema", []driver.Value{tc.source, tc.dirty, tc.current}},
 				}
-				if tc.source == 5 && tc.dirty == 0 {
+				if tc.source == 6 && tc.dirty == 0 {
 					f.want = append(f.want, migrationRead{"SELECT COUNT(*) FROM authova_migration_history", []driver.Value{tc.count}})
-					if tc.count == 5 {
-						f.want = append(f.want, migrationRead{"SELECT checksum FROM authova_migration_history WHERE version=?", []driver.Value{previous}})
-						f.want = append(f.want, migrationRead{"SELECT checksum FROM authova_migration_history WHERE version=?", []driver.Value{second}})
-						f.want = append(f.want, migrationRead{"SELECT checksum FROM authova_migration_history WHERE version=?", []driver.Value{third}})
-						f.want = append(f.want, migrationRead{"SELECT checksum FROM authova_migration_history WHERE version=?", []driver.Value{fourth}})
-						f.want = append(f.want, migrationRead{"SELECT checksum FROM authova_migration_history WHERE version=?", []driver.Value{tc.history}})
+					if tc.count == 6 {
+						const query = "SELECT checksum FROM authova_migration_history WHERE version=?"
+						for _, sum := range earlier {
+							f.want = append(f.want, migrationRead{query, []driver.Value{sum}})
+						}
+						f.want = append(f.want, migrationRead{query, []driver.Value{tc.history}})
 					}
 				}
+			}
+			if tc.wantWrite || tc.invalidTable != "" {
+				f.want = append(f.want, migrationRead{checkV7Source, []driver.Value{tc.invalidTable}})
 			}
 			name := fmt.Sprintf("authova_guarded_migration_%d", unlockSequence.Add(1))
 			sql.Register(name, f)
@@ -112,7 +121,7 @@ func TestGuardedMigrationApprovesOnlyExactSourceBeforeWrites(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer db.Close()
-			err = (&Store{db: db, dialect: "mysql"}).MigrateFrom(context.Background(), 5, tc.target)
+			err = (&Store{db: db, dialect: "mysql"}).MigrateFrom(context.Background(), 6, tc.target)
 			if f.lock || f.reads != len(f.want) {
 				t.Fatalf("query count or lock state wrong: read %d of %d, locked %t", f.reads, len(f.want), f.lock)
 			}

@@ -29,7 +29,7 @@ func (_c *SigningKeyCreate) SetAppID(v string) *SigningKeyCreate {
 }
 
 // SetCurrentKey sets the "current_key" field.
-func (_c *SigningKeyCreate) SetCurrentKey(v int16) *SigningKeyCreate {
+func (_c *SigningKeyCreate) SetCurrentKey(v int8) *SigningKeyCreate {
 	_c.mutation.SetCurrentKey(v)
 	return _c
 }
@@ -161,7 +161,7 @@ func (_c *SigningKeyCreate) createSpec() (*SigningKey, *sqlgraph.CreateSpec) {
 		_node.AppID = value
 	}
 	if value, ok := _c.mutation.CurrentKey(); ok {
-		_spec.SetField(signingkey.FieldCurrentKey, field.TypeInt16, value)
+		_spec.SetField(signingkey.FieldCurrentKey, field.TypeInt8, value)
 		_node.CurrentKey = value
 	}
 	if value, ok := _c.mutation.RetireAt(); ok {
@@ -241,7 +241,7 @@ func (u *SigningKeyUpsert) UpdateAppID() *SigningKeyUpsert {
 }
 
 // SetCurrentKey sets the "current_key" field.
-func (u *SigningKeyUpsert) SetCurrentKey(v int16) *SigningKeyUpsert {
+func (u *SigningKeyUpsert) SetCurrentKey(v int8) *SigningKeyUpsert {
 	u.Set(signingkey.FieldCurrentKey, v)
 	return u
 }
@@ -253,7 +253,7 @@ func (u *SigningKeyUpsert) UpdateCurrentKey() *SigningKeyUpsert {
 }
 
 // AddCurrentKey adds v to the "current_key" field.
-func (u *SigningKeyUpsert) AddCurrentKey(v int16) *SigningKeyUpsert {
+func (u *SigningKeyUpsert) AddCurrentKey(v int8) *SigningKeyUpsert {
 	u.Add(signingkey.FieldCurrentKey, v)
 	return u
 }
@@ -369,14 +369,14 @@ func (u *SigningKeyUpsertOne) UpdateAppID() *SigningKeyUpsertOne {
 }
 
 // SetCurrentKey sets the "current_key" field.
-func (u *SigningKeyUpsertOne) SetCurrentKey(v int16) *SigningKeyUpsertOne {
+func (u *SigningKeyUpsertOne) SetCurrentKey(v int8) *SigningKeyUpsertOne {
 	return u.Update(func(s *SigningKeyUpsert) {
 		s.SetCurrentKey(v)
 	})
 }
 
 // AddCurrentKey adds v to the "current_key" field.
-func (u *SigningKeyUpsertOne) AddCurrentKey(v int16) *SigningKeyUpsertOne {
+func (u *SigningKeyUpsertOne) AddCurrentKey(v int8) *SigningKeyUpsertOne {
 	return u.Update(func(s *SigningKeyUpsert) {
 		s.AddCurrentKey(v)
 	})
@@ -674,14 +674,14 @@ func (u *SigningKeyUpsertBulk) UpdateAppID() *SigningKeyUpsertBulk {
 }
 
 // SetCurrentKey sets the "current_key" field.
-func (u *SigningKeyUpsertBulk) SetCurrentKey(v int16) *SigningKeyUpsertBulk {
+func (u *SigningKeyUpsertBulk) SetCurrentKey(v int8) *SigningKeyUpsertBulk {
 	return u.Update(func(s *SigningKeyUpsert) {
 		s.SetCurrentKey(v)
 	})
 }
 
 // AddCurrentKey adds v to the "current_key" field.
-func (u *SigningKeyUpsertBulk) AddCurrentKey(v int16) *SigningKeyUpsertBulk {
+func (u *SigningKeyUpsertBulk) AddCurrentKey(v int8) *SigningKeyUpsertBulk {
 	return u.Update(func(s *SigningKeyUpsert) {
 		s.AddCurrentKey(v)
 	})

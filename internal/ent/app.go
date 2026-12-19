@@ -29,7 +29,7 @@ type App struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt int64 `json:"created_at,omitempty"`
 	// RequireMfa holds the value of the "require_mfa" field.
-	RequireMfa int16 `json:"require_mfa,omitempty"`
+	RequireMfa int8 `json:"require_mfa,omitempty"`
 	// Issuer holds the value of the "issuer" field.
 	Issuer string `json:"issuer,omitempty"`
 	// AuthenticationPolicy holds the value of the "authentication_policy" field.
@@ -111,7 +111,7 @@ func (_m *App) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field require_mfa", values[i])
 			} else if value.Valid {
-				_m.RequireMfa = int16(value.Int64)
+				_m.RequireMfa = int8(value.Int64)
 			}
 		case app.FieldIssuer:
 			if value, ok := values[i].(*sql.NullString); !ok {

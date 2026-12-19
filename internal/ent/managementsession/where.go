@@ -73,7 +73,7 @@ func ExpiresAt(v int64) predicate.ManagementSession {
 }
 
 // Revoked applies equality check predicate on the "revoked" field. It's identical to RevokedEQ.
-func Revoked(v int16) predicate.ManagementSession {
+func Revoked(v int8) predicate.ManagementSession {
 	return predicate.ManagementSession(sql.FieldEQ(FieldRevoked, v))
 }
 
@@ -188,42 +188,42 @@ func ExpiresAtLTE(v int64) predicate.ManagementSession {
 }
 
 // RevokedEQ applies the EQ predicate on the "revoked" field.
-func RevokedEQ(v int16) predicate.ManagementSession {
+func RevokedEQ(v int8) predicate.ManagementSession {
 	return predicate.ManagementSession(sql.FieldEQ(FieldRevoked, v))
 }
 
 // RevokedNEQ applies the NEQ predicate on the "revoked" field.
-func RevokedNEQ(v int16) predicate.ManagementSession {
+func RevokedNEQ(v int8) predicate.ManagementSession {
 	return predicate.ManagementSession(sql.FieldNEQ(FieldRevoked, v))
 }
 
 // RevokedIn applies the In predicate on the "revoked" field.
-func RevokedIn(vs ...int16) predicate.ManagementSession {
+func RevokedIn(vs ...int8) predicate.ManagementSession {
 	return predicate.ManagementSession(sql.FieldIn(FieldRevoked, vs...))
 }
 
 // RevokedNotIn applies the NotIn predicate on the "revoked" field.
-func RevokedNotIn(vs ...int16) predicate.ManagementSession {
+func RevokedNotIn(vs ...int8) predicate.ManagementSession {
 	return predicate.ManagementSession(sql.FieldNotIn(FieldRevoked, vs...))
 }
 
 // RevokedGT applies the GT predicate on the "revoked" field.
-func RevokedGT(v int16) predicate.ManagementSession {
+func RevokedGT(v int8) predicate.ManagementSession {
 	return predicate.ManagementSession(sql.FieldGT(FieldRevoked, v))
 }
 
 // RevokedGTE applies the GTE predicate on the "revoked" field.
-func RevokedGTE(v int16) predicate.ManagementSession {
+func RevokedGTE(v int8) predicate.ManagementSession {
 	return predicate.ManagementSession(sql.FieldGTE(FieldRevoked, v))
 }
 
 // RevokedLT applies the LT predicate on the "revoked" field.
-func RevokedLT(v int16) predicate.ManagementSession {
+func RevokedLT(v int8) predicate.ManagementSession {
 	return predicate.ManagementSession(sql.FieldLT(FieldRevoked, v))
 }
 
 // RevokedLTE applies the LTE predicate on the "revoked" field.
-func RevokedLTE(v int16) predicate.ManagementSession {
+func RevokedLTE(v int8) predicate.ManagementSession {
 	return predicate.ManagementSession(sql.FieldLTE(FieldRevoked, v))
 }
 

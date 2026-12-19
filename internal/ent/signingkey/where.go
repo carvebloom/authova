@@ -68,7 +68,7 @@ func AppID(v string) predicate.SigningKey {
 }
 
 // CurrentKey applies equality check predicate on the "current_key" field. It's identical to CurrentKeyEQ.
-func CurrentKey(v int16) predicate.SigningKey {
+func CurrentKey(v int8) predicate.SigningKey {
 	return predicate.SigningKey(sql.FieldEQ(FieldCurrentKey, v))
 }
 
@@ -153,42 +153,42 @@ func AppIDContainsFold(v string) predicate.SigningKey {
 }
 
 // CurrentKeyEQ applies the EQ predicate on the "current_key" field.
-func CurrentKeyEQ(v int16) predicate.SigningKey {
+func CurrentKeyEQ(v int8) predicate.SigningKey {
 	return predicate.SigningKey(sql.FieldEQ(FieldCurrentKey, v))
 }
 
 // CurrentKeyNEQ applies the NEQ predicate on the "current_key" field.
-func CurrentKeyNEQ(v int16) predicate.SigningKey {
+func CurrentKeyNEQ(v int8) predicate.SigningKey {
 	return predicate.SigningKey(sql.FieldNEQ(FieldCurrentKey, v))
 }
 
 // CurrentKeyIn applies the In predicate on the "current_key" field.
-func CurrentKeyIn(vs ...int16) predicate.SigningKey {
+func CurrentKeyIn(vs ...int8) predicate.SigningKey {
 	return predicate.SigningKey(sql.FieldIn(FieldCurrentKey, vs...))
 }
 
 // CurrentKeyNotIn applies the NotIn predicate on the "current_key" field.
-func CurrentKeyNotIn(vs ...int16) predicate.SigningKey {
+func CurrentKeyNotIn(vs ...int8) predicate.SigningKey {
 	return predicate.SigningKey(sql.FieldNotIn(FieldCurrentKey, vs...))
 }
 
 // CurrentKeyGT applies the GT predicate on the "current_key" field.
-func CurrentKeyGT(v int16) predicate.SigningKey {
+func CurrentKeyGT(v int8) predicate.SigningKey {
 	return predicate.SigningKey(sql.FieldGT(FieldCurrentKey, v))
 }
 
 // CurrentKeyGTE applies the GTE predicate on the "current_key" field.
-func CurrentKeyGTE(v int16) predicate.SigningKey {
+func CurrentKeyGTE(v int8) predicate.SigningKey {
 	return predicate.SigningKey(sql.FieldGTE(FieldCurrentKey, v))
 }
 
 // CurrentKeyLT applies the LT predicate on the "current_key" field.
-func CurrentKeyLT(v int16) predicate.SigningKey {
+func CurrentKeyLT(v int8) predicate.SigningKey {
 	return predicate.SigningKey(sql.FieldLT(FieldCurrentKey, v))
 }
 
 // CurrentKeyLTE applies the LTE predicate on the "current_key" field.
-func CurrentKeyLTE(v int16) predicate.SigningKey {
+func CurrentKeyLTE(v int8) predicate.SigningKey {
 	return predicate.SigningKey(sql.FieldLTE(FieldCurrentKey, v))
 }
 

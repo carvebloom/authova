@@ -77,14 +77,14 @@ func (_u *AuthorizationCodeUpdate) AddExpiresAt(v int64) *AuthorizationCodeUpdat
 }
 
 // SetUsed sets the "used" field.
-func (_u *AuthorizationCodeUpdate) SetUsed(v int16) *AuthorizationCodeUpdate {
+func (_u *AuthorizationCodeUpdate) SetUsed(v int8) *AuthorizationCodeUpdate {
 	_u.mutation.ResetUsed()
 	_u.mutation.SetUsed(v)
 	return _u
 }
 
 // SetNillableUsed sets the "used" field if the given value is not nil.
-func (_u *AuthorizationCodeUpdate) SetNillableUsed(v *int16) *AuthorizationCodeUpdate {
+func (_u *AuthorizationCodeUpdate) SetNillableUsed(v *int8) *AuthorizationCodeUpdate {
 	if v != nil {
 		_u.SetUsed(*v)
 	}
@@ -92,7 +92,7 @@ func (_u *AuthorizationCodeUpdate) SetNillableUsed(v *int16) *AuthorizationCodeU
 }
 
 // AddUsed adds value to the "used" field.
-func (_u *AuthorizationCodeUpdate) AddUsed(v int16) *AuthorizationCodeUpdate {
+func (_u *AuthorizationCodeUpdate) AddUsed(v int8) *AuthorizationCodeUpdate {
 	_u.mutation.AddUsed(v)
 	return _u
 }
@@ -169,10 +169,10 @@ func (_u *AuthorizationCodeUpdate) sqlSave(ctx context.Context) (_node int, err 
 		_spec.AddField(authorizationcode.FieldExpiresAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Used(); ok {
-		_spec.SetField(authorizationcode.FieldUsed, field.TypeInt16, value)
+		_spec.SetField(authorizationcode.FieldUsed, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedUsed(); ok {
-		_spec.AddField(authorizationcode.FieldUsed, field.TypeInt16, value)
+		_spec.AddField(authorizationcode.FieldUsed, field.TypeInt8, value)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -244,14 +244,14 @@ func (_u *AuthorizationCodeUpdateOne) AddExpiresAt(v int64) *AuthorizationCodeUp
 }
 
 // SetUsed sets the "used" field.
-func (_u *AuthorizationCodeUpdateOne) SetUsed(v int16) *AuthorizationCodeUpdateOne {
+func (_u *AuthorizationCodeUpdateOne) SetUsed(v int8) *AuthorizationCodeUpdateOne {
 	_u.mutation.ResetUsed()
 	_u.mutation.SetUsed(v)
 	return _u
 }
 
 // SetNillableUsed sets the "used" field if the given value is not nil.
-func (_u *AuthorizationCodeUpdateOne) SetNillableUsed(v *int16) *AuthorizationCodeUpdateOne {
+func (_u *AuthorizationCodeUpdateOne) SetNillableUsed(v *int8) *AuthorizationCodeUpdateOne {
 	if v != nil {
 		_u.SetUsed(*v)
 	}
@@ -259,7 +259,7 @@ func (_u *AuthorizationCodeUpdateOne) SetNillableUsed(v *int16) *AuthorizationCo
 }
 
 // AddUsed adds value to the "used" field.
-func (_u *AuthorizationCodeUpdateOne) AddUsed(v int16) *AuthorizationCodeUpdateOne {
+func (_u *AuthorizationCodeUpdateOne) AddUsed(v int8) *AuthorizationCodeUpdateOne {
 	_u.mutation.AddUsed(v)
 	return _u
 }
@@ -366,10 +366,10 @@ func (_u *AuthorizationCodeUpdateOne) sqlSave(ctx context.Context) (_node *Autho
 		_spec.AddField(authorizationcode.FieldExpiresAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Used(); ok {
-		_spec.SetField(authorizationcode.FieldUsed, field.TypeInt16, value)
+		_spec.SetField(authorizationcode.FieldUsed, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedUsed(); ok {
-		_spec.AddField(authorizationcode.FieldUsed, field.TypeInt16, value)
+		_spec.AddField(authorizationcode.FieldUsed, field.TypeInt8, value)
 	}
 	_node = &AuthorizationCode{config: _u.config}
 	_spec.Assign = _node.assignValues

@@ -71,7 +71,7 @@ var (
 	// FailureCodeValidator is a validator for the "failure_code" field. It is called by the builders before save.
 	FailureCodeValidator func(string) error
 	// DefaultOutcomeUnknown holds the default value on creation for the "outcome_unknown" field.
-	DefaultOutcomeUnknown int16
+	DefaultOutcomeUnknown int8
 	// AppIDValidator is a validator for the "app_id" field. It is called by the builders before save.
 	AppIDValidator func(string) error
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.

@@ -93,7 +93,7 @@ func CreatedAt(v int64) predicate.App {
 }
 
 // RequireMfa applies equality check predicate on the "require_mfa" field. It's identical to RequireMfaEQ.
-func RequireMfa(v int16) predicate.App {
+func RequireMfa(v int8) predicate.App {
 	return predicate.App(sql.FieldEQ(FieldRequireMfa, v))
 }
 
@@ -458,42 +458,42 @@ func CreatedAtLTE(v int64) predicate.App {
 }
 
 // RequireMfaEQ applies the EQ predicate on the "require_mfa" field.
-func RequireMfaEQ(v int16) predicate.App {
+func RequireMfaEQ(v int8) predicate.App {
 	return predicate.App(sql.FieldEQ(FieldRequireMfa, v))
 }
 
 // RequireMfaNEQ applies the NEQ predicate on the "require_mfa" field.
-func RequireMfaNEQ(v int16) predicate.App {
+func RequireMfaNEQ(v int8) predicate.App {
 	return predicate.App(sql.FieldNEQ(FieldRequireMfa, v))
 }
 
 // RequireMfaIn applies the In predicate on the "require_mfa" field.
-func RequireMfaIn(vs ...int16) predicate.App {
+func RequireMfaIn(vs ...int8) predicate.App {
 	return predicate.App(sql.FieldIn(FieldRequireMfa, vs...))
 }
 
 // RequireMfaNotIn applies the NotIn predicate on the "require_mfa" field.
-func RequireMfaNotIn(vs ...int16) predicate.App {
+func RequireMfaNotIn(vs ...int8) predicate.App {
 	return predicate.App(sql.FieldNotIn(FieldRequireMfa, vs...))
 }
 
 // RequireMfaGT applies the GT predicate on the "require_mfa" field.
-func RequireMfaGT(v int16) predicate.App {
+func RequireMfaGT(v int8) predicate.App {
 	return predicate.App(sql.FieldGT(FieldRequireMfa, v))
 }
 
 // RequireMfaGTE applies the GTE predicate on the "require_mfa" field.
-func RequireMfaGTE(v int16) predicate.App {
+func RequireMfaGTE(v int8) predicate.App {
 	return predicate.App(sql.FieldGTE(FieldRequireMfa, v))
 }
 
 // RequireMfaLT applies the LT predicate on the "require_mfa" field.
-func RequireMfaLT(v int16) predicate.App {
+func RequireMfaLT(v int8) predicate.App {
 	return predicate.App(sql.FieldLT(FieldRequireMfa, v))
 }
 
 // RequireMfaLTE applies the LTE predicate on the "require_mfa" field.
-func RequireMfaLTE(v int16) predicate.App {
+func RequireMfaLTE(v int8) predicate.App {
 	return predicate.App(sql.FieldLTE(FieldRequireMfa, v))
 }
 

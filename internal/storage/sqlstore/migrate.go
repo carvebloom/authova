@@ -17,7 +17,7 @@ var schemaVersion = migrationcatalog.LatestVersion()
 
 // Migrate uses a dedicated deployment credential. Runtime startup never migrates.
 func (s *Store) Migrate(ctx context.Context) error {
-	return s.migrate(ctx, 0)
+	return s.migrate(ctx, 0, schemaVersion)
 }
 
 // MigrateFrom accepts one exact transition from a previously migrated database.
@@ -26,10 +26,13 @@ func (s *Store) MigrateFrom(ctx context.Context, from, to int) error {
 	if from < 1 || to != schemaVersion || to-1 != from {
 		return errors.New("guarded migration target must be the next compiled schema version")
 	}
-	return s.migrate(ctx, from)
+	return s.migrate(ctx, from, to)
 }
 
-func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
+func (s *Store) migrate(ctx context.Context, expectedFrom, target int) (result error) {
+	if target < 1 || target > schemaVersion || expectedFrom != 0 && expectedFrom+1 != target {
+		return errors.New("invalid migration range")
+	}
 	if err := migrationcatalog.Validate(s.dialect); err != nil {
 		return err
 	}
@@ -67,10 +70,7 @@ func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 		return e
 	}
 	if expectedFrom != 0 {
-		if version != expectedFrom {
-			return errors.New("guarded migration source version mismatch")
-		}
-		if e = s.checkMigrationHistory(ctx, c, names[:version], checksum); e != nil {
+		if e = s.verifyUpgrade(ctx, c, names, version, checksum, expectedFrom, target); e != nil {
 			return e
 		}
 	}
@@ -78,7 +78,7 @@ func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 	if e != nil {
 		return e
 	}
-	for index, name := range names {
+	for index, name := range names[:target] {
 		next := index + 1
 		if expectedFrom != 0 && next <= version {
 			if e = executor.Baseline(ctx, name); e != nil {
@@ -93,18 +93,8 @@ func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 		hash := sha256.Sum256(data)
 		want := hex.EncodeToString(hash[:])
 		if next <= version {
-			var stored string
-			err := c.QueryRowContext(ctx, "SELECT checksum FROM authova_migration_history WHERE version=?", next).Scan(&stored)
-			if errors.Is(err, sql.ErrNoRows) && next == version {
-				stored = checksum
-				if _, e = c.ExecContext(ctx, "INSERT INTO authova_migration_history(version,checksum) VALUES (?,?)", next, stored); e != nil {
-					return e
-				}
-			} else if err != nil {
-				return err
-			}
-			if stored != want {
-				return errors.New("migration checksum mismatch")
+			if e = verifyBaseline(ctx, c, next, version, checksum, want); e != nil {
+				return e
 			}
 			if e = executor.Baseline(ctx, name); e != nil {
 				return e
@@ -134,6 +124,36 @@ func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 			return e
 		}
 		version = next
+	}
+	return nil
+}
+
+func verifyBaseline(ctx context.Context, c *sql.Conn, next, version int, checksum, want string) error {
+	var stored string
+	err := c.QueryRowContext(ctx, "SELECT checksum FROM authova_migration_history WHERE version=?", next).Scan(&stored)
+	if errors.Is(err, sql.ErrNoRows) && next == version {
+		stored = checksum
+		if _, e := c.ExecContext(ctx, "INSERT INTO authova_migration_history(version,checksum) VALUES (?,?)", next, stored); e != nil {
+			return e
+		}
+	} else if err != nil {
+		return err
+	}
+	if stored != want {
+		return errors.New("migration checksum mismatch")
+	}
+	return nil
+}
+
+func (s *Store) verifyUpgrade(ctx context.Context, c *sql.Conn, names []string, version int, checksum string, expectedFrom, target int) error {
+	if version != expectedFrom {
+		return errors.New("guarded migration source version mismatch")
+	}
+	if err := s.checkMigrationHistory(ctx, c, names[:version], checksum); err != nil {
+		return err
+	}
+	if expectedFrom == 6 && target == 7 {
+		return verifyV7Source(ctx, c)
 	}
 	return nil
 }

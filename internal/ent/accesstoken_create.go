@@ -83,7 +83,7 @@ func (_c *AccessTokenCreate) SetExpiresAt(v int64) *AccessTokenCreate {
 }
 
 // SetRevoked sets the "revoked" field.
-func (_c *AccessTokenCreate) SetRevoked(v int16) *AccessTokenCreate {
+func (_c *AccessTokenCreate) SetRevoked(v int8) *AccessTokenCreate {
 	_c.mutation.SetRevoked(v)
 	return _c
 }
@@ -240,7 +240,7 @@ func (_c *AccessTokenCreate) createSpec() (*AccessToken, *sqlgraph.CreateSpec) {
 		_node.ExpiresAt = value
 	}
 	if value, ok := _c.mutation.Revoked(); ok {
-		_spec.SetField(accesstoken.FieldRevoked, field.TypeInt16, value)
+		_spec.SetField(accesstoken.FieldRevoked, field.TypeInt8, value)
 		_node.Revoked = value
 	}
 	if value, ok := _c.mutation.Payload(); ok {
@@ -396,7 +396,7 @@ func (u *AccessTokenUpsert) AddExpiresAt(v int64) *AccessTokenUpsert {
 }
 
 // SetRevoked sets the "revoked" field.
-func (u *AccessTokenUpsert) SetRevoked(v int16) *AccessTokenUpsert {
+func (u *AccessTokenUpsert) SetRevoked(v int8) *AccessTokenUpsert {
 	u.Set(accesstoken.FieldRevoked, v)
 	return u
 }
@@ -408,7 +408,7 @@ func (u *AccessTokenUpsert) UpdateRevoked() *AccessTokenUpsert {
 }
 
 // AddRevoked adds v to the "revoked" field.
-func (u *AccessTokenUpsert) AddRevoked(v int16) *AccessTokenUpsert {
+func (u *AccessTokenUpsert) AddRevoked(v int8) *AccessTokenUpsert {
 	u.Add(accesstoken.FieldRevoked, v)
 	return u
 }
@@ -586,14 +586,14 @@ func (u *AccessTokenUpsertOne) UpdateExpiresAt() *AccessTokenUpsertOne {
 }
 
 // SetRevoked sets the "revoked" field.
-func (u *AccessTokenUpsertOne) SetRevoked(v int16) *AccessTokenUpsertOne {
+func (u *AccessTokenUpsertOne) SetRevoked(v int8) *AccessTokenUpsertOne {
 	return u.Update(func(s *AccessTokenUpsert) {
 		s.SetRevoked(v)
 	})
 }
 
 // AddRevoked adds v to the "revoked" field.
-func (u *AccessTokenUpsertOne) AddRevoked(v int16) *AccessTokenUpsertOne {
+func (u *AccessTokenUpsertOne) AddRevoked(v int8) *AccessTokenUpsertOne {
 	return u.Update(func(s *AccessTokenUpsert) {
 		s.AddRevoked(v)
 	})
@@ -947,14 +947,14 @@ func (u *AccessTokenUpsertBulk) UpdateExpiresAt() *AccessTokenUpsertBulk {
 }
 
 // SetRevoked sets the "revoked" field.
-func (u *AccessTokenUpsertBulk) SetRevoked(v int16) *AccessTokenUpsertBulk {
+func (u *AccessTokenUpsertBulk) SetRevoked(v int8) *AccessTokenUpsertBulk {
 	return u.Update(func(s *AccessTokenUpsert) {
 		s.SetRevoked(v)
 	})
 }
 
 // AddRevoked adds v to the "revoked" field.
-func (u *AccessTokenUpsertBulk) AddRevoked(v int16) *AccessTokenUpsertBulk {
+func (u *AccessTokenUpsertBulk) AddRevoked(v int8) *AccessTokenUpsertBulk {
 	return u.Update(func(s *AccessTokenUpsert) {
 		s.AddRevoked(v)
 	})

@@ -69,7 +69,7 @@ func (t *tx) NextWork(now time.Time) (ports.Work, error) {
 	if !t.write {
 		return ports.Work{}, domain.ErrForbidden
 	}
-	return t.readWork(t.one(workSelect+" AND state='queued' AND expires_at>? AND served_at<=? ORDER BY served_at,id LIMIT 1 FOR UPDATE SKIP LOCKED", t.app, now.Unix(), now.UnixMicro()))
+	return t.readWork(t.one(workSelect+" AND state='queued' AND expires_at>? AND served_at_us<=? ORDER BY served_at_us,id LIMIT 1 FOR UPDATE SKIP LOCKED", t.app, now.Unix(), now.UnixMicro()))
 }
 func (t *tx) WorkList(f ports.WorkFilter) ([]ports.Work, error) {
 	q := workSelect + " AND expires_at>?"
@@ -114,9 +114,9 @@ func (t *tx) SaveWork(w ports.Work) error {
 		if e != nil {
 			return e
 		}
-		return t.exec("INSERT INTO operation_work(app_id,id,kind,state,revision,expires_at,payload,maker_key,served_at) VALUES(?,?,?,?,1,?,?,?,?)", t.app, w.ID, w.Kind, w.State, w.Expires, encrypted, key, t.store.now().UnixMicro())
+		return t.exec("INSERT INTO operation_work(app_id,id,kind,state,revision,expires_at,payload,maker_key,served_at_us) VALUES(?,?,?,?,1,?,?,?,?)", t.app, w.ID, w.Kind, w.State, w.Expires, encrypted, key, t.store.now().UnixMicro())
 	}
-	return t.casUpdate("UPDATE operation_work SET state=?,revision=revision+1,payload=?,served_at=? WHERE app_id=? AND id=? AND revision=?", w.State, encrypted, t.store.now().UnixMicro(), t.app, w.ID, w.Revision)
+	return t.casUpdate("UPDATE operation_work SET state=?,revision=revision+1,payload=?,served_at_us=? WHERE app_id=? AND id=? AND revision=?", w.State, encrypted, t.store.now().UnixMicro(), t.app, w.ID, w.Revision)
 }
 func (t *tx) AccountFacts(after string, from, to int64, limit int) ([]ports.AccountFact, error) {
 	if limit < 1 || limit > ports.MaxReportRowsPerBatch+1 || to <= from {
@@ -151,7 +151,7 @@ func (t *tx) ActiveReports(now int64) (int, error) {
 }
 
 func (p *platformTx) ReportApps(cursor string, now time.Time) ([]string, error) {
-	rows, e := p.rows("SELECT DISTINCT w.app_id FROM operation_work w JOIN apps a ON a.id=w.app_id WHERE a.status='active' AND w.state='queued' AND w.app_id>? AND w.expires_at>? AND w.served_at<=? ORDER BY w.app_id LIMIT ?", cursor, now.Unix(), now.UnixMicro(), ports.ReportAppPageSize)
+	rows, e := p.rows("SELECT DISTINCT w.app_id FROM operation_work w JOIN apps a ON a.id=w.app_id WHERE a.status='active' AND w.state='queued' AND w.app_id>? AND w.expires_at>? AND w.served_at_us<=? ORDER BY w.app_id LIMIT ?", cursor, now.Unix(), now.UnixMicro(), ports.ReportAppPageSize)
 	if e != nil {
 		return nil, e
 	}
@@ -201,5 +201,5 @@ func (t *tx) DeferWork(id string, revision, untilMicros int64) error {
 	if !t.write {
 		return domain.ErrForbidden
 	}
-	return t.casUpdate("UPDATE operation_work SET served_at=? WHERE app_id=? AND id=? AND revision=? AND state='queued'", untilMicros, t.app, id, revision)
+	return t.casUpdate("UPDATE operation_work SET served_at_us=? WHERE app_id=? AND id=? AND revision=? AND state='queued'", untilMicros, t.app, id, revision)
 }

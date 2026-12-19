@@ -80,6 +80,30 @@ func (s *Store) cleanupScope(ctx context.Context, app string, batch int, now tim
 	return count, nil
 }
 
+// Keep selection SQL shared with the MySQL execution-plan tests. Identifiers
+// and predicates are fixed by the store and never come from requests.
+type purgeSpec struct{ table, column, predicate string }
+
+var appExpiry = []purgeSpec{
+	{"access_tokens", "id", "expires_at<?"},
+	{"refresh_tokens", "digest", "expires_at<?"},
+	{"codes", "digest", "expires_at<?"},
+	{"challenges", "id", "expires_at<?"},
+	{"passkey_ceremonies", "id", "expires_at<?"},
+	{"flows", "id", "expires_at<? AND NOT EXISTS(SELECT 1 FROM codes c WHERE c.app_id=flows.app_id AND c.flow_id=flows.id) AND NOT EXISTS(SELECT 1 FROM challenges c WHERE c.app_id=flows.app_id AND c.flow_id=flows.id)"},
+	{"refresh_families", "id", "expires_at<? AND NOT EXISTS(SELECT 1 FROM access_tokens x WHERE x.app_id=refresh_families.app_id AND x.family_id=refresh_families.id) AND NOT EXISTS(SELECT 1 FROM refresh_tokens x WHERE x.app_id=refresh_families.app_id AND x.family_id=refresh_families.id)"},
+	{"sessions", "id", "expires_at<? AND NOT EXISTS(SELECT 1 FROM access_tokens x WHERE x.app_id=sessions.app_id AND x.session_id=sessions.id) AND NOT EXISTS(SELECT 1 FROM refresh_families x WHERE x.app_id=sessions.app_id AND x.session_id=sessions.id)"},
+	{"idempotency", "idem_key", "expires_at<?"},
+}
+
+var installationExpiry = purgeSpec{"agent_installations", "id", `app_id=? AND expires_at<? AND NOT EXISTS(SELECT 1 FROM agent_grants g WHERE g.app_id=agent_installations.app_id AND g.installation_id=agent_installations.id) AND NOT EXISTS(SELECT 1 FROM agent_tokens b WHERE b.app_id=agent_installations.app_id AND b.installation_id=agent_installations.id)`}
+
+const platformReceiptQuery = "SELECT operator_id,idem_key FROM platform_idempotency WHERE expires_at<? LIMIT ? FOR UPDATE SKIP LOCKED"
+
+func purgeSelect(table, column, predicate string) string {
+	return fmt.Sprintf("SELECT %s FROM %s WHERE %s LIMIT ? FOR UPDATE SKIP LOCKED", column, table, predicate)
+}
+
 func (t *tx) cleanupApp(batch int, now time.Time, cutoff int64) (int64, error) {
 	work, err := t.execCount("DELETE FROM operation_work WHERE app_id=? AND expires_at<=? ORDER BY expires_at,id LIMIT ?", t.app, now.Unix(), batch)
 	if err != nil {
@@ -90,19 +114,8 @@ func (t *tx) cleanupApp(batch int, now time.Time, cutoff int64) (int64, error) {
 		return 0, err
 	}
 	removed := work + activity
-	tables := []struct{ table, column, predicate string }{
-		{"access_tokens", "id", "expires_at<?"},
-		{"refresh_tokens", "digest", "expires_at<?"},
-		{"codes", "digest", "expires_at<?"},
-		{"challenges", "id", "expires_at<?"},
-		{"passkey_ceremonies", "id", "expires_at<?"},
-		{"flows", "id", "expires_at<? AND NOT EXISTS(SELECT 1 FROM codes c WHERE c.app_id=flows.app_id AND c.flow_id=flows.id) AND NOT EXISTS(SELECT 1 FROM challenges c WHERE c.app_id=flows.app_id AND c.flow_id=flows.id)"},
-		{"refresh_families", "id", "expires_at<? AND NOT EXISTS(SELECT 1 FROM access_tokens x WHERE x.app_id=refresh_families.app_id AND x.family_id=refresh_families.id) AND NOT EXISTS(SELECT 1 FROM refresh_tokens x WHERE x.app_id=refresh_families.app_id AND x.family_id=refresh_families.id)"},
-		{"sessions", "id", "expires_at<? AND NOT EXISTS(SELECT 1 FROM access_tokens x WHERE x.app_id=sessions.app_id AND x.session_id=sessions.id) AND NOT EXISTS(SELECT 1 FROM refresh_families x WHERE x.app_id=sessions.app_id AND x.session_id=sessions.id)"},
-		{"idempotency", "idem_key", "expires_at<?"},
-	}
 
-	for _, item := range tables {
+	for _, item := range appExpiry {
 		n, e := t.purge(item.table, item.column, "app_id=? AND "+item.predicate, batch, t.app, cutoff)
 		if e != nil {
 			return 0, e
@@ -121,7 +134,7 @@ func (t *tx) cleanupAgents(batch int, agentCutoff int64, now time.Time) (int64, 
 		return 0, e
 	}
 	committed += n
-	n, e = t.purge("agent_installations", "id", `app_id=? AND expires_at<? AND NOT EXISTS(SELECT 1 FROM agent_grants g WHERE g.app_id=agent_installations.app_id AND g.installation_id=agent_installations.id) AND NOT EXISTS(SELECT 1 FROM agent_tokens b WHERE b.app_id=agent_installations.app_id AND b.installation_id=agent_installations.id)`, batch, t.app, agentCutoff)
+	n, e = t.purge(installationExpiry.table, installationExpiry.column, installationExpiry.predicate, batch, t.app, agentCutoff)
 	if e != nil {
 		return 0, e
 	}
@@ -139,7 +152,7 @@ func (t *tx) cleanupPlatform(batch int, cutoff int64) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	rows, err := t.rows("SELECT operator_id,idem_key FROM platform_idempotency WHERE expires_at<? LIMIT ? FOR UPDATE SKIP LOCKED", cutoff, batch)
+	rows, err := t.rows(platformReceiptQuery, cutoff, batch)
 	if err != nil {
 		return 0, err
 	}
@@ -166,7 +179,7 @@ func (t *tx) cleanupPlatform(batch int, cutoff int64) (int64, error) {
 // All identifiers and predicates are private constants above. Lock a bounded
 // set, then recheck its scope, expiry and references in one DELETE.
 func (t *tx) purge(table, column, predicate string, batch int, args ...any) (int64, error) {
-	query := fmt.Sprintf("SELECT %s FROM %s WHERE %s LIMIT ? FOR UPDATE SKIP LOCKED", column, table, predicate)
+	query := purgeSelect(table, column, predicate)
 	rows, err := t.rows(query, append(args, batch)...)
 	if err != nil {
 		return 0, err

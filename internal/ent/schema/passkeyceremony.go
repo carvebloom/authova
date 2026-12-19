@@ -22,5 +22,5 @@ func (PasskeyCeremony) Annotations() []schema.Annotation {
 }
 
 func (PasskeyCeremony) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("expires_at").StorageKey("passkey_ceremonies_expiry")}
+	return []ent.Index{index.Fields("app_id", "expires_at").StorageKey("idx_passkey_ceremonies_expiry")}
 }

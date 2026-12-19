@@ -77,14 +77,14 @@ func (_u *RefreshTokenUpdate) AddGeneration(v int64) *RefreshTokenUpdate {
 }
 
 // SetUsed sets the "used" field.
-func (_u *RefreshTokenUpdate) SetUsed(v int16) *RefreshTokenUpdate {
+func (_u *RefreshTokenUpdate) SetUsed(v int8) *RefreshTokenUpdate {
 	_u.mutation.ResetUsed()
 	_u.mutation.SetUsed(v)
 	return _u
 }
 
 // SetNillableUsed sets the "used" field if the given value is not nil.
-func (_u *RefreshTokenUpdate) SetNillableUsed(v *int16) *RefreshTokenUpdate {
+func (_u *RefreshTokenUpdate) SetNillableUsed(v *int8) *RefreshTokenUpdate {
 	if v != nil {
 		_u.SetUsed(*v)
 	}
@@ -92,7 +92,7 @@ func (_u *RefreshTokenUpdate) SetNillableUsed(v *int16) *RefreshTokenUpdate {
 }
 
 // AddUsed adds value to the "used" field.
-func (_u *RefreshTokenUpdate) AddUsed(v int16) *RefreshTokenUpdate {
+func (_u *RefreshTokenUpdate) AddUsed(v int8) *RefreshTokenUpdate {
 	_u.mutation.AddUsed(v)
 	return _u
 }
@@ -196,10 +196,10 @@ func (_u *RefreshTokenUpdate) sqlSave(ctx context.Context) (_node int, err error
 		_spec.AddField(refreshtoken.FieldGeneration, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Used(); ok {
-		_spec.SetField(refreshtoken.FieldUsed, field.TypeInt16, value)
+		_spec.SetField(refreshtoken.FieldUsed, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedUsed(); ok {
-		_spec.AddField(refreshtoken.FieldUsed, field.TypeInt16, value)
+		_spec.AddField(refreshtoken.FieldUsed, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(refreshtoken.FieldExpiresAt, field.TypeInt64, value)
@@ -280,14 +280,14 @@ func (_u *RefreshTokenUpdateOne) AddGeneration(v int64) *RefreshTokenUpdateOne {
 }
 
 // SetUsed sets the "used" field.
-func (_u *RefreshTokenUpdateOne) SetUsed(v int16) *RefreshTokenUpdateOne {
+func (_u *RefreshTokenUpdateOne) SetUsed(v int8) *RefreshTokenUpdateOne {
 	_u.mutation.ResetUsed()
 	_u.mutation.SetUsed(v)
 	return _u
 }
 
 // SetNillableUsed sets the "used" field if the given value is not nil.
-func (_u *RefreshTokenUpdateOne) SetNillableUsed(v *int16) *RefreshTokenUpdateOne {
+func (_u *RefreshTokenUpdateOne) SetNillableUsed(v *int8) *RefreshTokenUpdateOne {
 	if v != nil {
 		_u.SetUsed(*v)
 	}
@@ -295,7 +295,7 @@ func (_u *RefreshTokenUpdateOne) SetNillableUsed(v *int16) *RefreshTokenUpdateOn
 }
 
 // AddUsed adds value to the "used" field.
-func (_u *RefreshTokenUpdateOne) AddUsed(v int16) *RefreshTokenUpdateOne {
+func (_u *RefreshTokenUpdateOne) AddUsed(v int8) *RefreshTokenUpdateOne {
 	_u.mutation.AddUsed(v)
 	return _u
 }
@@ -429,10 +429,10 @@ func (_u *RefreshTokenUpdateOne) sqlSave(ctx context.Context) (_node *RefreshTok
 		_spec.AddField(refreshtoken.FieldGeneration, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Used(); ok {
-		_spec.SetField(refreshtoken.FieldUsed, field.TypeInt16, value)
+		_spec.SetField(refreshtoken.FieldUsed, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedUsed(); ok {
-		_spec.AddField(refreshtoken.FieldUsed, field.TypeInt16, value)
+		_spec.AddField(refreshtoken.FieldUsed, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(refreshtoken.FieldExpiresAt, field.TypeInt64, value)

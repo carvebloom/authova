@@ -1,6 +1,6 @@
 # 登录流程与数据库映射
 
-当前 MySQL schema v6 的结构以 `internal/migrations/sql/mysql` 和迁移执行器为准。下列流程图保留首版用例示例，运行资格以具体测试回执为准。
+当前 MySQL schema v7 的结构以 `internal/migrations/sql/mysql` 和迁移执行器为准。下列流程图保留首版用例示例，运行资格以具体测试回执为准。
 
 ## 运行关系
 

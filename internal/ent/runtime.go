@@ -511,7 +511,7 @@ func init() {
 	// outboxmessageDescOutcomeUnknown is the schema descriptor for outcome_unknown field.
 	outboxmessageDescOutcomeUnknown := outboxmessageFields[3].Descriptor()
 	// outboxmessage.DefaultOutcomeUnknown holds the default value on creation for the outcome_unknown field.
-	outboxmessage.DefaultOutcomeUnknown = outboxmessageDescOutcomeUnknown.Default.(int16)
+	outboxmessage.DefaultOutcomeUnknown = outboxmessageDescOutcomeUnknown.Default.(int8)
 	// outboxmessageDescAppID is the schema descriptor for app_id field.
 	outboxmessageDescAppID := outboxmessageFields[5].Descriptor()
 	// outboxmessage.AppIDValidator is a validator for the "app_id" field. It is called by the builders before save.

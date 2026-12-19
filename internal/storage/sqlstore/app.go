@@ -25,7 +25,7 @@ func (t *tx) UpdateAppConfig(a domain.App) error {
 		return e
 	}
 	n, e := t.entities().App.Update().Where(app.IDEQ(t.app), app.ConfigVersionEQ(a.Version-1)).
-		SetName(a.Name).SetRequireMfa(int16(boolInt(a.RequireMFA))).SetConfigVersion(a.Version).
+		SetName(a.Name).SetRequireMfa(int8(boolInt(a.RequireMFA))).SetConfigVersion(a.Version).
 		SetAuthenticationPolicy(string(policy)).SetKeyEpoch(a.KeyEpoch).SetResourceLimits(string(resources)).SetStatus(a.Status).Save(t.ctx)
 	if e != nil {
 		return classify(e)
@@ -252,7 +252,7 @@ func (t *tx) PutKey(k domain.SigningKey) error {
 	if e != nil {
 		return e
 	}
-	q := t.entities().SigningKey.Create().SetAppID(t.app).SetID(k.ID).SetCurrentKey(int16(boolInt(k.Current))).SetRetireAt(k.Retire).SetRevokedAt(k.RevokedAt).SetPayload(b).OnConflict(t.conflictColumns([]string{"app_id", "id"}, []string{"current_key", "retire_at", "revoked_at", "payload"})...)
+	q := t.entities().SigningKey.Create().SetAppID(t.app).SetID(k.ID).SetCurrentKey(int8(boolInt(k.Current))).SetRetireAt(k.Retire).SetRevokedAt(k.RevokedAt).SetPayload(b).OnConflict(t.conflictColumns([]string{"app_id", "id"}, []string{"current_key", "retire_at", "revoked_at", "payload"})...)
 	return t.typedUpsert(func() error { return q.Exec(t.ctx) }, func() (bool, error) {
 		return t.entities().SigningKey.Query().Where(signingkey.AppIDEQ(t.app), signingkey.IDEQ(k.ID)).Exist(t.ctx)
 	})

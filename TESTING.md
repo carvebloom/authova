@@ -338,5 +338,7 @@ AUTHOVA_TEST_DIRECTORY_SCALE=100000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
 - `TestEntPhysicalMapping` 检查 Ent 映射和 SQL 专属表的主键、投影级联外键及关键查询索引。该测试限定项目独占的空库迁移结果，不改变 schema-plan 对外部表的保留行为。
 - `TestProjectionWriteBudget` 在同一 MySQL 连接通过会话级 Com_insert 差值约束三个仓储操作。单邮箱新账号最多 3 条，首次登录审计最多 4 条，退出审计最多 2 条。登录与退出样本使用两个不同的索引标识。此预算统计 INSERT 语句（含 upsert），不统计更新、读取、影响行数或完整 HTTP 流程。
 - `TestTransactionalProjections` 核对跨日乱序登录、同日去重、失败告警阈值、事务回滚、错误/缺失索引检测以及预编译语句初始化失败后的可用性。测试只用新建的独占数据库。
-- `TestFoldIndexesUpgrade` 在历史 v1 写入两个应用的同名用户和事件，用原 003/004 回填后构造 v5，核对未授权跨版本、非空旧锁表和不一致投影的拒绝，再验证受保护的 v5 → v6、重复启动、按应用查询及最近登录时间。
+- `TestFoldIndexesUpgrade` 在历史 v1 写入两个应用的同名用户和事件，用原 003/004 回填后构造 v5，核对未授权跨版本、非空旧锁表和不一致投影的拒绝，再验证 v5 → v6、非法标志升级前拒绝且保持 clean、受保护的 v6 → v7、微秒值无损、重复启动、按应用查询及最近登录时间。
+- `TestMySQLConventions` 检查模型命名、主键、标志类型、状态约束及过期索引。运行 `go test ./internal/schemaplan -run '^TestMySQLConventions$'` 无需数据库。
+- `TestStorageContract` 仅在一次性 MySQL 库内运行。负控要求确切的 CHECK 错误 3819，七条实际清理选择语句各用 1,000 行中一行过期的样本执行 EXPLAIN ANALYZE，核对具体索引与实际行数。
 - `TestPrimaryIntrospectionSnapshot` 等协议用例负责有效性、撤销、取消与跨 App 隔离。预编译只复用语句，不能以缓存授权结果替代这些检查。

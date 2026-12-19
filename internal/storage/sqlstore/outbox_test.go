@@ -216,7 +216,7 @@ func TestOutboxAppFairness(t *testing.T) {
 					t.Fatal(err)
 				}
 				exec("UPDATE outbox SET payload=? WHERE id='poison'", ciphertext)
-				exec("UPDATE outbox_dispatch SET next_dispatch_at=? WHERE app_id='poison'", (now-10)*1000000)
+				exec("UPDATE outbox_dispatch SET next_dispatch_at_us=? WHERE app_id='poison'", (now-10)*1000000)
 				id := fmt.Sprint("healthy-", index)
 				enqueue("peer", id, now)
 				got = lease(4, 2, nil)
@@ -260,7 +260,7 @@ func TestOutboxAppFairness(t *testing.T) {
 			}
 			old := got[0].Attempts
 			exec("UPDATE outbox SET available_at=? WHERE id='due'", now-1)
-			exec("UPDATE outbox_dispatch SET next_dispatch_at=? WHERE app_id='future'", (now-1)*1000000)
+			exec("UPDATE outbox_dispatch SET next_dispatch_at_us=? WHERE app_id='future'", (now-1)*1000000)
 			got = lease(4, 2, nil)
 			if len(got) != 1 || got[0].Attempts != old+1 {
 				t.Fatal("expired lease not recovered", got)
@@ -318,7 +318,7 @@ func TestOutboxAppFairness(t *testing.T) {
 				t.Fatal("v1 rerun changed payload, attempts or message facts")
 			}
 			var next int64
-			if err = s.db.QueryRowContext(ctx, "SELECT next_dispatch_at FROM outbox_dispatch WHERE app_id='future'").Scan(&next); err != nil || next != (now+3600)*1000000 {
+			if err = s.db.QueryRowContext(ctx, "SELECT next_dispatch_at_us FROM outbox_dispatch WHERE app_id='future'").Scan(&next); err != nil || next != (now+3600)*1000000 {
 				t.Fatal("v1 pending scheduling preservation", next, err)
 			}
 		})

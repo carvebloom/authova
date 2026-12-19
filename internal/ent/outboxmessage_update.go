@@ -70,14 +70,14 @@ func (_u *OutboxMessageUpdate) SetNillableFailureCode(v *string) *OutboxMessageU
 }
 
 // SetOutcomeUnknown sets the "outcome_unknown" field.
-func (_u *OutboxMessageUpdate) SetOutcomeUnknown(v int16) *OutboxMessageUpdate {
+func (_u *OutboxMessageUpdate) SetOutcomeUnknown(v int8) *OutboxMessageUpdate {
 	_u.mutation.ResetOutcomeUnknown()
 	_u.mutation.SetOutcomeUnknown(v)
 	return _u
 }
 
 // SetNillableOutcomeUnknown sets the "outcome_unknown" field if the given value is not nil.
-func (_u *OutboxMessageUpdate) SetNillableOutcomeUnknown(v *int16) *OutboxMessageUpdate {
+func (_u *OutboxMessageUpdate) SetNillableOutcomeUnknown(v *int8) *OutboxMessageUpdate {
 	if v != nil {
 		_u.SetOutcomeUnknown(*v)
 	}
@@ -85,7 +85,7 @@ func (_u *OutboxMessageUpdate) SetNillableOutcomeUnknown(v *int16) *OutboxMessag
 }
 
 // AddOutcomeUnknown adds value to the "outcome_unknown" field.
-func (_u *OutboxMessageUpdate) AddOutcomeUnknown(v int16) *OutboxMessageUpdate {
+func (_u *OutboxMessageUpdate) AddOutcomeUnknown(v int8) *OutboxMessageUpdate {
 	_u.mutation.AddOutcomeUnknown(v)
 	return _u
 }
@@ -252,10 +252,10 @@ func (_u *OutboxMessageUpdate) sqlSave(ctx context.Context) (_node int, err erro
 		_spec.SetField(outboxmessage.FieldFailureCode, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.OutcomeUnknown(); ok {
-		_spec.SetField(outboxmessage.FieldOutcomeUnknown, field.TypeInt16, value)
+		_spec.SetField(outboxmessage.FieldOutcomeUnknown, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedOutcomeUnknown(); ok {
-		_spec.AddField(outboxmessage.FieldOutcomeUnknown, field.TypeInt16, value)
+		_spec.AddField(outboxmessage.FieldOutcomeUnknown, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AppID(); ok {
 		_spec.SetField(outboxmessage.FieldAppID, field.TypeString, value)
@@ -344,14 +344,14 @@ func (_u *OutboxMessageUpdateOne) SetNillableFailureCode(v *string) *OutboxMessa
 }
 
 // SetOutcomeUnknown sets the "outcome_unknown" field.
-func (_u *OutboxMessageUpdateOne) SetOutcomeUnknown(v int16) *OutboxMessageUpdateOne {
+func (_u *OutboxMessageUpdateOne) SetOutcomeUnknown(v int8) *OutboxMessageUpdateOne {
 	_u.mutation.ResetOutcomeUnknown()
 	_u.mutation.SetOutcomeUnknown(v)
 	return _u
 }
 
 // SetNillableOutcomeUnknown sets the "outcome_unknown" field if the given value is not nil.
-func (_u *OutboxMessageUpdateOne) SetNillableOutcomeUnknown(v *int16) *OutboxMessageUpdateOne {
+func (_u *OutboxMessageUpdateOne) SetNillableOutcomeUnknown(v *int8) *OutboxMessageUpdateOne {
 	if v != nil {
 		_u.SetOutcomeUnknown(*v)
 	}
@@ -359,7 +359,7 @@ func (_u *OutboxMessageUpdateOne) SetNillableOutcomeUnknown(v *int16) *OutboxMes
 }
 
 // AddOutcomeUnknown adds value to the "outcome_unknown" field.
-func (_u *OutboxMessageUpdateOne) AddOutcomeUnknown(v int16) *OutboxMessageUpdateOne {
+func (_u *OutboxMessageUpdateOne) AddOutcomeUnknown(v int8) *OutboxMessageUpdateOne {
 	_u.mutation.AddOutcomeUnknown(v)
 	return _u
 }
@@ -556,10 +556,10 @@ func (_u *OutboxMessageUpdateOne) sqlSave(ctx context.Context) (_node *OutboxMes
 		_spec.SetField(outboxmessage.FieldFailureCode, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.OutcomeUnknown(); ok {
-		_spec.SetField(outboxmessage.FieldOutcomeUnknown, field.TypeInt16, value)
+		_spec.SetField(outboxmessage.FieldOutcomeUnknown, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedOutcomeUnknown(); ok {
-		_spec.AddField(outboxmessage.FieldOutcomeUnknown, field.TypeInt16, value)
+		_spec.AddField(outboxmessage.FieldOutcomeUnknown, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AppID(); ok {
 		_spec.SetField(outboxmessage.FieldAppID, field.TypeString, value)

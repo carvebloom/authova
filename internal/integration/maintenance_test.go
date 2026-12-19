@@ -26,7 +26,7 @@ func TestBoundedMaintenance(t *testing.T) {
 		if err != nil {
 			t.Fatal("seed activity")
 		}
-		_, err = db.ExecContext(ctx, "INSERT INTO operation_work(app_id,id,kind,state,revision,expires_at,payload,maker_key,served_at) VALUES(?,UUID(),'export','completed',1,?,'fixture','',0)", f.app1.ID, stamp)
+		_, err = db.ExecContext(ctx, "INSERT INTO operation_work(app_id,id,kind,state,revision,expires_at,payload,maker_key,served_at_us) VALUES(?,UUID(),'export','completed',1,?,'fixture','',0)", f.app1.ID, stamp)
 		if err != nil {
 			t.Fatal("seed work")
 		}

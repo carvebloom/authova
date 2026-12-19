@@ -137,14 +137,14 @@ func (_u *AccessTokenUpdate) AddExpiresAt(v int64) *AccessTokenUpdate {
 }
 
 // SetRevoked sets the "revoked" field.
-func (_u *AccessTokenUpdate) SetRevoked(v int16) *AccessTokenUpdate {
+func (_u *AccessTokenUpdate) SetRevoked(v int8) *AccessTokenUpdate {
 	_u.mutation.ResetRevoked()
 	_u.mutation.SetRevoked(v)
 	return _u
 }
 
 // SetNillableRevoked sets the "revoked" field if the given value is not nil.
-func (_u *AccessTokenUpdate) SetNillableRevoked(v *int16) *AccessTokenUpdate {
+func (_u *AccessTokenUpdate) SetNillableRevoked(v *int8) *AccessTokenUpdate {
 	if v != nil {
 		_u.SetRevoked(*v)
 	}
@@ -152,7 +152,7 @@ func (_u *AccessTokenUpdate) SetNillableRevoked(v *int16) *AccessTokenUpdate {
 }
 
 // AddRevoked adds value to the "revoked" field.
-func (_u *AccessTokenUpdate) AddRevoked(v int16) *AccessTokenUpdate {
+func (_u *AccessTokenUpdate) AddRevoked(v int8) *AccessTokenUpdate {
 	_u.mutation.AddRevoked(v)
 	return _u
 }
@@ -268,10 +268,10 @@ func (_u *AccessTokenUpdate) sqlSave(ctx context.Context) (_node int, err error)
 		_spec.AddField(accesstoken.FieldExpiresAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Revoked(); ok {
-		_spec.SetField(accesstoken.FieldRevoked, field.TypeInt16, value)
+		_spec.SetField(accesstoken.FieldRevoked, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedRevoked(); ok {
-		_spec.AddField(accesstoken.FieldRevoked, field.TypeInt16, value)
+		_spec.AddField(accesstoken.FieldRevoked, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.Payload(); ok {
 		_spec.SetField(accesstoken.FieldPayload, field.TypeBytes, value)
@@ -406,14 +406,14 @@ func (_u *AccessTokenUpdateOne) AddExpiresAt(v int64) *AccessTokenUpdateOne {
 }
 
 // SetRevoked sets the "revoked" field.
-func (_u *AccessTokenUpdateOne) SetRevoked(v int16) *AccessTokenUpdateOne {
+func (_u *AccessTokenUpdateOne) SetRevoked(v int8) *AccessTokenUpdateOne {
 	_u.mutation.ResetRevoked()
 	_u.mutation.SetRevoked(v)
 	return _u
 }
 
 // SetNillableRevoked sets the "revoked" field if the given value is not nil.
-func (_u *AccessTokenUpdateOne) SetNillableRevoked(v *int16) *AccessTokenUpdateOne {
+func (_u *AccessTokenUpdateOne) SetNillableRevoked(v *int8) *AccessTokenUpdateOne {
 	if v != nil {
 		_u.SetRevoked(*v)
 	}
@@ -421,7 +421,7 @@ func (_u *AccessTokenUpdateOne) SetNillableRevoked(v *int16) *AccessTokenUpdateO
 }
 
 // AddRevoked adds value to the "revoked" field.
-func (_u *AccessTokenUpdateOne) AddRevoked(v int16) *AccessTokenUpdateOne {
+func (_u *AccessTokenUpdateOne) AddRevoked(v int8) *AccessTokenUpdateOne {
 	_u.mutation.AddRevoked(v)
 	return _u
 }
@@ -567,10 +567,10 @@ func (_u *AccessTokenUpdateOne) sqlSave(ctx context.Context) (_node *AccessToken
 		_spec.AddField(accesstoken.FieldExpiresAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Revoked(); ok {
-		_spec.SetField(accesstoken.FieldRevoked, field.TypeInt16, value)
+		_spec.SetField(accesstoken.FieldRevoked, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedRevoked(); ok {
-		_spec.AddField(accesstoken.FieldRevoked, field.TypeInt16, value)
+		_spec.AddField(accesstoken.FieldRevoked, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.Payload(); ok {
 		_spec.SetField(accesstoken.FieldPayload, field.TypeBytes, value)

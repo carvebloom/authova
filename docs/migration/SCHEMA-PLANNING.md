@@ -16,7 +16,7 @@ physical App-bound identity, without changing runtime repository transactions.
   fixes quoting of JSON/string expression defaults; generation is reproducible.
 - `internal/schemaplan/model/mysql.json` owns physical primary and foreign
   keys, delete/update actions, index aliases, checks and the generated signing-key
-  column. The model has 38 product tables and 47 foreign keys at v6.
+  column. The model has 38 product tables and 47 foreign keys at v7.
   Six SQL-only tables are explicitly allowed in `DesiredFromTables`.
   See [the table inventory](../implementation/FLOWS-AND-DATABASE.md).
 - The planner preserves external tables and migration metadata by identity.
@@ -41,7 +41,7 @@ bin/schema-plan --dialect mysql --verify .migration/review-mysql/review.json
 
 Each output directory must be new. A
 no-op emits only `review.json`; it does not create an empty migration. A real diff
-emits the next numbered SQL candidate (currently `007_<name>.sql`) and a report
+emits the next numbered SQL candidate (currently `008_<name>.sql`) and a report
 with source/target fingerprints, statements, SQL checksum and protected-object
 hashes. `--verify` recomputes the plan and checks the SQL artifact; stale source,
 changed model, changed protected objects or edited SQL is rejected. The command never applies DDL or advances migration history.

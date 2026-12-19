@@ -19,7 +19,7 @@ type SigningKey struct {
 	// AppID holds the value of the "app_id" field.
 	AppID string `json:"app_id,omitempty"`
 	// CurrentKey holds the value of the "current_key" field.
-	CurrentKey int16 `json:"current_key,omitempty"`
+	CurrentKey int8 `json:"current_key,omitempty"`
 	// RetireAt holds the value of the "retire_at" field.
 	RetireAt int64 `json:"retire_at,omitempty"`
 	// RevokedAt holds the value of the "revoked_at" field.
@@ -71,7 +71,7 @@ func (_m *SigningKey) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field current_key", values[i])
 			} else if value.Valid {
-				_m.CurrentKey = int16(value.Int64)
+				_m.CurrentKey = int8(value.Int64)
 			}
 		case signingkey.FieldRetireAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {

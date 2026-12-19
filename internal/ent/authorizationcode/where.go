@@ -78,7 +78,7 @@ func ExpiresAt(v int64) predicate.AuthorizationCode {
 }
 
 // Used applies equality check predicate on the "used" field. It's identical to UsedEQ.
-func Used(v int16) predicate.AuthorizationCode {
+func Used(v int8) predicate.AuthorizationCode {
 	return predicate.AuthorizationCode(sql.FieldEQ(FieldUsed, v))
 }
 
@@ -253,42 +253,42 @@ func ExpiresAtLTE(v int64) predicate.AuthorizationCode {
 }
 
 // UsedEQ applies the EQ predicate on the "used" field.
-func UsedEQ(v int16) predicate.AuthorizationCode {
+func UsedEQ(v int8) predicate.AuthorizationCode {
 	return predicate.AuthorizationCode(sql.FieldEQ(FieldUsed, v))
 }
 
 // UsedNEQ applies the NEQ predicate on the "used" field.
-func UsedNEQ(v int16) predicate.AuthorizationCode {
+func UsedNEQ(v int8) predicate.AuthorizationCode {
 	return predicate.AuthorizationCode(sql.FieldNEQ(FieldUsed, v))
 }
 
 // UsedIn applies the In predicate on the "used" field.
-func UsedIn(vs ...int16) predicate.AuthorizationCode {
+func UsedIn(vs ...int8) predicate.AuthorizationCode {
 	return predicate.AuthorizationCode(sql.FieldIn(FieldUsed, vs...))
 }
 
 // UsedNotIn applies the NotIn predicate on the "used" field.
-func UsedNotIn(vs ...int16) predicate.AuthorizationCode {
+func UsedNotIn(vs ...int8) predicate.AuthorizationCode {
 	return predicate.AuthorizationCode(sql.FieldNotIn(FieldUsed, vs...))
 }
 
 // UsedGT applies the GT predicate on the "used" field.
-func UsedGT(v int16) predicate.AuthorizationCode {
+func UsedGT(v int8) predicate.AuthorizationCode {
 	return predicate.AuthorizationCode(sql.FieldGT(FieldUsed, v))
 }
 
 // UsedGTE applies the GTE predicate on the "used" field.
-func UsedGTE(v int16) predicate.AuthorizationCode {
+func UsedGTE(v int8) predicate.AuthorizationCode {
 	return predicate.AuthorizationCode(sql.FieldGTE(FieldUsed, v))
 }
 
 // UsedLT applies the LT predicate on the "used" field.
-func UsedLT(v int16) predicate.AuthorizationCode {
+func UsedLT(v int8) predicate.AuthorizationCode {
 	return predicate.AuthorizationCode(sql.FieldLT(FieldUsed, v))
 }
 
 // UsedLTE applies the LTE predicate on the "used" field.
-func UsedLTE(v int16) predicate.AuthorizationCode {
+func UsedLTE(v int8) predicate.AuthorizationCode {
 	return predicate.AuthorizationCode(sql.FieldLTE(FieldUsed, v))
 }
 

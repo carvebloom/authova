@@ -42,14 +42,14 @@ func (_u *SigningKeyUpdate) SetNillableAppID(v *string) *SigningKeyUpdate {
 }
 
 // SetCurrentKey sets the "current_key" field.
-func (_u *SigningKeyUpdate) SetCurrentKey(v int16) *SigningKeyUpdate {
+func (_u *SigningKeyUpdate) SetCurrentKey(v int8) *SigningKeyUpdate {
 	_u.mutation.ResetCurrentKey()
 	_u.mutation.SetCurrentKey(v)
 	return _u
 }
 
 // SetNillableCurrentKey sets the "current_key" field if the given value is not nil.
-func (_u *SigningKeyUpdate) SetNillableCurrentKey(v *int16) *SigningKeyUpdate {
+func (_u *SigningKeyUpdate) SetNillableCurrentKey(v *int8) *SigningKeyUpdate {
 	if v != nil {
 		_u.SetCurrentKey(*v)
 	}
@@ -57,7 +57,7 @@ func (_u *SigningKeyUpdate) SetNillableCurrentKey(v *int16) *SigningKeyUpdate {
 }
 
 // AddCurrentKey adds value to the "current_key" field.
-func (_u *SigningKeyUpdate) AddCurrentKey(v int16) *SigningKeyUpdate {
+func (_u *SigningKeyUpdate) AddCurrentKey(v int8) *SigningKeyUpdate {
 	_u.mutation.AddCurrentKey(v)
 	return _u
 }
@@ -168,10 +168,10 @@ func (_u *SigningKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 		_spec.SetField(signingkey.FieldAppID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.CurrentKey(); ok {
-		_spec.SetField(signingkey.FieldCurrentKey, field.TypeInt16, value)
+		_spec.SetField(signingkey.FieldCurrentKey, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedCurrentKey(); ok {
-		_spec.AddField(signingkey.FieldCurrentKey, field.TypeInt16, value)
+		_spec.AddField(signingkey.FieldCurrentKey, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.RetireAt(); ok {
 		_spec.SetField(signingkey.FieldRetireAt, field.TypeInt64, value)
@@ -223,14 +223,14 @@ func (_u *SigningKeyUpdateOne) SetNillableAppID(v *string) *SigningKeyUpdateOne 
 }
 
 // SetCurrentKey sets the "current_key" field.
-func (_u *SigningKeyUpdateOne) SetCurrentKey(v int16) *SigningKeyUpdateOne {
+func (_u *SigningKeyUpdateOne) SetCurrentKey(v int8) *SigningKeyUpdateOne {
 	_u.mutation.ResetCurrentKey()
 	_u.mutation.SetCurrentKey(v)
 	return _u
 }
 
 // SetNillableCurrentKey sets the "current_key" field if the given value is not nil.
-func (_u *SigningKeyUpdateOne) SetNillableCurrentKey(v *int16) *SigningKeyUpdateOne {
+func (_u *SigningKeyUpdateOne) SetNillableCurrentKey(v *int8) *SigningKeyUpdateOne {
 	if v != nil {
 		_u.SetCurrentKey(*v)
 	}
@@ -238,7 +238,7 @@ func (_u *SigningKeyUpdateOne) SetNillableCurrentKey(v *int16) *SigningKeyUpdate
 }
 
 // AddCurrentKey adds value to the "current_key" field.
-func (_u *SigningKeyUpdateOne) AddCurrentKey(v int16) *SigningKeyUpdateOne {
+func (_u *SigningKeyUpdateOne) AddCurrentKey(v int8) *SigningKeyUpdateOne {
 	_u.mutation.AddCurrentKey(v)
 	return _u
 }
@@ -379,10 +379,10 @@ func (_u *SigningKeyUpdateOne) sqlSave(ctx context.Context) (_node *SigningKey, 
 		_spec.SetField(signingkey.FieldAppID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.CurrentKey(); ok {
-		_spec.SetField(signingkey.FieldCurrentKey, field.TypeInt16, value)
+		_spec.SetField(signingkey.FieldCurrentKey, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.AddedCurrentKey(); ok {
-		_spec.AddField(signingkey.FieldCurrentKey, field.TypeInt16, value)
+		_spec.AddField(signingkey.FieldCurrentKey, field.TypeInt8, value)
 	}
 	if value, ok := _u.mutation.RetireAt(); ok {
 		_spec.SetField(signingkey.FieldRetireAt, field.TypeInt64, value)

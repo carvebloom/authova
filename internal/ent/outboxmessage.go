@@ -23,7 +23,7 @@ type OutboxMessage struct {
 	// FailureCode holds the value of the "failure_code" field.
 	FailureCode string `json:"failure_code,omitempty"`
 	// OutcomeUnknown holds the value of the "outcome_unknown" field.
-	OutcomeUnknown int16 `json:"outcome_unknown,omitempty"`
+	OutcomeUnknown int8 `json:"outcome_unknown,omitempty"`
 	// AppID holds the value of the "app_id" field.
 	AppID string `json:"app_id,omitempty"`
 	// AvailableAt holds the value of the "available_at" field.
@@ -91,7 +91,7 @@ func (_m *OutboxMessage) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field outcome_unknown", values[i])
 			} else if value.Valid {
-				_m.OutcomeUnknown = int16(value.Int64)
+				_m.OutcomeUnknown = int8(value.Int64)
 			}
 		case outboxmessage.FieldAppID:
 			if value, ok := values[i].(*sql.NullString); !ok {
