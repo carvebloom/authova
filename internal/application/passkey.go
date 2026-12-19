@@ -1,14 +1,11 @@
 package application
 
 import (
-	"bytes"
-	"context"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net"
-	"net/http"
 	"net/url"
 	"time"
 
@@ -103,15 +100,8 @@ func (s PasskeysService) registrationAllowed(a domain.App) error {
 	return nil
 }
 
-func credentialRequest(ctx context.Context, data []byte) (*http.Request, error) {
-	if len(data) == 0 || len(data) > 60*1024 {
-		return nil, domain.ErrInvalid
-	}
-	r, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://authova.invalid/passkey", bytes.NewReader(data))
-	if err == nil {
-		r.Header.Set("Content-Type", "application/json")
-	}
-	return r, err
+func validCredentialResponseSize(data []byte) bool {
+	return len(data) > 0 && len(data) <= 60*1024
 }
 
 // Cryptographic verification runs outside the write transaction. The commit

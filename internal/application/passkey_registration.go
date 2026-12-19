@@ -108,11 +108,14 @@ func (s PasskeysService) FinishPasskeyRegistration(ctx context.Context, scope do
 	if err != nil {
 		return err
 	}
-	request, err := credentialRequest(ctx, response)
-	if err != nil {
-		return err
+	if !validCredentialResponseSize(response) {
+		return domain.ErrInvalid
 	}
-	credential, err := engine.FinishRegistration(wu, record.Session, request)
+	parsed, err := wp.ParseCredentialCreationResponseBody(bytes.NewReader(response))
+	if err != nil {
+		return domain.ErrUnauthenticated
+	}
+	credential, err := engine.CreateCredential(wu, record.Session, parsed)
 	if err != nil {
 		return domain.ErrUnauthenticated
 	}

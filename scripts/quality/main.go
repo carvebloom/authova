@@ -131,7 +131,11 @@ func allowedExternal(layer, dep string) bool {
 	case "internal/domain", "internal/ports":
 		// Keep domain rules and port signatures independent of frameworks.
 		root, _, _ := strings.Cut(dep, "/")
-		return !strings.Contains(root, ".") && root != "database" && root != "net" && dep != "C"
+		switch root {
+		case "database", "net", "os", "syscall", "unsafe", "C":
+			return false
+		}
+		return !strings.Contains(root, ".")
 	case "internal/application":
 		for _, prefix := range []string{"database/", "entgo.io/", "github.com/go-sql-driver/", "github.com/valkey-io/"} {
 			if strings.HasPrefix(dep, prefix) {

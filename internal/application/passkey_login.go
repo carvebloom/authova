@@ -60,13 +60,16 @@ func (s PasskeysService) FinishPasskeyLogin(ctx context.Context, scope domain.Sc
 	if err != nil {
 		return err
 	}
-	request, err := credentialRequest(ctx, response)
+	if !validCredentialResponseSize(response) {
+		return domain.ErrInvalid
+	}
+	parsed, err := wp.ParseCredentialRequestResponseBody(bytes.NewReader(response))
 	if err != nil {
-		return err
+		return domain.ErrUnauthenticated
 	}
 	var snapshot domain.User
 	var keySnapshot domain.Passkey
-	_, credential, err := engine.FinishPasskeyLogin(func(rawID, handle []byte) (wa.User, error) {
+	_, credential, err := engine.ValidatePasskeyLogin(func(rawID, handle []byte) (wa.User, error) {
 		var wu passkeyUser
 		e := s.store.App(ctx, scope, false, func(t ports.AppTx) error {
 			var e error
@@ -95,7 +98,7 @@ func (s PasskeysService) FinishPasskeyLogin(ctx context.Context, scope domain.Sc
 			return nil
 		})
 		return wu, e
-	}, record.Session, request)
+	}, record.Session, parsed)
 	if err != nil || credential == nil || credential.Authenticator.CloneWarning || !credential.Flags.UserVerified || !credential.Flags.UserPresent {
 		return domain.ErrUnauthenticated
 	}
