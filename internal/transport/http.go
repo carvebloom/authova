@@ -19,7 +19,6 @@ import (
 	"github.com/carvebloom/authova/internal/application"
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/observability"
-	"github.com/carvebloom/authova/internal/ports"
 	"github.com/carvebloom/authova/internal/protocol"
 	"github.com/carvebloom/authova/internal/resource"
 	"github.com/carvebloom/authova/internal/securityevents"
@@ -277,18 +276,12 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if strings.HasSuffix(r.URL.Path, "/.well-known/authova-management") && r.Method == "GET" {
-		scope, _ := domain.AppScope(a.ID)
-		var c domain.Client
-		e = s.Service.Store.App(r.Context(), scope, false, func(t ports.AppTx) error { var err error; c, err = t.Client("avm_" + a.Key); return err })
-		if e != nil {
-			problem(w, r, e)
+		id, err := s.Service.ManagementClientID(r.Context(), a)
+		if err != nil {
+			problem(w, r, err)
 			return
 		}
-		if !c.System {
-			problem(w, r, domain.ErrNotFound)
-			return
-		}
-		jsonReply(w, 200, map[string]string{"issuer": a.Issuer, "client_id": c.ClientID})
+		jsonReply(w, 200, map[string]string{"issuer": a.Issuer, "client_id": id})
 		return
 	}
 	if meta := securityMeta(r); meta != nil {

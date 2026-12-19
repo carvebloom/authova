@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	v1 "github.com/carvebloom/authova/api/authova/v1"
@@ -40,15 +39,7 @@ func (m *managementService) app(ctx context.Context, id string, write bool, defe
 	if err != nil {
 		return nil, err
 	}
-	if (actor.AppID != "" && actor.AppID != id) || len(id) != 36 {
-		return nil, domain.ErrNotFound
-	}
-	var app domain.App
-	err = m.server.Service.Store.Platform(ctx, false, func(tx ports.PlatformTx) error {
-		var err error
-		app, err = tx.App(id, false)
-		return err
-	})
+	app, err := m.server.Service.Platform().ManagedApp(ctx, actor, id)
 	if err != nil {
 		return nil, err
 	}
@@ -101,8 +92,6 @@ func (m *managementService) rate(ctx context.Context, key string, maximum int, w
 	}
 	return nil
 }
-func validReason(reason string) bool { return strings.TrimSpace(reason) != "" && len(reason) <= 500 }
-
 func (m *managementService) GetManagementPrincipal(ctx context.Context, _ *v1.GetManagementPrincipalRequest) (*v1.CurrentOperator, error) {
 	_, _, actor, err := (&inventoryService{server: m.server}).authorize(ctx, false)
 	return managementOutput(new(v1.CurrentOperator), map[string]any{"operator": actor}, err)
@@ -155,13 +144,8 @@ func (m *managementService) ListPlatformOperators(ctx context.Context, in *v1.Li
 	if err != nil {
 		return nil, err
 	}
-	var items []domain.Operator
-	err = m.server.Service.Store.Platform(ctx, false, func(tx ports.PlatformTx) error {
-		var err error
-		items, err = tx.OperatorPage(in.GetCursor(), int(in.GetLimit())+1)
-		return err
-	})
-	return managementOutput(new(v1.OperatorPage), page(items, int(in.GetLimit()), func(o domain.Operator) string { return o.ID }), err)
+	result, err := m.server.Service.Platform().ListOperators(ctx, in.GetCursor(), int(in.GetLimit()))
+	return managementOutput(new(v1.OperatorPage), result, err)
 }
 func (m *managementService) CreatePlatformOperator(ctx context.Context, in *v1.CreatePlatformOperatorRequest) (*v1.OperatorCreated, error) {
 	ctx, r, err := m.platform(ctx, true)
@@ -178,7 +162,7 @@ func (m *managementService) UpdatePlatformOperator(ctx context.Context, in *v1.U
 		return nil, err
 	}
 	b := in.GetBody()
-	if !validReason(b.GetReason()) {
+	if !application.ValidReason(b.GetReason()) {
 		return nil, domain.ErrInvalid
 	}
 	if b.Password != nil {
@@ -207,61 +191,8 @@ func (m *managementService) UpdateApp(ctx context.Context, in *v1.UpdateAppReque
 		return nil, err
 	}
 	b := in.GetBody()
-	app := c.app
-	update := func() error {
-		if b.GetConfigVersion() != app.Version {
-			return domain.ErrConflict
-		}
-		if b.Slug != nil {
-			return domain.ErrInvalid
-		}
-		if b.Name != nil {
-			if b.GetName() == "" || len(b.GetName()) > 200 {
-				return domain.ErrInvalid
-			}
-			app.Name = b.GetName()
-		}
-		if b.RequireMfa != nil {
-			app.RequireMFA = b.GetRequireMfa()
-		}
-		app.Version++
-		return nil
-	}
-	if c.actor.AppID != "" {
-		return appOutput(c, new(v1.App), false, func(tx ports.AppTx, actor domain.Operator) (any, error) {
-			if actor.Role != "owner" {
-				return nil, domain.ErrForbidden
-			}
-			var err error
-			app, err = tx.App()
-			if err != nil {
-				return nil, err
-			}
-			if err = update(); err != nil {
-				return nil, err
-			}
-			if err = tx.UpdateAppConfig(app); err != nil {
-				return nil, err
-			}
-			return app, tx.Audit(event(app.ID, actor.ID, "app.update", app.ID))
-		})
-	}
-	err = m.server.Service.Store.Platform(c.ctx, true, func(tx ports.PlatformTx) error {
-		actor, err := m.server.Service.Platform().RequireWriter(tx, bearer(c.request), c.actor.ID)
-		if err != nil {
-			return err
-		}
-		app, err = tx.App(app.ID, true)
-		if err != nil {
-			return err
-		}
-		if err = update(); err != nil {
-			return err
-		}
-		if err = tx.PutApp(app); err != nil {
-			return err
-		}
-		return tx.Audit(domain.Audit{ID: application.ID(), ActorID: actor.ID, Action: "app.update", SubjectID: app.ID, CreatedAt: time.Now().UTC()})
+	app, err := m.server.Service.UpdateApp(c.ctx, bearer(c.request), c.actor, c.scope, application.AppPatch{
+		Version: b.GetConfigVersion(), Name: b.Name, Slug: b.Slug, RequireMFA: b.RequireMfa,
 	})
 	return managementOutput(new(v1.App), app, err)
 }
@@ -276,33 +207,7 @@ func (m *managementService) appStatus(ctx context.Context, id, reason, status st
 	if err, ok := c.request.Context().Value(bodyDecodeError{}).(error); ok {
 		return nil, err
 	}
-	if !validReason(reason) {
-		return nil, domain.ErrInvalid
-	}
-	app := c.app
-	action := "resume"
-	if status == "suspended" {
-		action = "suspend"
-	}
-	err = m.server.Service.Store.Platform(c.ctx, true, func(tx ports.PlatformTx) error {
-		actor, err := m.server.Service.Platform().RequireWriter(tx, bearer(c.request), c.actor.ID)
-		if err != nil {
-			return err
-		}
-		app, err = tx.App(id, true)
-		if err != nil {
-			return err
-		}
-		if app.Status == domain.Quarantined {
-			return domain.ErrConflict
-		}
-		app.Status = status
-		app.Version++
-		if err = tx.PutApp(app); err != nil {
-			return err
-		}
-		return tx.Audit(domain.Audit{ID: application.ID(), ActorID: actor.ID, Action: "app." + action, Reason: reason, SubjectID: id, CreatedAt: time.Now().UTC()})
-	})
+	app, err := m.server.Service.Platform().SetAppStatus(c.ctx, bearer(c.request), c.actor.ID, id, status, reason)
 	return managementOutput(new(v1.App), app, err)
 }
 func (m *managementService) SuspendApp(ctx context.Context, in *v1.SuspendAppRequest) (*v1.App, error) {
@@ -317,7 +222,7 @@ func (m *managementService) SetAppAdministrator(ctx context.Context, in *v1.SetA
 		return nil, err
 	}
 	b := in.GetBody()
-	if !validReason(b.GetReason()) {
+	if !application.ValidReason(b.GetReason()) {
 		return nil, domain.ErrInvalid
 	}
 	return appOutput(c, new(v1.AdministratorAssigned), true, func(tx ports.AppTx, actor domain.Operator) (any, error) {

@@ -139,3 +139,25 @@ func (s *Service) GrantAdmin(t adminChangeTx, actor domain.Operator, app, userID
 	}
 	return t.Audit(audit(app, actor.ID, "admin.grant", userID, reasons...))
 }
+
+func (s *Service) ManagementClientID(ctx context.Context, a domain.App) (string, error) {
+	scope, err := domain.AppScope(a.ID)
+	if err != nil {
+		return "", err
+	}
+	id := "avm_" + a.Key
+	err = s.Store.App(ctx, scope, false, func(tx ports.AppTx) error {
+		c, err := tx.Client(id)
+		if err != nil {
+			return err
+		}
+		if !c.System || c.ClientID != id {
+			return domain.ErrNotFound
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return id, nil
+}

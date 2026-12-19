@@ -302,3 +302,13 @@ func ProtectOrganizationOwner(t ownerGuard, user string) error {
 	}
 	return nil
 }
+
+func (s OrganizationsService) ListOrganizations(ctx context.Context, cursor string, limit int) (domain.Page[domain.Organization], error) {
+	var rows []domain.Organization
+	err := s.store.Platform(ctx, false, func(tx ports.PlatformTx) error {
+		var e error
+		rows, e = tx.Organizations(cursor, limit+1)
+		return e
+	})
+	return domain.PageFromRows(rows, limit, func(o domain.Organization) string { return o.ID }), err
+}

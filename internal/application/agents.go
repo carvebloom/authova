@@ -57,9 +57,6 @@ type AgentInstallationPatch struct {
 	Reason  string `json:"reason"`
 }
 
-func validAgentReason(reason string) bool {
-	return strings.TrimSpace(reason) != "" && len(reason) <= 500
-}
 func agentOwner(o domain.Operator) error {
 	if o.Role != "owner" {
 		return domain.ErrForbidden
@@ -199,7 +196,7 @@ func (s AgentsService) UpdateAgent(t agentUpdateTx, o domain.Operator, id string
 	if e := agentOwner(o); e != nil {
 		return domain.Agent{}, e
 	}
-	if !validAgentReason(in.Reason) {
+	if !ValidReason(in.Reason) {
 		return domain.Agent{}, domain.ErrInvalid
 	}
 	a, e := t.Agent(id, true)

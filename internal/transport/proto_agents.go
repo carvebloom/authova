@@ -62,7 +62,7 @@ func (m *managementService) ListAgents(ctx context.Context, in *v1.ListAgentsReq
 	}
 	return appOutput(c, new(v1.AgentPage), false, func(tx ports.AppTx, _ domain.Operator) (any, error) {
 		items, err := tx.Agents(f.After, f.Limit)
-		return page(items, limit, func(a domain.Agent) string { return a.ID }), err
+		return domain.PageFromRows(items, limit, func(a domain.Agent) string { return a.ID }), err
 	})
 }
 func (m *managementService) GetAgent(ctx context.Context, in *v1.GetAgentRequest) (*v1.Agent, error) {
@@ -105,7 +105,7 @@ func (m *managementService) ListAgentInstallations(ctx context.Context, in *v1.L
 	}
 	return appOutput(c, new(v1.AgentInstallationPage), true, func(tx ports.AppTx, _ domain.Operator) (any, error) {
 		items, err := tx.AgentInstallations(f)
-		return page(items, limit, func(a domain.AgentInstallation) string { return a.ID }), err
+		return domain.PageFromRows(items, limit, func(a domain.AgentInstallation) string { return a.ID }), err
 	})
 }
 func (m *managementService) GetAgentInstallation(ctx context.Context, in *v1.GetAgentInstallationRequest) (*v1.AgentInstallation, error) {
@@ -169,7 +169,7 @@ func (m *managementService) ListAgentGrants(ctx context.Context, in *v1.ListAgen
 	}
 	return appOutput(c, new(v1.AgentGrantPage), true, func(tx ports.AppTx, _ domain.Operator) (any, error) {
 		items, err := tx.AgentGrants(f)
-		return page(items, limit, func(a domain.AgentGrant) string { return a.ID }), err
+		return domain.PageFromRows(items, limit, func(a domain.AgentGrant) string { return a.ID }), err
 	})
 }
 func (m *managementService) GetAgentGrant(ctx context.Context, in *v1.GetAgentGrantRequest) (*v1.AgentGrant, error) {

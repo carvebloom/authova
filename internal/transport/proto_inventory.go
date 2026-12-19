@@ -13,7 +13,6 @@ import (
 	v1 "github.com/carvebloom/authova/api/authova/v1"
 	"github.com/carvebloom/authova/api/authova/wire"
 	"github.com/carvebloom/authova/internal/domain"
-	"github.com/carvebloom/authova/internal/ports"
 	"github.com/carvebloom/authova/internal/protojsoncompat"
 	"github.com/carvebloom/authova/internal/resource"
 	ktransport "github.com/go-kratos/kratos/v3/transport"
@@ -116,20 +115,7 @@ func (s *inventoryService) ListApps(ctx context.Context, in *v1.ListAppsRequest)
 	if err != nil {
 		return nil, err
 	}
-	var result domain.Page[domain.App]
-	if operator.AppID != "" {
-		err = s.server.Service.Store.Platform(ctx, false, func(tx ports.PlatformTx) error {
-			a, err := tx.App(operator.AppID, false)
-			result.Items = []domain.App{a}
-			return err
-		})
-	} else {
-		err = s.server.Service.Store.Platform(ctx, false, func(tx ports.PlatformTx) error {
-			items, err := tx.Apps(in.GetCursor(), int(in.GetLimit())+1)
-			result = page(items, int(in.GetLimit()), func(a domain.App) string { return a.ID })
-			return err
-		})
-	}
+	result, err := s.server.Service.Platform().ListApps(ctx, operator, in.GetCursor(), int(in.GetLimit()))
 	if err != nil {
 		return nil, err
 	}

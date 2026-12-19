@@ -51,7 +51,7 @@ func (m *managementService) ListClients(ctx context.Context, in *v1.ListClientsR
 	after, limit := paging(c.request)
 	return appOutput(c, new(v1.ClientPage), false, func(tx ports.AppTx, _ domain.Operator) (any, error) {
 		items, err := tx.Clients(after, limit+1)
-		return page(items, limit, func(a domain.Client) string { return a.ID }), err
+		return domain.PageFromRows(items, limit, func(a domain.Client) string { return a.ID }), err
 	})
 }
 func (m *managementService) GetClient(ctx context.Context, in *v1.GetClientRequest) (*v1.Client, error) {
@@ -150,7 +150,7 @@ func (m *managementService) ListUsers(ctx context.Context, in *v1.ListUsersReque
 		for i := range items {
 			maskUser(&items[i])
 		}
-		return page(items, limit, func(u domain.User) string { return u.ID }), err
+		return domain.PageFromRows(items, limit, func(u domain.User) string { return u.ID }), err
 	})
 }
 func (m *managementService) GetUser(ctx context.Context, in *v1.GetUserRequest) (*v1.User, error) {
@@ -181,7 +181,7 @@ func (m *managementService) DisableUser(ctx context.Context, in *v1.DisableUserR
 		return nil, err
 	}
 	reason := in.GetBody().GetReason()
-	if !validReason(reason) {
+	if !application.ValidReason(reason) {
 		return nil, domain.ErrInvalid
 	}
 	return appOutput(c, new(v1.UserDisabled), true, func(tx ports.AppTx, actor domain.Operator) (any, error) {
@@ -212,7 +212,7 @@ func (m *managementService) ListUserSessions(ctx context.Context, in *v1.ListUse
 		for index := range items {
 			items[index].Status = items[index].EffectiveStatus(user, now)
 		}
-		return page(items, limit, func(s domain.Session) string { return s.ID }), err
+		return domain.PageFromRows(items, limit, func(s domain.Session) string { return s.ID }), err
 	})
 }
 func (m *managementService) RevokeUserSession(ctx context.Context, in *v1.RevokeUserSessionRequest) (*emptypb.Empty, error) {
@@ -221,7 +221,7 @@ func (m *managementService) RevokeUserSession(ctx context.Context, in *v1.Revoke
 		return nil, err
 	}
 	reason := in.GetBody().GetReason()
-	if !validReason(reason) {
+	if !application.ValidReason(reason) {
 		return nil, domain.ErrInvalid
 	}
 	err = m.server.Service.AppManage(c.ctx, bearer(c.request), c.scope, application.ManagementAccess{Write: true, Private: true}, func(tx ports.AppTx, actor domain.Operator) error {
@@ -258,6 +258,6 @@ func (m *managementService) ListAppAudit(ctx context.Context, in *v1.ListAppAudi
 	after, limit := paging(c.request)
 	return appOutput(c, new(v1.AuditPage), true, func(tx ports.AppTx, _ domain.Operator) (any, error) {
 		items, err := tx.Audits(after, limit+1)
-		return page(items, limit, func(a domain.Audit) string { return a.ID }), err
+		return domain.PageFromRows(items, limit, func(a domain.Audit) string { return a.ID }), err
 	})
 }

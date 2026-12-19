@@ -13,7 +13,7 @@ import (
 )
 
 func (s AgentsService) CreateAgentInstallation(ctx context.Context, token string, scope domain.Scope, in AgentInstallationCreate, key string) (out domain.AgentInstallation, err error) {
-	if !ValidAgentOperationKey(key) || !validAgentReason(in.Reason) || !validAgentModes(in.Modes) || !validAgentScopes(in.Scopes) || !validAgentIdentifier(in.TenantID) || strings.TrimSpace(in.ResponsibleParty) == "" || len(in.ResponsibleParty) > 200 || in.Expires < s.deps.Now().Add(5*time.Minute).Unix() || in.Expires > s.deps.Now().Add(365*24*time.Hour).Unix() {
+	if !ValidAgentOperationKey(key) || !ValidReason(in.Reason) || !validAgentModes(in.Modes) || !validAgentScopes(in.Scopes) || !validAgentIdentifier(in.TenantID) || strings.TrimSpace(in.ResponsibleParty) == "" || len(in.ResponsibleParty) > 200 || in.Expires < s.deps.Now().Add(5*time.Minute).Unix() || in.Expires > s.deps.Now().Add(365*24*time.Hour).Unix() {
 		return out, domain.ErrInvalid
 	}
 	// No self-reported membership: the trusted provisioner pins a user for each
@@ -106,7 +106,7 @@ func (s AgentsService) UpdateAgentInstallation(t installationTx, o domain.Operat
 	if e := agentOwner(o); e != nil {
 		return domain.AgentInstallation{}, e
 	}
-	if !validAgentReason(in.Reason) || (in.Status != "active" && in.Status != "disabled") {
+	if !ValidReason(in.Reason) || (in.Status != "active" && in.Status != "disabled") {
 		return domain.AgentInstallation{}, domain.ErrInvalid
 	}
 	current, e := t.AgentInstallation(id, false)
@@ -134,7 +134,7 @@ func (s AgentsService) RenewAutonomousAgent(t agentRenewTx, o domain.Operator, i
 	if e := agentOwner(o); e != nil {
 		return domain.AgentInstallation{}, e
 	}
-	if !validAgentReason(in.Reason) {
+	if !ValidReason(in.Reason) {
 		return domain.AgentInstallation{}, domain.ErrInvalid
 	}
 	i, e := t.AgentInstallation(id, false)
@@ -184,7 +184,7 @@ func (s AgentsService) RenewAutonomousAgent(t agentRenewTx, o domain.Operator, i
 	return i, t.Audit(agentGrantAudit(g, o.ID, "agent.grant.create", in.Reason))
 }
 func (s AgentsService) RevokeAgentGrant(t grantRevokeTx, actor, id string, in AgentVersionedReason, user string) (domain.AgentGrant, error) {
-	if !validAgentReason(in.Reason) {
+	if !ValidReason(in.Reason) {
 		return domain.AgentGrant{}, domain.ErrInvalid
 	}
 	g, e := t.AgentGrant(id, false)

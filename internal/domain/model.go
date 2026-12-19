@@ -239,3 +239,16 @@ type Page[T any] struct {
 	Items      []T     `json:"items"`
 	NextCursor *string `json:"next_cursor"`
 }
+
+// PageFromRows consumes a sorted limit+1 result. Keep the lookahead row
+// outside the returned slice's capacity, even when callers append to Items.
+func PageFromRows[T any](rows []T, limit int, id func(T) string) Page[T] {
+	if len(rows) == 0 || limit <= 0 {
+		return Page[T]{Items: []T{}}
+	}
+	if len(rows) <= limit {
+		return Page[T]{Items: rows}
+	}
+	cursor := id(rows[limit-1])
+	return Page[T]{Items: rows[:limit:limit], NextCursor: &cursor}
+}

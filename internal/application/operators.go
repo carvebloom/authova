@@ -151,3 +151,13 @@ func (s PlatformService) SetOperator(ctx context.Context, token, id, role, statu
 		return t.Audit(audit("", actor.ID, "platform.operator_update", id, reasons...))
 	})
 }
+
+func (s PlatformService) ListOperators(ctx context.Context, cursor string, limit int) (domain.Page[domain.Operator], error) {
+	var rows []domain.Operator
+	err := s.store.Platform(ctx, false, func(tx ports.PlatformTx) error {
+		var e error
+		rows, e = tx.OperatorPage(cursor, limit+1)
+		return e
+	})
+	return domain.PageFromRows(rows, limit, func(o domain.Operator) string { return o.ID }), err
+}

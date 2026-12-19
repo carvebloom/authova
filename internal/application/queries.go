@@ -68,7 +68,7 @@ func (s *Service) ReadQuery(t queryReader, p domain.QueryPrincipal, q QueryReque
 		for _, c := range connections {
 			items = append(items, connection{c.ID, c.Name, c.ProviderType, c.Status, c.Version})
 		}
-		page := queryPage(items, q.Limit, func(c connection) string { return c.ID })
+		page := domain.PageFromRows(items, q.Limit, func(c connection) string { return c.ID })
 		out := map[string]any{"app": a, "policy": a.AuthenticationPolicy(), "resource_limits": a.ResourceLimits(), "passkey_available": s.Passkeys().PasskeyAvailable(a), "connections": page.Items}
 		if page.NextCursor != nil {
 			out["connections_next_cursor"] = *page.NextCursor
@@ -83,7 +83,7 @@ func (s *Service) ReadQuery(t queryReader, p domain.QueryPrincipal, q QueryReque
 		for _, u := range users {
 			items = append(items, queryUser(u, p))
 		}
-		return queryPage(items, q.Limit, func(u QueryUser) string { return u.ID }), nil
+		return domain.PageFromRows(items, q.Limit, func(u QueryUser) string { return u.ID }), nil
 	case "user":
 		u, err := t.User(q.ID, false)
 		if err != nil {
@@ -95,15 +95,15 @@ func (s *Service) ReadQuery(t queryReader, p domain.QueryPrincipal, q QueryReque
 			return nil, err
 		}
 		items, err := t.Sessions(q.UserID, q.Cursor, q.Limit+1)
-		return queryPage(items, q.Limit, func(x domain.Session) string { return x.ID }), err
+		return domain.PageFromRows(items, q.Limit, func(x domain.Session) string { return x.ID }), err
 	case "agents":
 		items, err := t.Agents(q.Cursor, q.Limit+1)
-		return queryPage(items, q.Limit, func(x domain.Agent) string { return x.ID }), err
+		return domain.PageFromRows(items, q.Limit, func(x domain.Agent) string { return x.ID }), err
 	case "agent":
 		return t.Agent(q.ID, false)
 	case "installations":
 		items, err := t.AgentInstallations(filter)
-		return queryPage(items, q.Limit, func(x domain.AgentInstallation) string { return x.ID }), err
+		return domain.PageFromRows(items, q.Limit, func(x domain.AgentInstallation) string { return x.ID }), err
 	case "installation":
 		i, err := t.AgentInstallation(q.ID, false)
 		if err == nil && p.TenantID != "" && i.TenantID != p.TenantID {
@@ -112,7 +112,7 @@ func (s *Service) ReadQuery(t queryReader, p domain.QueryPrincipal, q QueryReque
 		return i, err
 	case "grants":
 		items, err := t.AgentGrants(filter)
-		return queryPage(items, q.Limit, func(x domain.AgentGrant) string { return x.ID }), err
+		return domain.PageFromRows(items, q.Limit, func(x domain.AgentGrant) string { return x.ID }), err
 	case "grant":
 		g, err := t.AgentGrant(q.ID, false)
 		if err == nil && p.TenantID != "" && g.TenantID != p.TenantID {
@@ -128,7 +128,7 @@ func (s *Service) ReadQuery(t queryReader, p domain.QueryPrincipal, q QueryReque
 		for _, v := range audits {
 			items = append(items, QueryAudit{v.ID, v.AppID, v.ActorID, v.Action, v.SubjectID, v.CreatedAt})
 		}
-		return queryPage(items, q.Limit, func(x QueryAudit) string { return x.ID }), nil
+		return domain.PageFromRows(items, q.Limit, func(x QueryAudit) string { return x.ID }), nil
 	}
 	return nil, domain.ErrInvalid
 }
@@ -144,19 +144,6 @@ func queryUser(u domain.User, p domain.QueryPrincipal) QueryUser {
 		}
 	}
 	return QueryUser{u.ID, u.AppID, u.DisplayName, u.Status, u.Email, u.Phone, redacted, u.CreatedAt}
-}
-
-func queryPage[T any](items []T, limit int, id func(T) string) domain.Page[T] {
-	if items == nil {
-		items = []T{}
-	}
-	p := domain.Page[T]{Items: items}
-	if len(items) > limit {
-		p.Items = items[:limit]
-		cursor := id(p.Items[limit-1])
-		p.NextCursor = &cursor
-	}
-	return p
 }
 
 func validateQueryScope(p domain.QueryPrincipal, q *QueryRequest) error {

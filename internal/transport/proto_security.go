@@ -196,7 +196,7 @@ func (m *managementService) RotateAppSigningKey(ctx context.Context, in *v1.Rota
 		return nil, err
 	}
 	reason := in.GetBody().GetReason()
-	if !validReason(reason) {
+	if !application.ValidReason(reason) {
 		return nil, domain.ErrInvalid
 	}
 	key, err := m.signingReplacement(c)

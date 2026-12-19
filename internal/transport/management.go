@@ -10,18 +10,6 @@ import (
 	"time"
 )
 
-func page[T any](items []T, limit int, id func(T) string) domain.Page[T] {
-	if items == nil {
-		items = []T{}
-	}
-	p := domain.Page[T]{Items: items}
-	if len(items) > limit {
-		p.Items = items[:limit]
-		v := id(p.Items[len(p.Items)-1])
-		p.NextCursor = &v
-	}
-	return p
-}
 func paging(r *http.Request) (string, int) {
 	n, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if n <= 0 || n > 100 {

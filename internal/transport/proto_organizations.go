@@ -78,16 +78,7 @@ func (s *organizationService) ListOrganizations(ctx context.Context, in *v1.List
 	if e != nil {
 		return nil, e
 	}
-	var result domain.Page[domain.Organization]
-	e = s.server.Service.Store.Platform(ctx, false, func(p ports.PlatformTx) error {
-		n := organizationLimit(in.GetLimit())
-		rows, e := p.Organizations(in.GetCursor(), n+1)
-		if e != nil {
-			return e
-		}
-		result = page(rows, n, func(o domain.Organization) string { return o.ID })
-		return nil
-	})
+	result, e := s.server.Service.Organizations().ListOrganizations(ctx, in.GetCursor(), organizationLimit(in.GetLimit()))
 	if e != nil {
 		return nil, e
 	}
@@ -121,7 +112,7 @@ func (s *organizationService) ListOrganizationMembers(ctx context.Context, in *v
 		if e != nil {
 			return e
 		}
-		result = page(rows, n, func(m domain.OrganizationMember) string { return m.ID })
+		result = domain.PageFromRows(rows, n, func(m domain.OrganizationMember) string { return m.ID })
 		return nil
 	})
 	if e != nil {
