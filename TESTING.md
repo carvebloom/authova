@@ -342,3 +342,19 @@ AUTHOVA_TEST_DIRECTORY_SCALE=100000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
 - `TestMySQLConventions` 检查模型命名、主键、标志类型、状态约束及过期索引。运行 `go test ./internal/schemaplan -run '^TestMySQLConventions$'` 无需数据库。
 - `TestStorageContract` 仅在一次性 MySQL 库内运行。负控要求确切的 CHECK 错误 3819，七条实际清理选择语句各用 1,000 行中一行过期的样本执行 EXPLAIN ANALYZE，核对具体索引与实际行数。
 - `TestPrimaryIntrospectionSnapshot` 等协议用例负责有效性、撤销、取消与跨 App 隔离。预编译只复用语句，不能以缓存授权结果替代这些检查。
+
+### 独立账号登录和刷新抽样
+
+`TestLoginAndRefreshIsolation` 属于 database 选集，默认 4 个用户。只接受与
+`AUTHOVA_TEST_DISPOSABLE_DATABASE` 匹配的、已完成迁移的独占 MySQL 测试库。
+大样本使用另建的一次性数据库，沿用 database 角色和主密钥配置。不要对在用的 App 执行。
+
+```sh
+go test -count=1 -parallel=2 -run '^TestLoginAndRefreshIsolation$' -v ./internal/integration -args -login-samples=100
+```
+
+同一个 App 下每位用户独立 Cookie、PKCE 和刷新令牌。用合成种子密码哈希建立用户，
+每次真实校验密码。登录耗时从 authorize 开始，包含登录、同意和换码。刷新单独计时。
+两次 userinfo 均需返回该用户。两个阶段均不含排队取客户端槽、建用户或后续 userinfo。
+当全部成功且样本数达到 100 时按最近秩报告分位数。普通 CI 不设机器相关的延迟断言。
+本项使用回环 HTTP、进程内限流和真实 MySQL；浏览器、TLS 和 Valkey 路径须另验。

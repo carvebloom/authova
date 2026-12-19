@@ -279,7 +279,7 @@ func (f *fixture) codeWithScopes(scopes string) (string, string) {
 		f.t.Fatalf("login UI did not provide CSRF (status %d)", resp.StatusCode)
 	}
 	flow := resp.Request.URL.String()
-	status, b := f.post(flow+"/password", url.Values{"_csrf": {string(csrf[1])}, "kind": {"email"}, "identifier": {"same@example.com"}, "password": {password}}, false)
+	status, b := f.post(flow+"/password", url.Values{"_csrf": {string(csrf[1])}, "kind": {"email"}, "identifier": {f.user1.Email}, "password": {password}}, false)
 	if status != 200 {
 		f.t.Fatalf("password login status %d", status)
 	}
