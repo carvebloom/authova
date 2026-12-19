@@ -4,7 +4,6 @@ package main
 import (
 	"context"
 	"crypto/rand"
-
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -63,7 +62,7 @@ func random() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-var page = template.Must(template.New("demo").Parse(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authova · {{if .AgentDemo}}Agent 身份示例{{else}}双 App 示例{{end}}</title><link rel="stylesheet" href="/demo.css"></head><body><header><a href="/">Authova <span>{{if .AgentDemo}}Agent 身份示例{{else}}双 App 示例{{end}}</span></a><a href="{{.ConsoleURL}}">管理控制台 ↗</a></header><main><p class="eyebrow">真实身份服务 / OAuth + PKCE</p>{{if .AgentDemo}}<h1>用户委托与<br>Agent 独立身份。</h1><p class="lead">在第一个 App 登录并确认 Agent 授权，查看它代表你访问资源的结果。你可以在账号安全中独立撤销授权。</p>{{else}}<h1>两个 App，<br>各自独立的账号。</h1><p class="lead">在两个 App 注册相同邮箱，查看独立身份、会话和令牌状态。</p>{{end}}<section class="apps">{{range .Apps}}<article><p class="eyebrow">独立身份域</p><h2>{{.Name}}</h2><code>{{.Issuer}}</code><a class="button" href="/apps/{{.Key}}/login">{{if .AgentInstallationID}}登录并授权 Agent →{{else}}登录或注册 →{{end}}</a></article>{{end}}</section>{{if .Session}}<section class="identity"><p class="eyebrow">当前 App 登录结果</p><h2>{{if .Session.Name}}{{.Session.Name}}{{else}}授权会话已建立{{end}}</h2><dl><dt>主体 ID</dt><dd>{{.Session.Subject}}</dd><dt>邮箱</dt><dd>{{.Session.Email}}</dd><dt>身份域</dt><dd>{{.Session.App}}</dd></dl><p>令牌保存在此示例的服务端，浏览器只持有 HttpOnly 会话 Cookie。</p><form action="/apps/{{.Session.App}}/resource" method="post"><input type="hidden" name="csrf" value="{{.Session.CSRF}}"><button>检查令牌并访问资源</button></form><form action="/apps/{{.Session.App}}/refresh" method="post"><input type="hidden" name="csrf" value="{{.Session.CSRF}}"><button class="secondary">轮换刷新令牌</button></form><a href="{{.Session.Issuer}}/ui/account">管理账号安全 →</a><a href="/apps/{{.Session.App}}/logout">退出当前 App →</a>{{if .Message}}<p role="status" class="result">{{.Message}}</p>{{end}}</section>{{end}}<footer>首次注册：打开 <a href="http://127.0.0.1:38025" target="_blank" rel="noreferrer">本地邮箱 Mailpit ↗</a> 获取验证码。示例仅监听本机地址，身份数据持久化到真实数据库。</footer></main></body></html>`))
+var page = template.Must(template.New("demo").Parse(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authova · {{if .AgentDemo}}Agent 身份示例{{else}}双 App 示例{{end}}</title><link rel="stylesheet" href="/demo.css"></head><body><header><a href="/">Authova <span>{{if .AgentDemo}}Agent 身份示例{{else}}双 App 示例{{end}}</span></a><a href="{{.ConsoleURL}}">管理控制台 ↗</a></header><main><p class="eyebrow">真实身份服务 / OAuth + PKCE</p>{{if .AgentDemo}}<h1>用户委托与<br>Agent 独立身份。</h1><p class="lead">在第一个 App 登录并确认 Agent 授权，查看它代表你访问资源的结果。你可以在账号安全中独立撤销授权。</p>{{else}}<h1>两个 App，<br>各自独立的账号。</h1><p class="lead">在两个 App 注册相同邮箱，查看独立身份、会话和令牌状态。</p>{{end}}<section class="apps">{{range .Apps}}<article><p class="eyebrow">独立身份域</p><h2>{{.Name}}</h2><code>{{.Issuer}}</code><a class="button" href="/apps/{{.Key}}/login">{{if .AgentInstallationID}}登录并授权 Agent →{{else}}登录或注册 →{{end}}</a></article>{{end}}</section>{{if .Session}}<section class="identity"><p class="eyebrow">当前 App 登录结果</p><h2>{{if .Session.Name}}{{.Session.Name}}{{else}}授权会话已建立{{end}}</h2><dl><dt>主体 ID</dt><dd>{{.Session.Subject}}</dd><dt>邮箱</dt><dd>{{.Session.Email}}</dd><dt>身份域</dt><dd>{{.Session.App}}</dd></dl><p>令牌保存在此示例的服务端，浏览器只持有 HttpOnly 会话 Cookie。</p><form action="/apps/{{.Session.App}}/resource" method="post"><input type="hidden" name="csrf" value="{{.Session.CSRF}}"><button>检查令牌并访问资源</button></form><form action="/apps/{{.Session.App}}/refresh" method="post"><input type="hidden" name="csrf" value="{{.Session.CSRF}}"><button class="secondary">轮换刷新令牌</button></form><a href="{{.Session.Issuer}}/ui/account">管理账号安全 →</a><form action="/apps/{{.Session.App}}/logout" method="post"><input type="hidden" name="csrf" value="{{.Session.CSRF}}"><button class="secondary">退出当前 App →</button></form>{{if .Message}}<p role="status" class="result">{{.Message}}</p>{{end}}</section>{{end}}<footer>首次注册：打开 <a href="http://127.0.0.1:38025" target="_blank" rel="noreferrer">本地邮箱 Mailpit ↗</a> 获取验证码。示例仅监听本机地址，身份数据持久化到真实数据库。</footer></main></body></html>`))
 
 const stylesheet = `:root{font-family:system-ui,-apple-system,"PingFang SC",sans-serif;background:#f6f7f4;color:#26362d}*{box-sizing:border-box}body{margin:0}header{display:flex;justify-content:space-between;align-items:center;padding:26px 6vw;border-bottom:1px solid #dde3db}header a{color:inherit;text-decoration:none;font-weight:750;font-size:22px}header a:last-child{font-size:14px;font-weight:500}header span{color:#718476;font-size:13px;margin-left:14px}main{max-width:1100px;margin:auto;padding:64px 28px}.eyebrow{font-size:12px;color:#64806c;letter-spacing:.1em}h1{font-size:clamp(36px,6vw,64px);font-weight:700;letter-spacing:-.045em;line-height:1.2;margin:20px 0}.lead{color:#6a7d70;line-height:1.7}.apps{display:grid;grid-template-columns:1fr 1fr;gap:44px;margin:48px 0}article{border-top:2px solid #24553b;padding-top:18px}h2{font-size:24px}code{display:block;font-size:11px;overflow-wrap:anywhere;color:#677c6c}.button,button{display:inline-block;text-decoration:none;color:white;background:#205239;border:0;padding:14px 20px;border-radius:5px;font:inherit;cursor:pointer;margin-top:24px}.button:hover,button:hover{background:#326b48}.secondary{background:#e0e8dd;color:#245039}.identity{border-top:1px solid #cbd7c7;padding-top:34px;max-width:680px}.identity p{color:#657d69;font-size:14px}.identity form{display:inline-block;margin-right:16px}dl{display:grid;grid-template-columns:100px 1fr;gap:14px;font-size:14px}dd{margin:0;overflow-wrap:anywhere}dt{color:#6b8070}.result{background:#e2eee1;padding:20px}.identity>a{display:block;margin:26px 0;color:#205239}footer{border-top:1px solid #d3ddce;margin-top:60px;padding:24px 0;color:#74816f;font-size:12px;line-height:1.8}a{color:#205239}:focus-visible{outline:3px solid #68ab79;outline-offset:4px}@media(max-width:650px){main{padding:34px 20px}.apps{grid-template-columns:1fr;gap:24px}header{padding:20px}header span{display:none}header a:last-child{font-size:12px}}`
 
@@ -132,95 +131,109 @@ func (p *relyingParty) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
-	if parts[2] == "login" {
-		_, config, e := p.oauth(ctx, a)
-		if e != nil {
-			http.Error(w, "Identity service unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		state := random()
-		f := pending{App: a.Key, State: state, Verifier: oauth2.GenerateVerifier(), Nonce: random(), Expires: time.Now().Add(10 * time.Minute)}
-		p.mu.Lock()
-		for key, old := range p.flows {
-			if old.Expires.Before(time.Now()) {
-				delete(p.flows, key)
-			}
-		}
-		if len(p.flows) >= 1000 {
-			p.mu.Unlock()
-			http.Error(w, "Too many pending logins", http.StatusTooManyRequests)
-			return
-		}
-		p.flows[state] = f
-		p.mu.Unlock()
-		http.SetCookie(w, &http.Cookie{Name: "av_rp_flow_" + a.Key, Value: state, Path: "/apps/" + a.Key, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 600})
-		options := []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("nonce", f.Nonce), oauth2.S256ChallengeOption(f.Verifier)}
-		if a.AgentInstallationID != "" {
-			options = append(options, oauth2.SetAuthURLParam("installation_id", a.AgentInstallationID), oauth2.SetAuthURLParam("resource", a.Audience))
-		}
-		http.Redirect(w, r, config.AuthCodeURL(state, options...), http.StatusFound)
+	switch parts[2] {
+	case "login":
+		p.login(ctx, w, r, a)
+	case "callback":
+		p.callback(ctx, w, r, a)
+	default:
+		p.authenticated(ctx, w, r, a, parts[2])
+	}
+}
+
+func (p *relyingParty) login(ctx context.Context, w http.ResponseWriter, r *http.Request, a app) {
+	_, config, e := p.oauth(ctx, a)
+	if e != nil {
+		http.Error(w, "Identity service unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	if parts[2] == "callback" {
-		state := r.URL.Query().Get("state")
-		cookie, e := r.Cookie("av_rp_flow_" + a.Key)
-		if e != nil || cookie.Value != state {
-			http.Error(w, "Invalid browser binding", http.StatusForbidden)
-			return
+	state := random()
+	f := pending{App: a.Key, State: state, Verifier: oauth2.GenerateVerifier(), Nonce: random(), Expires: time.Now().Add(10 * time.Minute)}
+	p.mu.Lock()
+	for key, old := range p.flows {
+		if old.Expires.Before(time.Now()) {
+			delete(p.flows, key)
 		}
-		p.mu.Lock()
-		f, ok := p.flows[state]
-		delete(p.flows, state)
+	}
+	if len(p.flows) >= 1000 {
 		p.mu.Unlock()
-		if !ok || f.App != a.Key || f.Expires.Before(time.Now()) {
-			http.Error(w, "Expired login", http.StatusForbidden)
-			return
-		}
-		provider, config, e := p.oauth(ctx, a)
-		if e != nil {
-			http.Error(w, "Identity service unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		token, e := config.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(f.Verifier))
-		if e != nil {
-			http.Error(w, "Code exchange failed", http.StatusUnauthorized)
-			return
-		}
-		raw, ok := token.Extra("id_token").(string)
-		if !ok {
-			http.Error(w, "ID token missing", http.StatusUnauthorized)
-			return
-		}
-		identity, e := provider.Verifier(&oidc.Config{ClientID: a.ClientID, SupportedSigningAlgs: []string{"RS256"}}).Verify(ctx, raw)
-		if e != nil || identity.Nonce != f.Nonce || identity.VerifyAccessToken(token.AccessToken) != nil {
-			http.Error(w, "Invalid ID/access token binding", http.StatusUnauthorized)
-			return
-		}
-		var claims struct{ Name, Email string }
-		identity.Claims(&claims)
-		userinfo, e := provider.UserInfo(ctx, oauth2.StaticTokenSource(token))
-		if e != nil || userinfo.Subject != identity.Subject {
-			http.Error(w, "UserInfo mismatch", http.StatusUnauthorized)
-			return
-		}
-		if e = userinfo.Claims(&claims); e != nil {
-			http.Error(w, "UserInfo invalid", http.StatusUnauthorized)
-			return
-		}
-		s := session{Issuer: a.Issuer, App: a.Key, Subject: identity.Subject, Name: claims.Name, Email: claims.Email, Access: token.AccessToken, Refresh: token.RefreshToken, Expires: time.Now().Add(time.Hour), CSRF: random()}
-		id := random()
-		p.mu.Lock()
-		for key, old := range p.sessions {
-			if old.Expires.Before(time.Now()) {
-				delete(p.sessions, key)
-			}
-		}
-		p.sessions[id] = s
-		p.mu.Unlock()
-		http.SetCookie(w, &http.Cookie{Name: "av_rp_session_" + a.Key, Value: id, Path: "/apps/" + a.Key, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 3600})
-		http.Redirect(w, r, "/apps/"+a.Key+"/home", http.StatusSeeOther)
+		http.Error(w, "Too many pending logins", http.StatusTooManyRequests)
 		return
 	}
+	p.flows[state] = f
+	p.mu.Unlock()
+	http.SetCookie(w, &http.Cookie{Name: "av_rp_flow_" + a.Key, Value: state, Path: "/apps/" + a.Key, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 600})
+	options := []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("nonce", f.Nonce), oauth2.S256ChallengeOption(f.Verifier)}
+	if a.AgentInstallationID != "" {
+		options = append(options, oauth2.SetAuthURLParam("installation_id", a.AgentInstallationID), oauth2.SetAuthURLParam("resource", a.Audience))
+	}
+	http.Redirect(w, r, config.AuthCodeURL(state, options...), http.StatusFound)
+}
+
+func (p *relyingParty) callback(ctx context.Context, w http.ResponseWriter, r *http.Request, a app) {
+	state := r.URL.Query().Get("state")
+	cookie, e := r.Cookie("av_rp_flow_" + a.Key)
+	if e != nil || cookie.Value != state {
+		http.Error(w, "Invalid browser binding", http.StatusForbidden)
+		return
+	}
+	p.mu.Lock()
+	f, ok := p.flows[state]
+	delete(p.flows, state)
+	p.mu.Unlock()
+	if !ok || f.App != a.Key || f.Expires.Before(time.Now()) {
+		http.Error(w, "Expired login", http.StatusForbidden)
+		return
+	}
+	provider, config, e := p.oauth(ctx, a)
+	if e != nil {
+		http.Error(w, "Identity service unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	token, e := config.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(f.Verifier))
+	if e != nil {
+		http.Error(w, "Code exchange failed", http.StatusUnauthorized)
+		return
+	}
+	raw, ok := token.Extra("id_token").(string)
+	if !ok {
+		http.Error(w, "ID token missing", http.StatusUnauthorized)
+		return
+	}
+	identity, e := provider.Verifier(&oidc.Config{ClientID: a.ClientID, SupportedSigningAlgs: []string{"RS256"}}).Verify(ctx, raw)
+	if e != nil || identity.Nonce != f.Nonce || identity.VerifyAccessToken(token.AccessToken) != nil {
+		http.Error(w, "Invalid ID/access token binding", http.StatusUnauthorized)
+		return
+	}
+	var claims struct{ Name, Email string }
+	if err := identity.Claims(&claims); err != nil {
+		http.Error(w, "Invalid identity claims", http.StatusUnauthorized)
+		return
+	}
+	userinfo, e := provider.UserInfo(ctx, oauth2.StaticTokenSource(token))
+	if e != nil || userinfo.Subject != identity.Subject {
+		http.Error(w, "UserInfo mismatch", http.StatusUnauthorized)
+		return
+	}
+	if e = userinfo.Claims(&claims); e != nil {
+		http.Error(w, "UserInfo invalid", http.StatusUnauthorized)
+		return
+	}
+	s := session{Issuer: a.Issuer, App: a.Key, Subject: identity.Subject, Name: claims.Name, Email: claims.Email, Access: token.AccessToken, Refresh: token.RefreshToken, Expires: time.Now().Add(time.Hour), CSRF: random()}
+	id := random()
+	p.mu.Lock()
+	for key, old := range p.sessions {
+		if old.Expires.Before(time.Now()) {
+			delete(p.sessions, key)
+		}
+	}
+	p.sessions[id] = s
+	p.mu.Unlock()
+	http.SetCookie(w, &http.Cookie{Name: "av_rp_session_" + a.Key, Value: id, Path: "/apps/" + a.Key, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 3600})
+	http.Redirect(w, r, "/apps/"+a.Key+"/home", http.StatusSeeOther)
+}
+
+func (p *relyingParty) authenticated(ctx context.Context, w http.ResponseWriter, r *http.Request, a app, action string) {
 	cookie, e := r.Cookie("av_rp_session_" + a.Key)
 	if e != nil {
 		http.Redirect(w, r, "/", http.StatusFound)
@@ -233,23 +246,34 @@ func (p *relyingParty) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
-	if parts[2] == "home" && r.Method == "GET" {
+	if action == "home" && r.Method == "GET" {
 		p.render(w, &s, "")
 		return
 	}
-	if parts[2] == "logout" && r.Method == "GET" {
+	if action == "logout" && r.Method == "GET" {
 		http.Redirect(w, r, a.Issuer+"/ui/logout", http.StatusFound)
 		return
 	}
-	if r.Method != "POST" || r.Header.Get("Origin") != p.config.Origin || r.ParseForm() != nil || r.Form.Get("csrf") != s.CSRF {
+	if r.Method != "POST" || r.Header.Get("Origin") != p.config.Origin || r.ParseForm() != nil || r.PostForm.Get("csrf") != s.CSRF {
 		http.Error(w, "Invalid CSRF", http.StatusForbidden)
 		return
 	}
 	message := ""
-	switch parts[2] {
+	switch action {
+	case "logout":
+		p.mu.Lock()
+		delete(p.sessions, cookie.Value)
+		p.mu.Unlock()
+		http.SetCookie(w, &http.Cookie{Name: cookie.Name, Path: "/apps/" + a.Key, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+		http.Redirect(w, r, a.Issuer+"/ui/logout", http.StatusSeeOther)
+		return
 	case "resource":
 		if a.AgentResourceURL != "" {
-			request, _ := http.NewRequestWithContext(ctx, "GET", a.AgentResourceURL+"/api/tickets", nil)
+			request, err := http.NewRequestWithContext(ctx, "GET", a.AgentResourceURL+"/api/tickets", nil)
+			if err != nil {
+				http.Error(w, "Agent resource unavailable", http.StatusServiceUnavailable)
+				return
+			}
 			request.Header.Set("Authorization", "Bearer "+s.Access)
 			response, e := (&http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(request)
 			if e != nil {
@@ -270,7 +294,11 @@ func (p *relyingParty) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 
-		req, _ := http.NewRequestWithContext(ctx, "POST", a.Issuer+"/oauth/introspect", strings.NewReader(url.Values{"token": {s.Access}}.Encode()))
+		req, err := http.NewRequestWithContext(ctx, "POST", a.Issuer+"/oauth/introspect", strings.NewReader(url.Values{"token": {s.Access}}.Encode()))
+		if err != nil {
+			http.Error(w, "Identity service unavailable", http.StatusServiceUnavailable)
+			return
+		}
 		req.SetBasicAuth(a.ClientID, a.ClientSecret)
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		resp, e := http.DefaultClient.Do(req)
@@ -299,10 +327,12 @@ func (p *relyingParty) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Refresh failed", http.StatusUnauthorized)
 			return
 		}
-		s.Access, s.Refresh = token.AccessToken, token.RefreshToken
-		p.mu.Lock()
-		p.sessions[cookie.Value] = s
-		p.mu.Unlock()
+		next, ok := p.commitRefresh(cookie.Value, s, token)
+		if !ok {
+			http.Error(w, "Session changed", http.StatusUnauthorized)
+			return
+		}
+		s = next
 		message = "刷新令牌已轮换，旧令牌不能再次使用。"
 	default:
 		http.NotFound(w, r)
@@ -310,6 +340,20 @@ func (p *relyingParty) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	p.render(w, &s, message)
 }
+
+// A refresh response may arrive after local logout, expiry or another rotation.
+func (p *relyingParty) commitRefresh(id string, before session, token *oauth2.Token) (session, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	current, ok := p.sessions[id]
+	if !ok || current != before || !time.Now().Before(current.Expires) {
+		return session{}, false
+	}
+	current.Access, current.Refresh = token.AccessToken, token.RefreshToken
+	p.sessions[id] = current
+	return current, true
+}
+
 func main() {
 	data, e := os.ReadFile(os.Getenv("AUTHOVA_DEMO_CONFIG"))
 	if e != nil {

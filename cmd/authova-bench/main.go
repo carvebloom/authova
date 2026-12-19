@@ -5,12 +5,14 @@ import (
 	"context"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -19,7 +21,9 @@ import (
 
 	"github.com/carvebloom/authova/internal/application"
 	"github.com/carvebloom/authova/internal/config"
+	"github.com/carvebloom/authova/internal/diagnostic"
 	"github.com/carvebloom/authova/internal/domain"
+	"github.com/carvebloom/authova/internal/endpoint"
 	"github.com/carvebloom/authova/internal/ports"
 	"github.com/carvebloom/authova/internal/secure"
 	"github.com/carvebloom/authova/internal/storage/sqlstore"
@@ -36,9 +40,19 @@ type fixture struct {
 }
 
 func prepare(ctx context.Context, store *sqlstore.Store, f fixture, lifetime time.Duration) ([]string, error) {
-	scope, _ := domain.AppScope(f.App.ID)
-	out := []string{}
-	err := store.App(ctx, scope, true, func(t ports.AppTx) error {
+	scope, err := domain.AppScope(f.App.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(f.Users))
+	err = store.App(ctx, scope, true, func(t ports.AppTx) error {
+		app, e := t.App()
+		if e != nil {
+			return e
+		}
+		if app.Name != "Synthetic capacity dataset" || app.Key != f.App.Key || app.Issuer != f.App.Issuer || app.Status != "active" {
+			return domain.ErrInvalid
+		}
 		keys, e := t.Keys()
 		if e != nil {
 			return e
@@ -75,7 +89,10 @@ func prepare(ctx context.Context, store *sqlstore.Store, f fixture, lifetime tim
 			if e = t.PutToken(token); e != nil {
 				return e
 			}
-			payload, _ := json.Marshal(map[string]any{"iss": f.App.Issuer, "sub": id, "client_id": f.ClientID, "aud": client.Audiences, "scope": "api.read", "principal_type": "user", "sid": session.ID, "jti": token.ID, "iat": token.Created, "exp": token.Expires})
+			payload, e := json.Marshal(map[string]any{"iss": f.App.Issuer, "sub": id, "client_id": f.ClientID, "aud": client.Audiences, "scope": "api.read", "principal_type": "user", "sid": session.ID, "jti": token.ID, "iat": token.Created, "exp": token.Expires})
+			if e != nil {
+				return e
+			}
 			signed, e := signer.Sign(payload)
 			if e != nil {
 				return e
@@ -90,7 +107,51 @@ func prepare(ctx context.Context, store *sqlstore.Store, f fixture, lifetime tim
 	})
 	return out, err
 }
+
+func introspectionURL(a domain.App, override string) (string, error) {
+	issuer, ok := endpoint.Parse(a.Issuer)
+	if !ok || a.Key == "." || a.Key == ".." || a.Key == "" || strings.ContainsAny(a.Key, "/?#%") || issuer.Path != "/a/"+a.Key || issuer.RawPath != "" {
+		return "", errors.New("invalid fixture issuer")
+	}
+	if override != "" {
+		origin := strings.TrimRight(override, "/")
+		if !endpoint.ValidOrigin(origin, true) {
+			return "", errors.New("invalid server origin")
+		}
+		return origin + issuer.Path + "/oauth/introspect", nil
+	}
+	return a.Issuer + "/oauth/introspect", nil
+}
+
+// Include body transfer and decoding in the measured latency. Never count
+// a valid JSON prefix followed by truncation or a second document as success.
+func introspect(client *http.Client, target, id, secret, token string) (int, bool) {
+	form := url.Values{"token": {token}}
+	req, err := http.NewRequest(http.MethodPost, target, strings.NewReader(form.Encode()))
+	if err != nil {
+		return 0, false
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.SetBasicAuth(id, secret)
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, false
+	}
+	const limit = 1 << 20
+	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	closeErr := resp.Body.Close()
+	var result struct{ Active bool }
+	return resp.StatusCode, err == nil && closeErr == nil && len(b) <= limit && resp.StatusCode == http.StatusOK && json.Unmarshal(b, &result) == nil && result.Active
+}
+
 func main() {
+	if err := run(); err != nil {
+		diagnostic.Log(context.Background(), "benchmark", "run", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	serverURL := flag.String("server-url", "", "test transport origin override; does not change issuer")
 	samples := flag.Int("samples", 0, "spread-out synthetic users; 0 uses existing fixture sample")
 	progress := flag.String("progress", "", "redacted one-minute JSONL output")
@@ -100,113 +161,63 @@ func main() {
 	workers := flag.Int("workers", 256, "bounded request workers")
 	report := flag.String("report", "output/introspection-mysql.json", "redacted report")
 	flag.Parse()
-	if *qps < 1 || *qps > 50000 || *workers < 1 || *workers > 1024 || *duration <= 0 || *duration > 24*time.Hour || *samples < 0 || *samples > 1000000 {
-		panic("invalid load parameters")
+	if duration.Seconds()*float64(*qps) < 1 || *qps < 1 || *qps > 50000 || *workers < 1 || *workers > 1024 || *duration <= 0 || *duration > 24*time.Hour || *samples < 0 || *samples > 1000000 {
+		return errors.New("invalid load parameters")
 	}
 	ctx := context.Background()
 	c, e := config.Load()
 	if e != nil || !c.Development {
-		panic("benchmark requires development configuration")
+		return errors.New("benchmark requires development configuration")
 	}
 	raw, e := os.ReadFile(*file)
 	if e != nil {
-		panic(e)
+		return diagnostic.Wrap(e, "benchmark", "read_fixture")
 	}
 	var f fixture
 	if json.Unmarshal(raw, &f) != nil || len(f.Users) == 0 {
-		panic("invalid fixture")
+		return errors.New("invalid fixture")
 	}
-	vault, _ := secure.NewVault(c.MasterKey)
-	store, e := sqlstore.Open(ctx, c.Dialect, c.DSN, c.BaseURL, vault, 8)
-	if e != nil {
-		panic(e)
+	target, err := introspectionURL(f.App, *serverURL)
+	if err != nil {
+		return err
 	}
-	defer store.Close()
-	scope, _ := domain.AppScope(f.App.ID)
-	actual, e := store.UserCount(ctx, scope)
-	if e != nil {
-		panic(e)
+	actual, tokens, err := prepareFixture(ctx, c, f, *samples, *duration)
+	if err != nil {
+		return err
 	}
-	if *samples > 0 {
-		f.Users, e = store.SyntheticSampleIDs(ctx, scope, actual, *samples)
+	httpClient := &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Timeout:       10 * time.Second,
+		Transport:     &http.Transport{MaxIdleConns: *workers, MaxIdleConnsPerHost: *workers, MaxConnsPerHost: *workers},
+	}
+	defer httpClient.CloseIdleConnections()
+	var progressErr error
+	var progressFile *os.File
+	if *progress != "" {
+		progressFile, e = os.Create(*progress)
 		if e != nil {
-			panic(e)
+			return diagnostic.Wrap(e, "benchmark", "open_progress")
 		}
 	}
-	tokens, e := prepare(ctx, store, f, *duration+10*time.Minute)
-	if e != nil {
-		panic(e)
-	}
-	httpClient := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{MaxIdleConns: *workers, MaxIdleConnsPerHost: *workers, MaxConnsPerHost: *workers}}
 	jobs := make(chan int, *workers*8)
 	var started time.Time
-	var success, failed, dropped atomic.Int64
-	var mu sync.Mutex
-	totalLatency := &histogram{}
-	windowLatency := &histogram{}
-	windowSuccess, windowFailed := int64(0), int64(0)
-	statuses := map[int]int{}
+	var dropped atomic.Int64
+	stats := newMeasurements()
 	var wg sync.WaitGroup
 	for worker := 0; worker < *workers; worker++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for index := range jobs {
 				mixed := uint64(index) + 0x9e3779b97f4a7c15
 				mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9
 				mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111eb
 				mixed ^= mixed >> 31
-				form := url.Values{"token": {tokens[mixed%uint64(len(tokens))]}}
-				request, _ := http.NewRequest("POST", func() string {
-					if *serverURL != "" {
-						return strings.TrimRight(*serverURL, "/") + "/a/" + f.App.Key + "/oauth/introspect"
-					}
-					return f.App.Issuer + "/oauth/introspect"
-				}(), strings.NewReader(form.Encode()))
-				request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-				request.SetBasicAuth(f.ClientID, f.Secret)
-				response, e := httpClient.Do(request)
-				status := 0
-				active := false
-				if e == nil {
-					status = response.StatusCode
-					var result struct{ Active bool }
-					if status == 200 {
-						e = json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&result)
-						active = result.Active
-					}
-					io.Copy(io.Discard, response.Body)
-					response.Body.Close()
-				}
-				if e == nil && status == 200 && active {
-					success.Add(1)
-				} else {
-					failed.Add(1)
-				}
-				mu.Lock()
-				scheduledAt := started.Add(time.Duration(float64(index) / float64(*qps) * float64(time.Second)))
-				latency := time.Since(scheduledAt).Microseconds()
-				totalLatency.observe(latency)
-				windowLatency.observe(latency)
-				if e == nil && status == 200 && active {
-					windowSuccess++
-				} else {
-					windowFailed++
-				}
-				statuses[status]++
-				mu.Unlock()
+				status, ok := introspect(httpClient, target, f.ClientID, f.Secret, tokens[mixed%uint64(len(tokens))])
+				completed := time.Now()
+				stats.observe(completed.Sub(arrival(started, index, *qps)), status, ok)
 			}
-		}()
+		})
 	}
 	started = time.Now()
-	var progressFile *os.File
-	if *progress != "" {
-		progressFile, e = os.Create(*progress)
-		if e != nil {
-			panic(e)
-		}
-		defer progressFile.Close()
-	}
 	stopProgress := make(chan struct{})
 	progressDone := make(chan struct{})
 	go func() {
@@ -219,25 +230,21 @@ func main() {
 			case <-stopProgress:
 				return
 			case now := <-ticker.C:
-				mu.Lock()
-				row := map[string]any{"elapsed_seconds": now.Sub(started).Seconds(), "window_seconds": now.Sub(previous).Seconds(), "success": success.Load(), "failed": failed.Load(), "queue_dropped": dropped.Load(), "window_success": windowSuccess, "window_failed": windowFailed, "window_success_qps": float64(windowSuccess) / now.Sub(previous).Seconds(), "window_latency_ms": windowLatency.summary()}
-				*windowLatency = histogram{}
-				windowSuccess, windowFailed = 0, 0
-				mu.Unlock()
+				row := stats.window(now.Sub(started), now.Sub(previous), dropped.Load())
 				var memory runtime.MemStats
 				runtime.ReadMemStats(&memory)
 				row["generator_heap_bytes"], row["generator_goroutines"] = memory.HeapAlloc, runtime.NumGoroutine()
-				if progressFile != nil {
-					json.NewEncoder(progressFile).Encode(row)
+				if progressFile != nil && progressErr == nil {
+					progressErr = json.NewEncoder(progressFile).Encode(row)
 				}
-				fmt.Printf("progress: elapsed=%.0fs success=%d failed=%d dropped=%d\n", now.Sub(started).Seconds(), success.Load(), failed.Load(), dropped.Load())
+				fmt.Printf("progress: elapsed=%.0fs success=%d failed=%d dropped=%d\n", now.Sub(started).Seconds(), row["success"], row["failed"], row["queue_dropped"])
 				previous = now
 			}
 		}
 	}()
 	scheduled := int(duration.Seconds() * float64(*qps))
 	for index := 0; index < scheduled; index++ {
-		target := started.Add(time.Duration(float64(index) / float64(*qps) * float64(time.Second)))
+		target := arrival(started, index, *qps)
 		if sleep := time.Until(target); sleep > 0 {
 			time.Sleep(sleep)
 		}
@@ -252,12 +259,84 @@ func main() {
 	elapsed := time.Since(started)
 	close(stopProgress)
 	<-progressDone
+	if progressFile != nil {
+		if err := diagnostic.Combine(progressErr, progressFile.Close(), false); err != nil {
+			return diagnostic.Wrap(err, "benchmark", "write_progress")
+		}
+	}
 
-	result := map[string]any{"date": time.Now().UTC().Format(time.RFC3339), "database": c.Dialect, "actual_users": actual, "active_user_samples": len(tokens), "fixture_token_ttl_seconds": (*duration + 10*time.Minute).Seconds(), "latency_histogram": "0.1ms bins through 1s, 1ms through 120s; explicit overflow", "fixture_kind": "synthetic valid user/session tokens with measurement-duration TTL; normal issuance/refresh tested separately", "go_version": runtime.Version(), "gomaxprocs": runtime.GOMAXPROCS(0), "target_qps": *qps, "scheduled": scheduled, "completed": success.Load() + failed.Load(), "success": success.Load(), "failed": failed.Load(), "queue_dropped": dropped.Load(), "measurement_seconds": duration.Seconds(), "elapsed_seconds_including_drain": elapsed.Seconds(), "successful_qps": float64(success.Load()) / elapsed.Seconds(), "latency_ms": totalLatency.summary(), "statuses": statuses, "workers": *workers, "queue_capacity": *workers * 8, "latency_basis": "scheduled arrival through response, includes generator queue delay", "limitations": []string{"single local host/container database", "load generator shares host with server", "no HA/failover claim", "deterministic pseudorandom requests across reported sample, not all active users"}}
-	data, _ := json.MarshalIndent(result, "", "  ")
-	os.MkdirAll("output", 0755)
+	success, failed := stats.success, stats.failed
+	result := map[string]any{
+		"date":                            time.Now().UTC().Format(time.RFC3339),
+		"database":                        c.Dialect,
+		"actual_users":                    actual,
+		"active_user_samples":             len(tokens),
+		"fixture_token_ttl_seconds":       (*duration + 10*time.Minute).Seconds(),
+		"latency_histogram":               "0.1ms bins through 1s, 1ms through 120s; explicit overflow",
+		"fixture_kind":                    "synthetic valid user/session tokens with measurement-duration TTL; normal issuance/refresh tested separately",
+		"go_version":                      runtime.Version(),
+		"gomaxprocs":                      runtime.GOMAXPROCS(0),
+		"target_qps":                      *qps,
+		"scheduled":                       scheduled,
+		"completed":                       success + failed,
+		"success":                         success,
+		"failed":                          failed,
+		"queue_dropped":                   dropped.Load(),
+		"measurement_seconds":             duration.Seconds(),
+		"elapsed_seconds_including_drain": elapsed.Seconds(),
+		"successful_qps":                  float64(success) / elapsed.Seconds(),
+		"latency_ms":                      stats.totalLatency.summary(),
+		"statuses":                        stats.statuses,
+		"workers":                         *workers,
+		"queue_capacity":                  *workers * 8,
+		"latency_basis":                   "scheduled arrival through response, includes generator queue delay",
+		"limitations":                     []string{"single local host/container database", "load generator shares host with server", "no HA/failover claim", "deterministic pseudorandom requests across reported sample, not all active users"},
+	}
+	data, e := json.MarshalIndent(result, "", "  ")
+	if e != nil {
+		return diagnostic.Wrap(e, "benchmark", "serialize_report")
+	}
+	if e = os.MkdirAll(filepath.Dir(*report), 0755); e != nil {
+		return diagnostic.Wrap(e, "benchmark", "create_report_directory")
+	}
 	if e = os.WriteFile(*report, data, 0644); e != nil {
-		panic(e)
+		return diagnostic.Wrap(e, "benchmark", "write_report")
 	}
 	fmt.Println(string(data))
+	return nil
+}
+
+func arrival(start time.Time, index, qps int) time.Time {
+	return start.Add(time.Duration(index) * time.Second / time.Duration(qps))
+}
+
+func prepareFixture(ctx context.Context, c config.Config, f fixture, samples int, duration time.Duration) (actual int64, tokens []string, runErr error) {
+	vault, e := secure.NewVault(c.MasterKey)
+	if e != nil {
+		return 0, nil, diagnostic.Wrap(e, "benchmark", "vault")
+	}
+	store, e := sqlstore.Open(ctx, c.Dialect, c.DSN, c.BaseURL, vault, 8)
+	if e != nil {
+		return 0, nil, diagnostic.Wrap(e, "benchmark", "open_store")
+	}
+	defer func() { runErr = diagnostic.Combine(runErr, store.Close(), false) }()
+	scope, e := domain.AppScope(f.App.ID)
+	if e != nil {
+		return 0, nil, diagnostic.Wrap(e, "benchmark", "fixture_scope")
+	}
+	actual, e = store.UserCount(ctx, scope)
+	if e != nil {
+		return 0, nil, diagnostic.Wrap(e, "benchmark", "count_users")
+	}
+	if samples > 0 {
+		f.Users, e = store.SyntheticSampleIDs(ctx, scope, actual, samples)
+		if e != nil {
+			return 0, nil, diagnostic.Wrap(e, "benchmark", "sample_users")
+		}
+	}
+	tokens, e = prepare(ctx, store, f, duration+10*time.Minute)
+	if e != nil {
+		return 0, nil, diagnostic.Wrap(e, "benchmark", "prepare_tokens")
+	}
+	return actual, tokens, nil
 }

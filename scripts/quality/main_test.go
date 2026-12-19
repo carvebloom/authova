@@ -35,6 +35,9 @@ func TestDependencyRules(t *testing.T) {
 		layer, dep string
 		want       bool
 	}{
+		{"cmd/demo-rp", prefix + "application", false},
+		{"cmd/schema-plan", prefix + "schemaplan", true},
+		{"cmd/proto-openapi", "github.com/carvebloom/authova/api/authova/wire", true},
 		{"internal/domain", prefix + "application/sub", false},
 		{"internal/application", prefix + "ports", true},
 		{"internal/application", "database/sql", false},
@@ -62,9 +65,9 @@ func TestDependencyRules(t *testing.T) {
 }
 
 func TestWideTransaction(t *testing.T) {
-	for source, want := range map[string]bool{"tx.AppTx": true, "(tx.AppTx)": true, "func(tx.AppTx)error": false, "userReader": false, "other.AppTx": false} {
+	for source, want := range map[string]bool{"tx.AppTx": true, "*tx.PlatformTx": true, "tx.PlatformTx": true, "func(tx.PlatformTx)error": false, "(tx.AppTx)": true, "func(tx.AppTx)error": false, "userReader": false, "other.AppTx": false} {
 		expr, err := parser.ParseExpr(source)
-		if err != nil || isAppTx(expr, "tx") != want {
+		if err != nil || isWideTx(expr, "tx") != want {
 			t.Errorf("unexpected result for %s", source)
 		}
 	}

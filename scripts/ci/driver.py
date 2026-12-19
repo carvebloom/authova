@@ -69,12 +69,19 @@ def command_diagnostic(path,argv):
   body=closed_log_bytes(path)
   if body is None:return 'UNKNOWN'
   body.decode('utf-8')
-  echoes=[b'test -z "$(gofmt -l cmd internal)"',b'go vet ./...',b'go test -race -count=1 ./...']
+  # Exact current and historical make echoes only. Duplicates and reordered steps fail closed.
+  echoes={
+   b'files=$(gofmt -l cmd console/cmd console/internal internal sdk scripts/quality) && test -z "$files"':0,
+   b'test -z "$(gofmt -l cmd internal sdk scripts/quality)"':0,
+   b'test -z "$(gofmt -l cmd internal)"':0,
+   b'go vet ./...':1,
+   b'go test -race -count=1 ./...':2,
+  }
   stages=['CHECK_GOFMT','CHECK_VET','CHECK_RACE'];stage=-1;families=set()
   for line in body.splitlines():
    if len(line)>16384 or b'\x00' in line:return 'UNKNOWN'
    if make_check and line in echoes:
-    next_stage=echoes.index(line)
+    next_stage=echoes[line]
     if next_stage!=stage+1:return 'UNKNOWN'
     stage=next_stage
    if re.fullmatch(rb'(?:go: )?error obtaining VCS status: exit status [1-9][0-9]{0,2}',line):families.add('VCS_STATUS_ERROR')

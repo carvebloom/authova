@@ -40,15 +40,17 @@ func complexity(body *ast.BlockStmt) int {
 
 const maxLines, maxScore = 180, 40
 
-func isAppTx(expr ast.Expr, alias string) bool {
+func isWideTx(expr ast.Expr, alias string) bool {
 	switch t := expr.(type) {
 	case *ast.Ident:
-		return alias == "." && t.Name == "AppTx"
+		return alias == "." && (t.Name == "AppTx" || t.Name == "PlatformTx")
 	case *ast.SelectorExpr:
 		id, ok := t.X.(*ast.Ident)
-		return ok && id.Name == alias && t.Sel.Name == "AppTx"
+		return ok && id.Name == alias && (t.Sel.Name == "AppTx" || t.Sel.Name == "PlatformTx")
+	case *ast.StarExpr:
+		return isWideTx(t.X, alias)
 	case *ast.ParenExpr:
-		return isAppTx(t.X, alias)
+		return isWideTx(t.X, alias)
 	}
 	return false
 }
@@ -79,7 +81,7 @@ func check(path string, bodies map[string]string) error {
 		label := path + "." + fn.Name.Name
 		if strings.HasPrefix(path, "internal/application/") && portsAlias != "" {
 			for _, param := range fn.Type.Params.List {
-				if isAppTx(param.Type, portsAlias) {
+				if isWideTx(param.Type, portsAlias) {
 					return fmt.Errorf("%s must use a narrow transaction interface", label)
 				}
 			}
@@ -107,6 +109,14 @@ func check(path string, bodies map[string]string) error {
 
 // Internal imports must follow the dependency direction even in subpackages.
 var layers = map[string]string{
+	"cmd/authova-bench":             "application config diagnostic domain endpoint ports secure storage/sqlstore",
+	"cmd/authova-load":              "application config diagnostic domain ports secure storage/sqlstore",
+	"cmd/demo-rp":                   "",
+	"cmd/demo-sms":                  "runtimehttp",
+	"cmd/entgen":                    "",
+	"cmd/migration-hash":            "",
+	"cmd/proto-openapi":             "",
+	"cmd/schema-plan":               "diagnostic migrations schemaplan",
 	"cmd/authova":                   "application config delivery diagnostic domain observability protocol resource runtimehttp secure securityevents storage/sqlstore transport",
 	"console/cmd/authova-console":   "endpoint runtimehttp",
 	"console/internal/coreapi":      "",
@@ -154,7 +164,7 @@ func allowed(layer, dep string) bool {
 		case "console/internal/coreapi", "console/internal/diagnostic", "console/internal/valkeyconfig":
 			return layer == "console/cmd/authova-console"
 		case "api/authova/wire":
-			return layer == "internal/transport" || layer == "internal/protojsoncompat"
+			return layer == "internal/transport" || layer == "internal/protojsoncompat" || layer == "cmd/proto-openapi"
 		case "api/authova/v1":
 			return layer == "internal/transport"
 		}
@@ -231,7 +241,7 @@ func checkCoverage(root string) error {
 }
 
 func run() error {
-	for _, root := range []string{"internal", "console/internal", "sdk"} {
+	for _, root := range []string{"cmd", "console/cmd", "internal", "console/internal", "sdk"} {
 		if err := checkCoverage(root); err != nil {
 			return err
 		}

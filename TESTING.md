@@ -325,3 +325,9 @@ AUTHOVA_TEST_DIRECTORY_SCALE=100000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
 | `AUTHOVA_REPORT_POLL_MS` | 250 | 250–3000 |
 
 配置在加载时校验，只影响 worker 和 all 模式的后台报表调度。并发上限按单进程计，不限制整个集群。活跃队列每轮结束后等待指定毫秒数，空闲等待 3 秒。每批额外读一条判断是否结束，额外记录留给下一批。降低预算可能延长排队时间，不改变任务保留时间或权限复核。
+
+### 本机工具验证与诊断
+
+- 数据库配置使用 `GOTOOLCHAIN=local`。先核对实际 PATH 下的 Go 版本。多版本环境可先执行 `export PATH="$(go env GOROOT)/bin:$PATH"`，再用 `GOTOOLCHAIN=local go version` 核对。需已备好模块指定版本的工具链与依赖。
+- `authova-load` 仅在独立的开发容量库使用。指定新的私有 `-output` 文件路径，已有文件或链接均拒绝覆盖。工具结束时尝试注销本次平台登录。用同一路径作 `authova-bench -fixture`，不可向仓库提交该文件。
+- `authova-bench` 先核对合成应用和发行方。测试传输地址覆盖只接受 HTTP(S) origin，保留应用路径，禁止跟随重定向。成功计数要求状态 200、完整且不超过 1 MiB 的 JSON、active 为真以及响应体正常关闭。窗口统计和累计统计在同一把锁下更新，窗口百分位计算在锁外执行。

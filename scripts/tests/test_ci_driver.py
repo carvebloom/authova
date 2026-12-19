@@ -6,6 +6,18 @@ def module(name):
  sys.path.insert(0,str(ROOT/'scripts/ci'))
  spec=importlib.util.spec_from_file_location(name,ROOT/'scripts/ci'/(name+'.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 class CIDriverTests(unittest.TestCase):
+ def test_current_make_check_echoes_match_phase_classifier(self):
+  driver=module('driver')
+  # Use the actual recipe without executing the commands or inheriting make flags.
+  plan=subprocess.check_output(['make','-n','check'],cwd=ROOT,env={'PATH':os.environ['PATH']})
+  lines=plan.splitlines(keepends=True)
+  with tempfile.TemporaryDirectory() as tmp:
+   log=Path(tmp)/'phases'
+   for i,stage in enumerate(('CHECK_GOFMT','CHECK_VET','CHECK_RACE')):
+    log.write_bytes(b''.join(lines[:len(lines)-2+i]))
+    log.chmod(0o600)
+    self.assertEqual(driver.command_diagnostic(log,['make','check']),stage)
+
  def test_private_make_log_projects_only_fixed_observations_or_unknown(self):
   m=module('driver');fmt=b'test -z "$(gofmt -l cmd internal)"\n';vet=fmt+b'go vet ./...\n';race=vet+b'go test -race -count=1 ./...\n'
   killed=b'github.com/carvebloom/authova/internal/ent: /usr/local/go/pkg/tool/linux_arm64/compile: signal: killed\n'
