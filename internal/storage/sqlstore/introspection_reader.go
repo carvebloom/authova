@@ -2,6 +2,7 @@ package sqlstore
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
@@ -36,8 +37,32 @@ func (s *Store) ReadIntrospection(ctx context.Context, scope domain.Scope, clien
 			s.ObserveTransaction(false, time.Since(started), err)
 		}
 	}()
+	stmt, err := s.introspectionStatement(ctx)
+	if err != nil {
+		return requester, token, false, classify(err)
+	}
 	now := s.now().Unix()
 	args := []any{now, now, now, id, scope.ID(), client}
 	decoder := &tx{store: s, ctx: ctx, app: scope.ID()}
-	return decoder.scanIntrospection(client, s.db.QueryRowContext(ctx, introspectionQuery, args...))
+	return decoder.scanIntrospection(client, stmt.QueryRowContext(ctx, args...))
+}
+
+// Prepare on first use, not Open: a migration store may point at an empty DB.
+// Never cache an error or block a caller on another request's context. A DB
+// statement is concurrency-safe and database/sql re-prepares on new connections.
+func (s *Store) introspectionStatement(ctx context.Context) (*sql.Stmt, error) {
+	if stmt := s.introspection.Load(); stmt != nil {
+		return stmt, nil
+	}
+	stmt, err := s.db.PrepareContext(ctx, introspectionQuery)
+	if err != nil {
+		return nil, err
+	}
+	if s.introspection.CompareAndSwap(nil, stmt) {
+		return stmt, nil
+	}
+	if err = stmt.Close(); err != nil {
+		return nil, err
+	}
+	return s.introspection.Load(), nil
 }

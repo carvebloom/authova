@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/carvebloom/authova/internal/diagnostic"
@@ -38,6 +39,7 @@ func (s *Store) now() time.Time {
 }
 
 type Store struct {
+	introspection      atomic.Pointer[sql.Stmt]
 	clock              func() time.Time
 	ObserveTransaction func(bool, time.Duration, error)
 	Admission          *resource.Manager
@@ -93,7 +95,13 @@ func Open(ctx context.Context, dialect, dsn, baseURL string, vault *secure.Vault
 	}
 	return s, nil
 }
-func (s *Store) Close() error                     { return s.db.Close() }
+func (s *Store) Close() error {
+	var err error
+	if stmt := s.introspection.Load(); stmt != nil {
+		err = stmt.Close()
+	}
+	return errors.Join(err, s.db.Close())
+}
 func (s *Store) Health(ctx context.Context) error { return s.db.PingContext(ctx) }
 func (s *Store) Stats() ports.PoolStats {
 	stats := s.db.Stats()

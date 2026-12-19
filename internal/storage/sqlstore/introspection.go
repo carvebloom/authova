@@ -58,32 +58,53 @@ func (t *tx) scanIntrospection(client string, row introspectionRow) (domain.Clie
 }
 
 const introspectionQuery = `SELECT c.payload,c.status,x.id,x.client_id,x.user_id,x.session_id,x.expires_at,a.require_mfa,a.key_epoch,ab.agent_id,ab.installation_id,ab.grant_id,ab.tenant_id,ab.mode,ab.user_id,ab.agent_version,ab.installation_version,ab.grant_version,
- CASE WHEN x.id IS NOT NULL AND x.revoked=0 AND x.expires_at>? AND a.status='active' AND issued.status='active'
- AND (x.user_id IS NULL OR (u.status='active' AND s.status='active' AND s.expires_at>? AND s.session_epoch=u.session_epoch AND s.user_id=u.id))
-	AND (x.family_id IS NULL OR (f.revoked=0 AND f.expires_at>? AND f.client_id=x.client_id AND f.session_id=x.session_id)) AND ` + agentLiveness + ` AND ` + organizationLiveness + ` THEN 1 ELSE 0 END,
- CASE WHEN a.require_mfa=1 AND x.user_id IS NOT NULL THEN s.payload ELSE NULL END
+ CASE WHEN x.id IS NOT NULL AND ` + tokenLiveness + ` THEN 1 ELSE 0 END,
+ ` + sessionProof + `
  FROM clients c JOIN apps a ON a.id=c.app_id
  LEFT JOIN access_tokens x ON x.app_id=c.app_id AND x.id=?
- LEFT JOIN clients issued ON issued.app_id=x.app_id AND issued.client_id=x.client_id
+` + authorityJoins + ` WHERE c.app_id=? AND c.client_id=?`
+
+const activeTokenQuery = `SELECT x.payload,a.require_mfa,` + sessionProof + `
+ FROM access_tokens x JOIN apps a ON a.id=x.app_id
+` + authorityJoins + ` WHERE x.app_id=? AND x.id=? AND ` + tokenLiveness
+
+const sessionProof = `CASE WHEN a.require_mfa=1 AND x.user_id IS NOT NULL THEN s.payload ELSE NULL END`
+
+// Both readers use one primary statement. Only persisted agent and organization
+// membership facts can select the optional branches, never unverified claims.
+const authorityJoins = ` LEFT JOIN clients issued ON issued.app_id=x.app_id AND issued.client_id=x.client_id
  LEFT JOIN users u ON u.app_id=x.app_id AND u.id=x.user_id
  LEFT JOIN sessions s ON s.app_id=x.app_id AND s.id=x.session_id
  LEFT JOIN refresh_families f ON f.app_id=x.app_id AND f.id=x.family_id
-` + agentJoins + organizationJoins + ` WHERE c.app_id=? AND c.client_id=?`
-
-// All predicates are fixed SQL constants. Agent configuration and revocation
-// share the primary statement used for ordinary token liveness, with no positive
-// authorization cache. Every join repeats the App key.
-const agentJoins = ` LEFT JOIN agents ag ON ag.app_id=x.app_id AND ag.client_id=x.client_id
+ LEFT JOIN agents ag ON ag.app_id=x.app_id AND ag.client_id=x.client_id
  LEFT JOIN agent_tokens ab ON ab.app_id=x.app_id AND ab.token_id=x.id
- LEFT JOIN agent_installations ai ON ai.app_id=ab.app_id AND ai.id=ab.installation_id
- LEFT JOIN agent_grants gg ON gg.app_id=ab.app_id AND gg.id=ab.grant_id `
-const agentLiveness = `(ag.id IS NULL OR (ab.token_id IS NOT NULL AND ag.status='active'
+ LEFT JOIN organizations og ON og.app_id=x.app_id`
+
+const tokenLiveness = `x.revoked=0 AND x.expires_at>? AND a.status='active' AND issued.status='active'
+ AND (x.user_id IS NULL OR (u.status='active' AND s.status='active' AND s.expires_at>? AND s.session_epoch=u.session_epoch AND s.user_id=u.id))
+ AND (x.family_id IS NULL OR (f.revoked=0 AND f.expires_at>? AND f.client_id=x.client_id AND f.session_id=x.session_id))
+ AND ` + agentLiveness + ` AND ` + organizationLiveness
+
+const agentLiveness = `(ag.id IS NULL OR (ag.status='active' AND ab.agent_id=ag.id AND EXISTS (
+ SELECT 1 FROM agent_installations ai
+ JOIN agent_grants gg ON gg.app_id=ai.app_id AND gg.installation_id=ai.id
+ WHERE ai.app_id=ab.app_id AND ai.id=ab.installation_id AND gg.id=ab.grant_id
  AND ai.status='active' AND gg.status='active'
  AND ai.expires_at>=x.expires_at AND gg.expires_at>=x.expires_at
- AND ab.tenant_id=ai.tenant_id AND ab.agent_id=ag.id AND ai.agent_id=ag.id AND gg.agent_id=ag.id AND gg.installation_id=ai.id
+ AND ab.tenant_id=ai.tenant_id AND ai.agent_id=ag.id AND gg.agent_id=ag.id
  AND ab.agent_version=ag.config_version AND ab.installation_version=ai.config_version AND ab.grant_version=gg.config_version
  AND ((x.user_id IS NOT NULL AND gg.user_id=x.user_id AND ab.user_id=x.user_id AND ab.mode='delegated')
- OR (x.user_id IS NULL AND gg.user_id IS NULL AND ab.user_id='' AND ab.mode='autonomous'))))`
+ OR (x.user_id IS NULL AND gg.user_id IS NULL AND ab.user_id='' AND ab.mode='autonomous')))))`
+
+const organizationLiveness = `(og.id IS NULL OR issued.client_id=CONCAT('avm_',a.app_key) OR
+ (og.status='active' AND EXISTS (
+ SELECT 1 FROM organization_tokens ot
+ JOIN organization_members om ON om.app_id=ot.app_id AND om.organization_id=ot.organization_id AND om.id=ot.member_id
+ JOIN organization_client_admissions oa ON oa.app_id=ot.app_id AND oa.id=ot.admission_id
+ WHERE ot.app_id=x.app_id AND ot.token_id=x.id AND og.id=ot.organization_id
+ AND om.status='active' AND oa.status='active'
+ AND om.user_id=x.user_id AND oa.member_id=om.id AND oa.organization_id=og.id AND oa.client_id=x.client_id
+ AND ot.organization_version=og.config_version AND ot.member_version=om.config_version AND ot.admission_version=oa.config_version)))`
 
 // tokenMFA is shared by full-token and projection readers. Proof bytes must come
 // from the same primary statement as liveness; do not add a second snapshot read.
@@ -97,12 +118,3 @@ func (t *tx) tokenMFA(required bool, userID, sessionID string, data []byte) (boo
 	}
 	return session.ID == sessionID && session.UserID == userID && session.MFATime > 0, nil
 }
-
-const organizationJoins = ` LEFT JOIN organizations og ON og.app_id=x.app_id
- LEFT JOIN organization_tokens ot ON ot.app_id=x.app_id AND ot.token_id=x.id
- LEFT JOIN organization_members om ON om.app_id=ot.app_id AND om.organization_id=ot.organization_id AND om.id=ot.member_id
- LEFT JOIN organization_client_admissions oa ON oa.app_id=ot.app_id AND oa.id=ot.admission_id `
-const organizationLiveness = `(og.id IS NULL OR (issued.client_id=CONCAT('avm_',a.app_key)) OR
- (ot.token_id IS NOT NULL AND og.id=ot.organization_id AND og.status='active' AND om.status='active' AND oa.status='active'
- AND om.user_id=x.user_id AND oa.member_id=om.id AND oa.organization_id=og.id AND oa.client_id=x.client_id
- AND ot.organization_version=og.config_version AND ot.member_version=om.config_version AND ot.admission_version=oa.config_version))`
