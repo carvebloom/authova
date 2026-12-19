@@ -53,5 +53,4 @@ func (b *bff) serveAssets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.ServeContent(w, r, file, info.ModTime(), seeker)
-	return
 }

@@ -20,7 +20,7 @@ import (
 
 var (
 	ErrConfig = errors.New("invalid Authova login configuration")
-	ErrLogin  = errors.New("Authova login rejected")
+	ErrLogin  = errors.New("login rejected by Authova")
 	ErrBusy   = errors.New("too many pending logins")
 )
 

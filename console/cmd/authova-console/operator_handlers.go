@@ -50,7 +50,6 @@ func (b *bff) login(w http.ResponseWriter, r *http.Request) {
 	}
 	b.cookie(w, id, 8*3600)
 	response(w, 200, map[string]any{"operator": s.Operator, "csrf_token": s.CSRF})
-	return
 }
 
 func (b *bff) currentOperator(w http.ResponseWriter, r *http.Request, s session, id string) {
@@ -87,7 +86,6 @@ func (b *bff) currentOperator(w http.ResponseWriter, r *http.Request, s session,
 		return
 	}
 	response(w, 200, map[string]any{"operator": current.Operator, "csrf_token": s.CSRF})
-	return
 }
 
 func (b *bff) logout(w http.ResponseWriter, r *http.Request, s session, id string) {
@@ -111,5 +109,4 @@ func (b *bff) logout(w http.ResponseWriter, r *http.Request, s session, id strin
 	}
 	b.cookie(w, "", -1)
 	w.WriteHeader(204)
-	return
 }

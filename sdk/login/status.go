@@ -15,7 +15,7 @@ import (
 // A caller must refuse protected requests on false OR any error.
 type StatusCheck func(context.Context) (bool, error)
 
-var ErrStatus = errors.New("Authova status unavailable")
+var ErrStatus = errors.New("unable to check Authova status")
 
 // FinishWithStatus requires a confidential client with introspection rights
 // for its resource. Like Finish, it consumes the callback exactly once.

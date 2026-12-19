@@ -1,20 +1,13 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useSession } from '../features/session/useSession'
-import { FullScreenError, FullScreenLoading } from '../shared/components/States'
+import { FullScreenError, FullScreenLoading, Loading } from '../shared/components/States'
 import { ConsoleShell } from '../layout/ConsoleShell'
 import { LoginPage } from '../features/auth/LoginPage'
 import { AppsPage } from '../features/apps/AppsPage'
-import { PlatformOperatorsPage } from '../features/operators/PlatformOperatorsPage'
 import { AppLayout } from '../features/apps/AppLayout'
 import { OverviewTab } from '../features/apps/OverviewTab'
-import { AppSettingsTab } from '../features/apps/AppSettingsTab'
-import { ClientsTab } from '../features/clients/ClientsTab'
-import { UsersTab } from '../features/users/UsersTab'
-import { UserDetailPage } from '../features/users/UserDetailPage'
-import { ConnectionsTab } from '../features/connections/ConnectionsTab'
 import { lazy, Suspense } from 'react'
-import { AuditTab } from '../features/audit/AuditTab'
-import { Loading } from '../shared/components/States'
+
 const Dashboard = lazy(() =>
   import('../features/operations/Dashboard').then((m) => ({ default: m.Dashboard })),
 )
@@ -25,6 +18,30 @@ const OrganizationsPage = lazy(() =>
 )
 const AgentsTab = lazy(() =>
   import('../features/agents/AgentsTab').then((module) => ({ default: module.AgentsTab })),
+)
+
+const UsersTab = lazy(() =>
+  import('../features/users/UsersTab').then((m) => ({ default: m.UsersTab })),
+)
+const UserDetailPage = lazy(() =>
+  import('../features/users/UserDetailPage').then((m) => ({ default: m.UserDetailPage })),
+)
+const ClientsTab = lazy(() =>
+  import('../features/clients/ClientsTab').then((m) => ({ default: m.ClientsTab })),
+)
+const ConnectionsTab = lazy(() =>
+  import('../features/connections/ConnectionsTab').then((m) => ({ default: m.ConnectionsTab })),
+)
+const PlatformOperatorsPage = lazy(() =>
+  import('../features/operators/PlatformOperatorsPage').then((m) => ({
+    default: m.PlatformOperatorsPage,
+  })),
+)
+const AuditTab = lazy(() =>
+  import('../features/audit/AuditTab').then((m) => ({ default: m.AuditTab })),
+)
+const AppSettingsTab = lazy(() =>
+  import('../features/apps/AppSettingsTab').then((m) => ({ default: m.AppSettingsTab })),
 )
 
 function RequireAuth() {
@@ -59,43 +76,30 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<ConsoleShell />}>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route
-            path="/dashboard"
             element={
               <Suspense fallback={<Loading />}>
-                <Dashboard />
+                <Outlet />
               </Suspense>
             }
-          />
-          <Route path="/apps" element={<AppsPage />} />
-          <Route
-            path="/organizations/:orgId?"
-            element={
-              <Suspense fallback={<Loading />}>
-                <OrganizationsPage />
-              </Suspense>
-            }
-          />
-          <Route path="/platform/operators" element={<PlatformOperatorsPage />} />
-          <Route path="/apps/:appId" element={<AppLayout />}>
-            <Route index element={<OverviewTab />} />
-            <Route path="settings" element={<AppSettingsTab />} />
-            <Route path="clients" element={<ClientsTab />} />
-            <Route path="users" element={<UsersTab />} />
-            <Route path="users/:userId" element={<UserDetailPage />} />
-            <Route path="connections" element={<ConnectionsTab />} />
-            <Route
-              path="agents"
-              element={
-                <Suspense fallback={<Loading />}>
-                  <AgentsTab />
-                </Suspense>
-              }
-            />
-            <Route path="audit" element={<AuditTab />} />
+          >
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/apps" element={<AppsPage />} />
+            <Route path="/organizations/:orgId?" element={<OrganizationsPage />} />
+            <Route path="/platform/operators" element={<PlatformOperatorsPage />} />
+            <Route path="/apps/:appId" element={<AppLayout />}>
+              <Route index element={<OverviewTab />} />
+              <Route path="settings" element={<AppSettingsTab />} />
+              <Route path="clients" element={<ClientsTab />} />
+              <Route path="users" element={<UsersTab />} />
+              <Route path="users/:userId" element={<UserDetailPage />} />
+              <Route path="connections" element={<ConnectionsTab />} />
+              <Route path="agents" element={<AgentsTab />} />
+              <Route path="audit" element={<AuditTab />} />
+            </Route>
+            <Route path="*" element={<NotFound />} />
           </Route>
-          <Route path="*" element={<NotFound />} />
         </Route>
       </Route>
     </Routes>
