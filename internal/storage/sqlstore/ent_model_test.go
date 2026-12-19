@@ -140,7 +140,8 @@ func TestEntPhysicalMapping(t *testing.T) {
 					t.Fatal("current signing-key generated expression missing")
 				}
 			}
-			t.Log("Atlas OSS inspected all 28 Ent mappings, compound identities, App-bound foreign keys and special uniqueness under a read-only restricted-runtime transaction")
+			checkSQLTables(t, physical, keys)
+			t.Logf("Atlas inspected %d Ent mappings and %d physical tables under the runtime role", len(keys), len(physical.Tables))
 		})
 	}
 }
@@ -152,4 +153,68 @@ func indexColumns(index *schema.Index) []string {
 		}
 	}
 	return cols
+}
+
+// Keep SQL-only tables visible alongside generated mappings. Adding a table
+// requires a reviewed owner, key and lifecycle, not just an Ent exception.
+func checkSQLTables(t *testing.T, physical *schema.Schema, mapped map[string][]string) {
+	t.Helper()
+	keys := map[string][]string{
+		"authova_schema": {"singleton"}, "authova_migration_history": {"version"}, "authova_atlas_revisions": {"version"},
+		"owner_locks": {"app_id"}, "outbox_dispatch": {"app_id"},
+		"ops_accounts": {"app_id", "user_id"}, "ops_events": {"app_id", "user_id", "created_at", "event_id"},
+		"ops_counts": {"app_id", "bucket", "shard", "metric"}, "ops_activity": {"app_id", "bucket", "user_id"},
+		"audit_search": {"app_id", "event_id"}, "operation_work": {"app_id", "id"}, "operation_rules": {"app_id", "principal"},
+	}
+	for _, table := range physical.Tables {
+		if _, ok := mapped[table.Name]; ok {
+			continue
+		}
+		if _, ok := keys[table.Name]; !ok {
+			t.Errorf("unregistered table %s", table.Name)
+		}
+	}
+	for name, pk := range keys {
+		table, ok := physical.Table(name)
+		if !ok || table.PrimaryKey == nil || !reflect.DeepEqual(indexColumns(table.PrimaryKey), pk) {
+			t.Fatalf("SQL table or primary key drift: %s", name)
+		}
+		if _, duplicate := mapped[name]; duplicate {
+			t.Fatal("duplicate table ownership", name)
+		}
+	}
+	for _, link := range []struct{ child, parent, key string }{
+		{"ops_accounts", "users", "user_id"}, {"ops_events", "audit_events", "event_id"}, {"audit_search", "audit_events", "event_id"},
+	} {
+		table, _ := physical.Table(link.child)
+		if len(table.ForeignKeys) != 1 {
+			t.Fatal("expected one lifecycle constraint", link.child)
+		}
+		fk := table.ForeignKeys[0]
+		if fk.RefTable.Name != link.parent || fk.OnDelete != schema.Cascade || len(fk.Columns) != 2 || len(fk.RefColumns) != 2 ||
+			fk.Columns[0].Name != "app_id" || fk.RefColumns[0].Name != "app_id" || fk.Columns[1].Name != link.key || fk.RefColumns[1].Name != "id" {
+			t.Fatal("projection must cascade with its own App-scoped record", link.child)
+		}
+	}
+	for _, item := range []struct{ table, name, columns string }{
+		{"ops_events", "ops_event_fk_idx", "app_id,event_id"},
+		{"ops_events", "ops_event_kind_idx", "app_id,user_id,kind,created_at,event_id"},
+		{"ops_accounts", "ops_accounts_expiry_idx", "app_id,status,ban_until,user_id"},
+		{"ops_accounts", "ops_accounts_created_idx", "app_id,created_at,user_id"},
+		{"ops_accounts", "ops_accounts_status_idx", "app_id,status,created_at,user_id"},
+		{"ops_accounts", "ops_accounts_risk_idx", "app_id,risk,created_at,user_id"},
+		{"ops_accounts", "ops_accounts_appeal_idx", "app_id,appeal,created_at,user_id"},
+		{"ops_accounts", "ops_accounts_mfa_idx", "app_id,mfa,created_at,user_id"},
+		{"audit_search", "audit_search_actor_idx", "app_id,actor_key,created_at,event_id"},
+		{"audit_search", "audit_search_subject_idx", "app_id,subject_key,created_at,event_id"},
+		{"audit_search", "audit_search_action_idx", "app_id,action_key,created_at,event_id"},
+		{"operation_work", "work_turn_idx", "app_id,state,served_at,id"},
+		{"outbox_dispatch", "outbox_dispatch_due", "next_dispatch_at,app_id"},
+	} {
+		table, _ := physical.Table(item.table)
+		index, ok := table.Index(item.name)
+		if !ok || strings.Join(indexColumns(index), ",") != item.columns {
+			t.Fatal("lookup index drift", item.name)
+		}
+	}
 }

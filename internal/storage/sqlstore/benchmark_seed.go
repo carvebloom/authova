@@ -3,7 +3,6 @@ package sqlstore
 import (
 	"context"
 	"fmt"
-	"hash/crc32"
 	"strings"
 
 	"github.com/carvebloom/authova/internal/domain"
@@ -46,7 +45,7 @@ func (s *Store) LoadSyntheticUsers(ctx context.Context, scope domain.Scope, coun
 		e := s.transaction(ctx, scope.ID(), true, func(t *tx) error {
 			args := make([]any, 0, n*6)
 			facts := make([]any, 0, n*3)
-			totals := map[seedCounter]int{}
+			totals := counterChanges{}
 			identifiers := make([]any, 0, n*4)
 			for i := 0; i < n; i++ {
 				id := uuid.Must(uuid.NewV7()).String()
@@ -58,11 +57,11 @@ func (s *Store) LoadSyntheticUsers(ctx context.Context, scope domain.Scope, coun
 				}
 				args = append(args, scope.ID(), id, "active", int64(1), user.CreatedAt.Unix(), payload)
 				facts = append(facts, scope.ID(), id, user.CreatedAt.Unix())
-				shard := crc32.ChecksumIEEE([]byte(id)) % 32
+
 				for _, metric := range []string{"email", "total", "active"} {
-					totals[seedCounter{0, shard, metric}]++
+					totals.add(id, 0, metric, 1)
 				}
-				totals[seedCounter{bucket(user.CreatedAt), shard, "new"}]++
+				totals.add(id, bucket(user.CreatedAt), "new", 1)
 				identifiers = append(identifiers, scope.ID(), "email", s.vault.Digest(scope.ID()+":identifier:email", email), id)
 				if len(samples) < 1000 {
 					samples = append(samples, id)
@@ -117,21 +116,10 @@ func (s *Store) SyntheticSampleIDs(ctx context.Context, scope domain.Scope, popu
 
 // Mirror projectAccount for fresh, active, email-only synthetic rows.
 // Keep identifiers, directory and sharded counts in the same transaction.
-type seedCounter struct {
-	day    int64
-	shard  uint32
-	metric string
-}
-
-func (t *tx) seedProjections(facts []any, totals map[seedCounter]int) error {
+func (t *tx) seedProjections(facts []any, totals counterChanges) error {
 	values := strings.TrimSuffix(strings.Repeat("(?,?,?,'active',0,0,0,0,0),", len(facts)/3), ",")
 	if err := t.exec("INSERT INTO ops_accounts(app_id,user_id,created_at,status,mfa,risk,appeal,ban_until,last_login) VALUES "+values, facts...); err != nil {
 		return err
 	}
-	args := make([]any, 0, len(totals)*5)
-	for k, v := range totals {
-		args = append(args, t.app, k.day, k.shard, k.metric, v)
-	}
-	values = strings.TrimSuffix(strings.Repeat("(?,?,?,?,?),", len(totals)), ",")
-	return t.exec("INSERT INTO ops_counts(app_id,bucket,shard,metric,amount) VALUES "+values+" AS incoming ON DUPLICATE KEY UPDATE amount=ops_counts.amount+incoming.amount", args...)
+	return t.applyCounts(totals)
 }

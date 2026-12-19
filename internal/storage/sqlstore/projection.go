@@ -3,7 +3,6 @@ package sqlstore
 import (
 	"context"
 	"database/sql"
-	"hash/crc32"
 	"slices"
 	"strings"
 	"time"
@@ -14,13 +13,9 @@ import (
 // bucket=0 is reserved for current account state. Calendar buckets begin
 // at midnight UTC+8. Sharding keeps unrelated logins off one hot counter.
 func bucket(at time.Time) int64 { return (at.Unix()+28800)/86400*86400 - 28800 }
-func (t *tx) bump(user string, day int64, metric string, delta int) error {
-	if delta == 0 {
-		return nil
-	}
-	return t.exec("INSERT INTO ops_counts(app_id,bucket,shard,metric,amount) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE amount=amount+?", t.app, day, crc32.ChecksumIEEE([]byte(user))%32, metric, delta, delta)
-}
+
 func (t *tx) projectAccount(u domain.User, create bool) error {
+	changes := counterChanges{}
 	var old string
 	var until int64
 	var mfa, risk, appeal bool
@@ -33,12 +28,9 @@ func (t *tx) projectAccount(u domain.User, create bool) error {
 		if !slices.Contains([]string{"email", "phone", "other"}, ch) {
 			ch = "unknown"
 		}
-		if err := t.bump(u.ID, 0, ch, 1); err != nil {
-			return err
-		}
-		if err := t.bump(u.ID, 0, "total", 1); err != nil {
-			return err
-		}
+		changes.add(u.ID, 0, ch, 1)
+		changes.add(u.ID, 0, "total", 1)
+		changes.add(u.ID, bucket(u.CreatedAt), "new", 1)
 	} else {
 		if err := t.one("SELECT status,mfa,risk,appeal,ban_until FROM ops_accounts WHERE app_id=? AND user_id=? FOR UPDATE", t.app, u.ID).Scan(&old, &mfa, &risk, &appeal, &until); err != nil {
 			return classify(err)
@@ -57,14 +49,9 @@ func (t *tx) projectAccount(u domain.User, create bool) error {
 		{"active", old == "active", u.Status == "active"}, {"disabled", old == "disabled", u.Status == "disabled"},
 		{"mfa", old == "active" && mfa, u.Status == "active" && hasMFA}, {"flagged", risk, u.Risk}, {"appeals", appeal, hasAppeal},
 	} {
-		if err := t.bump(u.ID, 0, d.key, boolInt(d.after)-boolInt(d.before)); err != nil {
-			return err
-		}
+		changes.add(u.ID, 0, d.key, boolInt(d.after)-boolInt(d.before))
 	}
-	if create {
-		return t.bump(u.ID, bucket(u.CreatedAt), "new", 1)
-	}
-	return nil
+	return t.applyCounts(changes)
 }
 
 const (
@@ -89,21 +76,38 @@ func eventKind(action string) int {
 	return otherEvent
 }
 
+// A single audit can be visible to the actor, subject and related user.
+// Each distinct identity gets one opaque lookup key, never the raw identifier.
+func (t *tx) eventKeys(a domain.Audit) []string {
+	ids := [...]string{a.ActorID, a.SubjectID, a.RelatedUser}
+	keys := make([]string, 0, len(ids))
+	for i, id := range ids {
+		if id != "" && len(id) <= 36 && !slices.Contains(ids[:i], id) {
+			keys = append(keys, t.eventKey(id))
+		}
+	}
+	return keys
+}
+
 func (t *tx) projectEvent(a domain.Audit) error {
 	if t.app == "" {
 		return nil
 	}
-	// Index opaque identifiers only. The audit row remains authoritative and
-	// encrypted. Deleted audit rows cascade to all of their lookup entries.
-	ids := []string{a.ActorID, a.SubjectID, a.RelatedUser}
-	for i, id := range ids {
-		if id == "" || len(id) > 36 || slices.Contains(ids[:i], id) {
-			continue
+	keys := t.eventKeys(a)
+	if len(keys) > 0 {
+		args := make([]any, 0, 5*len(keys))
+		for _, key := range keys {
+			args = append(args, t.app, key, a.CreatedAt.Unix(), a.ID, eventKind(a.Action))
 		}
-		if err := t.exec("INSERT INTO ops_events(app_id,user_id,created_at,event_id,kind) VALUES(?,?,?,?,?)", t.app, t.eventKey(id), a.CreatedAt.Unix(), a.ID, eventKind(a.Action)); err != nil {
+		values := strings.TrimSuffix(strings.Repeat("(?,?,?,?,?),", len(keys)), ",")
+		if err := t.exec("INSERT INTO ops_events(app_id,user_id,created_at,event_id,kind) VALUES "+values, args...); err != nil {
 			return err
 		}
 	}
+	return t.recordActivity(a)
+}
+
+func (t *tx) recordActivity(a domain.Audit) error {
 	var metric string
 	switch a.Action {
 	case "session.create":
@@ -117,8 +121,10 @@ func (t *tx) projectEvent(a domain.Audit) error {
 	}
 	day := bucket(a.CreatedAt)
 	id := a.ActorID
+	changes := counterChanges{}
+	changes.add(id, day, metric, 1)
 	if id == "" || metric == "verified" {
-		return t.bump(id, day, metric, 1)
+		return t.applyCounts(changes)
 	}
 	if metric == "logins" {
 		var prev int64
@@ -134,13 +140,9 @@ func (t *tx) projectEvent(a domain.Audit) error {
 			// unique counts by summing disjoint days, never summing daily uniques.
 			if prev == 0 || bucket(time.Unix(prev, 0)) != day {
 				if prev > 0 {
-					if err = t.bump(id, bucket(time.Unix(prev, 0)), "latest", -1); err != nil {
-						return err
-					}
+					changes.add(id, bucket(time.Unix(prev, 0)), "latest", -1)
 				}
-				if err = t.bump(id, day, "latest", 1); err != nil {
-					return err
-				}
+				changes.add(id, day, "latest", 1)
 			}
 		}
 	}
@@ -153,16 +155,12 @@ func (t *tx) projectEvent(a domain.Audit) error {
 		return classify(err)
 	}
 	if l == 1 && logins == 1 {
-		if err := t.bump(id, day, "unique", 1); err != nil {
-			return err
-		}
+		changes.add(id, day, "unique", 1)
 	}
 	if f == 1 && failures == 5 {
-		if err := t.bump(id, day, "alerts", 1); err != nil {
-			return err
-		}
+		changes.add(id, day, "alerts", 1)
 	}
-	return t.bump(id, day, metric, 1)
+	return t.applyCounts(changes)
 }
 
 // Run only under the migration lock with all writers stopped. No key material
