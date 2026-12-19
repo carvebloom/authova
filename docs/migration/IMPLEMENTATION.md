@@ -1,5 +1,10 @@
 # Authova migration implementation (2026-11-06)
 
+> Historical implementation record. Current schema v5 uses MySQL only.
+> See [physical inventory](../implementation/FLOWS-AND-DATABASE.md) and
+> [current planning gates](SCHEMA-PLANNING.md) for today's procedure.
+
+
 Status: implementation and acceptance in progress; remaining verification is tracked in VALIDATION.md. Target was verified empty before import. No source repository was changed, no remote created, no old instance or database touched.
 
 ## Source snapshot

@@ -1,6 +1,6 @@
-# 实际首版流程与数据库映射
+# 登录流程与数据库映射
 
-2026-10-13，运行 schema 2。本页对应已实现代码；完整字段、索引、RLS及约束以 `internal/storage/sqlstore/migrations/{postgres,mysql}` 为准。图是结构说明，不是认证或图形渲染验收证据。
+当前 MySQL schema v5 的结构以 `internal/migrations/sql/mysql` 和迁移执行器为准。下列流程图保留首版用例示例，运行资格以具体测试回执为准。
 
 ## 运行关系
 
@@ -14,7 +14,7 @@ flowchart LR
   Login --> App[application 用例]
   Core --> App
   App --> Ports[绑定 App 的事务 ports]
-  Ports --> SQL[PG 或 MySQL adapter]
+  Ports --> SQL[MySQL adapter]
   SQL --> DB[(一个事实数据库)]
   Worker[独立 outbox worker] --> DB
   Worker --> Provider[SMTP / HTTPS SMS adapter]
@@ -69,21 +69,31 @@ Client 不匹配不能撤销别的 family。内省从一个主库新快照读取
 
 ## 物理表映射
 
+41 张产品表中 32 张由 Ent 映射，9 张只用显式 SQL。另有 3 张迁移账表，独立空库正常迁移后共 44 张。表数量随功能变化，新增表需要说明数据来源、作用域、热路径索引与清理时机，并更新物理映射测试。
+
 | 组 | 表 | 热事实和隔离 |
 | --- | --- | --- |
 | 平台 | apps | 唯一 app_key/slug、独立 immutable issuer、status/config_version |
 | 平台管理 | operators, management_sessions, platform_idempotency | 独立 operator，不是 App User；会话摘要/当前角色/到期与创建幂等 |
 | 身份 | users, identifiers | `(app_id,id)` 主键；`(app_id,kind,digest)` 唯一标识；status/epoch 为类型列 |
 | Client | clients | App 内 client_id 唯一；kind/introspection 元数据约束；秘密密文 |
-| 固定管理 | admin_grants, owner_locks | 只有 owner/admin/auditor；最后 owner 的修改串行化 |
+| 固定管理 | admin_grants, owner_locks | 角色授权保存在 admin_grants。LockOwners 实际锁定 apps 行，owner_locks 仅保留历史 DDL，不写入 |
 | 登录态 | sessions, flows, challenges, codes | App 复合 FK；会话 epoch、挑战/code到期及一次性消费 |
 | 令牌 | access_tokens, refresh_families, refresh_tokens | Token/family/session/Client 的同 App 外键；代次锁与重用撤销 |
 | 外部身份 | connections, external_identities | App+Connection+subject_digest 唯一；不跨 App/email 合并 |
 | 授权确认 | oauth_consents | App+User+Client；范围确认，不是业务权限引擎 |
 | 签名 | signing_keys | 至多一个 current；正常旧公钥退休窗口；私钥加密 |
 | 审计/异步 | audit_events, outbox, idempotency | 事务审计、加密投递 payload、领取租约/attempt fencing、请求幂等 |
+| Passkey | passkeys, passkey_ceremonies | 长期凭据和一次性仪式分别管理 |
+| Agent | agents, agent_installations, agent_grants, agent_tokens | 核对安装、授权、租户及版本，绑定访问令牌 |
+| 组织 | organizations, organization_members, organization_client_admissions, organization_tokens | 成员和客户端准入独立，令牌绑定签发时的版本 |
+| 投递调度 | outbox_dispatch | 每个应用的领取时机与锁，独立于各消息的重试和租约 |
+| 运营投影 | ops_accounts, ops_events, audit_search | 账号筛选、按用户查历史、按审计字段摘要检索；随权威行级联清理 |
+| 统计 | ops_counts, ops_activity | 分片汇总和用户每日活动；活动明细滚动清理，历史汇总单独保留 |
+| 治理 | operation_rules, operation_work | 权限规则和有状态的审批、异步工作项分别管理 |
+| 迁移 | authova_schema, authova_migration_history, authova_atlas_revisions | 启动版本与 dirty 状态、逐版本校验和、Atlas 语句进度 |
 
-PG 对 App 数据表强制 RLS并按事务设置 scope；runtime 非 owner/super/BYPASSRLS。MySQL 使用 binary collation、所有查询 App 条件与复合 FK，不能宣称有 PG RLS 的额外防线。平台 bootstrap/operator/公开 app 路由不借用 App User 数据域。
+MySQL 使用 binary collation、应用范围条件和复合外键。平台 bootstrap、operator 与公开应用路由单独处理。令牌内省与完整令牌读取共用有效性条件，Agent、组织附加检查在同一条 SQL 内按主库事实执行。复用预编译语句不会缓存授权结论。
 
 敏感字段采用按 App/用途绑定的 AES-GCM；索引使用用途分离 HMAC。内部持久化 gob 与公开 JSON DTO 分开，字段 `json:"-"` 不会把私有持久化字段丢掉。变更 gob 字段/类型需要兼容迁移；它不是第三方读库协议。
 
@@ -91,4 +101,4 @@ PG 对 App 数据表强制 RLS并按事务设置 scope；runtime 非 owner/super
 
 正式管理定义在 Contracts `openapi/v1/management.yaml`。标准协议由每个 App 的 Discovery 描述。管理写操作在当前角色事务中完成，App/Client 用 config_version 防止覆盖，创建用 Idempotency-Key；网络/提交未知不能盲重试。Console BFF 仅转发并保管凭据，不重新实现 Core 权限。
 
-邮件/短信使用真实 Sender 端口，SQL 是真实 Store 端口，OIDC 是真实连接配置。没有组织/PDP/任意插件的占位接口。新供应商、数据库或身份协议须带领域语义和同套 conformance，再讨论替换成本。
+邮件/短信使用真实 Sender 端口，SQL 是真实 Store 端口，OIDC 是真实连接配置。新供应商、数据库或身份协议须带领域语义和同套 conformance，再讨论替换成本。
