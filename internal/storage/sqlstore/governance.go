@@ -19,16 +19,9 @@ func (t *tx) Rule(principal string, lock bool) (ports.Rule, error) {
 	return r, classify(err)
 }
 func (t *tx) casUpdate(q string, args ...any) error {
-	if !t.write {
-		return domain.ErrForbidden
-	}
-	result, err := t.sql.ExecContext(t.ctx, q, args...)
+	n, err := t.execCount(q, args...)
 	if err != nil {
-		return classify(err)
-	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		return classify(err)
+		return err
 	}
 	if n != 1 {
 		return domain.ErrConflict

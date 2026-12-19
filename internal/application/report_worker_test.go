@@ -172,3 +172,30 @@ func TestSmallReportBatchPreservesLookahead(t *testing.T) {
 		}
 	}
 }
+
+type pollProbe struct {
+	ports.Store
+	observed context.Context
+	write    bool
+}
+
+func (p *pollProbe) Platform(ctx context.Context, write bool, _ func(ports.PlatformTx) error) error {
+	p.observed, p.write = ctx, write
+	return domain.ErrUnavailable
+}
+
+func TestReportDiscoveryBudget(t *testing.T) {
+	for _, budget := range []time.Duration{time.Second, time.Minute} {
+		ctx, cancel := context.WithTimeout(t.Context(), budget)
+		probe := new(pollProbe)
+		service := ReportingService{store: probe}
+		ids, err := service.reportApps(ctx, "")
+		latest := time.Now().Add(15 * time.Second)
+		deadline, ok := probe.observed.Deadline()
+		parent, _ := ctx.Deadline()
+		if !ok || deadline.After(latest) || deadline.After(parent) || probe.write || err != domain.ErrUnavailable || len(ids) != 0 || probe.observed.Err() == nil || ctx.Err() != nil {
+			t.Fatal("discovery must retain errors and release its own read deadline")
+		}
+		cancel()
+	}
+}

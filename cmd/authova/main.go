@@ -234,15 +234,10 @@ func runRuntime(ctx context.Context, command string, c config.Config, store *sql
 		stopPoll := metrics.PollOutbox(ctx, store.OutboxStats)
 		defer stopPoll()
 		if c.WorkerMetricsListen != "" {
-			workCtx, cancel := context.WithCancel(ctx)
-			defer cancel()
-			results := make(chan error, 2)
 			metricsServer := &http.Server{Addr: c.WorkerMetricsListen, Handler: metrics.Handler(), ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second}
-			go func() { results <- runtimehttp.Serve(workCtx, metricsServer) }()
-			go func() { results <- worker.Run(workCtx) }()
-			err := <-results
-			cancel()
-			return errors.Join(err, <-results)
+			return supervise(ctx, worker.Run, func(ctx context.Context) error {
+				return runtimehttp.Serve(ctx, metricsServer)
+			})
 		}
 		return worker.Run(ctx)
 	}

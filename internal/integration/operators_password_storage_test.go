@@ -2,10 +2,7 @@ package integration
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"os"
-	"regexp"
 	"sync"
 	"testing"
 	"time"
@@ -14,35 +11,7 @@ import (
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
 	"github.com/carvebloom/authova/internal/secure"
-	mysql "github.com/go-sql-driver/mysql"
 )
-
-// Mandatory in the database/release profile, whose runner rejects missing fixture
-// configuration and any skipped required case. The general no-DB Go sweep does
-// not claim this storage gate. In the both profile this uses its MySQL side only.
-// The issuer must separately prove that the named fresh fixture is owned.
-func passwordStorageFixture(t *testing.T) (*fixture, *sql.DB) {
-	t.Helper()
-	name := os.Getenv("AUTHOVA_TEST_DISPOSABLE_DATABASE")
-	dsn := os.Getenv("AUTHOVA_TEST_MYSQL_DSN")
-	if name == "" && dsn == "" && os.Getenv("AUTHOVA_TEST_DATABASE_DIALECT") == "" {
-		t.Skip("run the owned database profile for the required password storage gate")
-	}
-	cfg, err := mysql.ParseDSN(dsn)
-	if err != nil || !regexp.MustCompile(`^authova_quality_[0-9a-f]{12}$`).MatchString(name) || cfg.DBName != name {
-		t.Fatal("release password gate requires its isolated MySQL fixture")
-	}
-	db, err := sql.Open("mysql", dsn)
-	if err != nil {
-		t.Fatal("open isolated audit reader failed")
-	}
-	t.Cleanup(func() {
-		if err := db.Close(); err != nil {
-			t.Error("audit reader close failed")
-		}
-	})
-	return setup(t, "mysql", dsn), db
-}
 
 type passwordStorageProbe struct {
 	ports.Store
@@ -93,7 +62,7 @@ func (p passwordStorageTx) Audit(a domain.Audit) error {
 }
 
 func TestPlatformPasswordStorage(t *testing.T) {
-	f, db := passwordStorageFixture(t)
+	f, db := disposableMySQLFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	auditCount := func() int {
@@ -255,7 +224,7 @@ func TestPlatformPasswordStorage(t *testing.T) {
 func TestPlatformPasswordReproofStorage(t *testing.T) {
 	for _, mode := range []string{"role", "session"} {
 		t.Run(mode, func(t *testing.T) {
-			f, _ := passwordStorageFixture(t)
+			f, _ := disposableMySQLFixture(t)
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			actor, err := f.service.Platform().Operator(ctx, f.operatorToken, true)
@@ -327,7 +296,7 @@ func TestPlatformPasswordReproofStorage(t *testing.T) {
 }
 
 func TestLogoutBeforePlatformRoleWrite(t *testing.T) {
-	f, _ := passwordStorageFixture(t)
+	f, _ := disposableMySQLFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	actor, err := f.service.Platform().Operator(ctx, f.operatorToken, true)

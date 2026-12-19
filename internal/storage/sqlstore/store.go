@@ -275,6 +275,21 @@ func (t *tx) exec(q string, args ...any) error {
 	_, e := t.sql.ExecContext(t.ctx, q, args...)
 	return classify(e, "execute")
 }
+func (t *tx) execCount(q string, args ...any) (int64, error) {
+	if !t.write {
+		return 0, domain.ErrForbidden
+	}
+	result, err := t.sql.ExecContext(t.ctx, q, args...)
+	if err != nil {
+		return 0, classify(err, "execute")
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return 0, classify(err, "execute")
+	}
+	return n, nil
+}
+
 func (t *tx) one(q string, args ...any) *sql.Row {
 	return t.sql.QueryRowContext(t.ctx, q, args...)
 }

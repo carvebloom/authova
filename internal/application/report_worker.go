@@ -81,29 +81,27 @@ func (s ReportingService) RunReports(ctx context.Context, schedule ReportSchedul
 	}
 	s.batchRows = schedule.BatchRows
 	cursor := ""
-	delay := time.Second
+	timer := time.NewTimer(time.Second)
+	defer timer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(delay):
+		case <-timer.C:
 		}
-		delay = 3 * time.Second
-		var ids []string
-		err := s.store.Platform(ctx, false, func(p ports.PlatformTx) error {
-			var e error
-			ids, e = p.ReportApps(cursor, s.deps.Now())
-			return e
-		})
-		if err != nil {
-			slog.Warn("reports.poll_failed")
+		ids, err := s.reportApps(ctx, cursor)
+		if err != nil || len(ids) == 0 {
+			if err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				slog.Warn("reports.poll_failed")
+			} else {
+				cursor = ""
+			}
+			timer.Reset(3 * time.Second)
 			continue
 		}
-		if len(ids) == 0 {
-			cursor = ""
-			continue
-		}
-		delay = schedule.ActivePoll
 		cursor = ids[len(ids)-1]
 		runReportRound(ctx, ids, schedule.Workers, func(ctx context.Context, id string) {
 			scope, e := domain.AppScope(id)
@@ -114,7 +112,21 @@ func (s ReportingService) RunReports(ctx context.Context, schedule ReportSchedul
 		if len(ids) < ports.ReportAppPageSize {
 			cursor = ""
 		}
+		timer.Reset(schedule.ActivePoll)
 	}
+}
+
+// Bound queue discovery separately from each application transaction.
+func (s ReportingService) reportApps(ctx context.Context, cursor string) ([]string, error) {
+	poll, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	var ids []string
+	err := s.store.Platform(poll, false, func(p ports.PlatformTx) error {
+		var e error
+		ids, e = p.ReportApps(cursor, s.deps.Now())
+		return e
+	})
+	return ids, err
 }
 
 // AccountFacts is ordered by (created_at,user_id). Format once per reporting day.
