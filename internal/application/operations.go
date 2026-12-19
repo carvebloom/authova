@@ -47,19 +47,17 @@ type UserCommand struct {
 	Until   int64        `json:"until"`
 }
 
-// applyUsers runs inside one management write transaction. A stale or
+// applyUsersLocked requires the owner lock held by SubmitUsers or ChangeJob. A stale or
 // ineligible target prevents the entire set (including its audits) committing.
-func (s AccountsService) applyUsers(t userChange, actor domain.Operator, app string, c UserCommand) error {
+func (s AccountsService) applyUsersLocked(t lockedUserChange, actor domain.Operator, app string, c UserCommand) error {
 	if actor.Role != "owner" && actor.Role != "admin" {
 		return domain.ErrForbidden
 	}
 	if validateCommand(c, s.deps.Now()) != nil {
 		return domain.ErrInvalid
 	}
+	c.Targets = slices.Clone(c.Targets)
 	slices.SortFunc(c.Targets, func(a, b UserTarget) int { return strings.Compare(a.ID, b.ID) })
-	if e := t.LockOwners(); e != nil {
-		return e
-	}
 	for i, target := range c.Targets {
 		if target.ID == "" || target.Epoch < 1 || i > 0 && c.Targets[i-1].ID == target.ID {
 			return domain.ErrInvalid
@@ -71,64 +69,68 @@ func (s AccountsService) applyUsers(t userChange, actor domain.Operator, app str
 		if u.ID == actor.ID || u.Epoch != target.Epoch || u.ReviewVersion != target.Revision || u.Status != "active" && u.Status != "disabled" {
 			return domain.ErrConflict
 		}
-		switch c.Action {
-		case "disable":
-			e = s.ban(t, actor.ID, app, u.ID, c.Until, c.Reason)
-		case "enable":
-			_, e = s.EnableUser(t, actor.ID, app, u.ID, u.Epoch, c.Reason)
-		default:
-			switch c.Action {
-			case "flag", "clear_flag":
-				if u.Risk == (c.Action == "flag") {
-					return domain.ErrConflict
-				}
-				u.Risk = !u.Risk
-			case "appeal", "reject_appeal":
-				if u.Status != "disabled" || (u.Appeal == "") != (c.Action == "appeal") {
-					return domain.ErrConflict
-				}
-				u.Appeal = ""
-				if c.Action == "appeal" {
-					u.Appeal = c.Reason
-				}
-			case "signout", "reset_password":
-				if u.Status != "active" {
-					return domain.ErrConflict
-				}
-				if c.Action == "reset_password" {
-					if u.PasswordHash == "" || u.ResetRequired {
-						return domain.ErrConflict
-					}
-					if e = ProtectOrganizationOwner(t, u.ID); e != nil {
-						return e
-					}
-					role, err := t.AdminRole(u.ID)
-					if err != nil && !errors.Is(err, domain.ErrNotFound) {
-						return err
-					}
-					if role == "owner" {
-						return domain.ErrForbidden
-					}
-					u.ResetRequired = true
-				}
-				u.Epoch++
-				if e = t.RevokeSessions(u.ID); e != nil {
-					return e
-				}
-			default:
-				return domain.ErrInvalid
-			}
-			u.ReviewVersion++
-			if e = t.PutUser(u); e != nil {
-				return e
-			}
-			e = t.Audit(audit(app, actor.ID, "user."+c.Action, u.ID, c.Reason))
-		}
-		if e != nil {
-			return e
+		if err := applyAccountAction(t, actor.ID, app, u, c); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+func applyAccountAction(t lockedUserChange, actor, app string, u domain.User, c UserCommand) error {
+	switch c.Action {
+	case "disable":
+		if err := ProtectOrganizationOwner(t, u.ID); err != nil {
+			return err
+		}
+		return disableLocked(t, actor, app, u, c.Until, c.Reason)
+	case "enable":
+		_, err := enableLocked(t, actor, app, u, u.Epoch, c.Reason)
+		return err
+	case "flag", "clear_flag":
+		if u.Risk == (c.Action == "flag") {
+			return domain.ErrConflict
+		}
+		u.Risk = !u.Risk
+	case "appeal", "reject_appeal":
+		if u.Status != "disabled" || (u.Appeal == "") != (c.Action == "appeal") {
+			return domain.ErrConflict
+		}
+		u.Appeal = ""
+		if c.Action == "appeal" {
+			u.Appeal = c.Reason
+		}
+	case "signout", "reset_password":
+		if u.Status != "active" {
+			return domain.ErrConflict
+		}
+		if c.Action == "reset_password" {
+			if u.PasswordHash == "" || u.ResetRequired {
+				return domain.ErrConflict
+			}
+			if e := ProtectOrganizationOwner(t, u.ID); e != nil {
+				return e
+			}
+			role, err := t.AdminRole(u.ID)
+			if err != nil && !errors.Is(err, domain.ErrNotFound) {
+				return err
+			}
+			if role == "owner" {
+				return domain.ErrForbidden
+			}
+			u.ResetRequired = true
+		}
+		u.Epoch++
+		if e := t.RevokeSessions(u.ID); e != nil {
+			return e
+		}
+	default:
+		return domain.ErrInvalid
+	}
+	u.ReviewVersion++
+	if e := t.PutUser(u); e != nil {
+		return e
+	}
+	return t.Audit(audit(app, actor, "user."+c.Action, u.ID, c.Reason))
 }
 
 // RequestReview does not authenticate, start a session or reactivate an account.
@@ -219,7 +221,7 @@ func (s AccountsService) expireApp(ctx context.Context, scope domain.Scope) erro
 	var until int64
 	cutoff := s.deps.Now().Unix()
 	for {
-		var users []domain.User
+		var users []ports.ExpiringBan
 		err := s.store.App(ctx, scope, false, func(t ports.AppTx) error {
 			var e error
 			users, e = t.ExpiringBans(until, after, cutoff, 100)
@@ -244,7 +246,7 @@ func (s AccountsService) expireApp(ctx context.Context, scope domain.Scope) erro
 				if cur.Status != "disabled" || cur.Epoch != u.Epoch || cur.BanUntil != u.BanUntil || cur.BanUntil > s.deps.Now().Unix() {
 					return nil
 				}
-				_, e = s.EnableUser(t, "ban-expiry", scope.ID(), cur.ID, cur.Epoch, "scheduled ban expired")
+				_, e = enableLocked(t, "ban-expiry", scope.ID(), cur, cur.Epoch, "scheduled ban expired")
 				return e
 			})
 			if err != nil {

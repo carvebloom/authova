@@ -137,7 +137,7 @@ func (s AccountsService) SubmitUsers(t submissionTx, a domain.Operator, app stri
 		return "", e
 	}
 	if rule.Profile == "default" || !needsReview(c.Action, len(c.Targets)) {
-		return "", s.applyUsers(t, a, app, c)
+		return "", s.applyUsersLocked(t, a, app, c)
 	}
 	if e = validateCommand(c, s.deps.Now()); e != nil {
 		return "", e

@@ -20,12 +20,23 @@ func (t *tx) User(id string, lock bool) (domain.User, error) {
 	if e != nil {
 		return u, classify(e)
 	}
-	if e = t.open("user", row.Payload, &u); e != nil {
-		return u, e
+	return t.decodeUser(row.ID, row.Payload, row.SessionEpoch, row.Status)
+}
+
+// Bind the sealed account to its indexed identity on every read path.
+// Session epoch and status remain authoritative in the indexed columns.
+func (t *tx) decodeUser(id string, payload []byte, epoch int64, status string) (domain.User, error) {
+	var u domain.User
+	if err := t.open("user", payload, &u); err != nil {
+		return domain.User{}, err
 	}
-	u.Status, u.Epoch = row.Status, row.SessionEpoch
+	if u.AppID != t.app || u.ID != id {
+		return domain.User{}, domain.ErrUnavailable
+	}
+	u.Status, u.Epoch = status, epoch
 	return u, nil
 }
+
 func (t *tx) FindUser(kind, digest string) (domain.User, error) {
 	row, e := t.entities().Identifier.Query().Where(identifier.AppIDEQ(t.app), identifier.KindEQ(kind), identifier.IDEQ(digest)).Only(t.ctx)
 	if e != nil {
@@ -41,11 +52,10 @@ func (t *tx) Users(after string, n int) ([]domain.User, error) {
 	}
 	out := make([]domain.User, 0, len(rows))
 	for _, row := range rows {
-		var u domain.User
-		if e = t.open("user", row.Payload, &u); e != nil {
-			return nil, e
+		u, err := t.decodeUser(row.ID, row.Payload, row.SessionEpoch, row.Status)
+		if err != nil {
+			return nil, err
 		}
-		u.Status, u.Epoch = row.Status, row.SessionEpoch
 		out = append(out, u)
 	}
 	return out, nil

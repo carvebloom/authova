@@ -8,29 +8,6 @@ import (
 
 func ValidReason(reason string) bool { return strings.TrimSpace(reason) != "" && len(reason) <= 500 }
 
-func (s AccountsService) EnableUser(t userChange, actor, app, id string, epoch int64, reason string) (domain.User, error) {
-	if !ValidReason(reason) {
-		return domain.User{}, domain.ErrInvalid
-	}
-	if e := t.LockOwners(); e != nil {
-		return domain.User{}, e
-	}
-	u, e := t.User(id, true)
-	if e != nil {
-		return u, e
-	}
-	if e = u.ChangeBan(false, 0, epoch); e != nil {
-		return u, e
-	}
-	if e = t.PutUser(u); e != nil {
-		return u, e
-	}
-	if e = t.RevokeSessions(u.ID); e != nil {
-		return u, e
-	}
-	return u, t.Audit(audit(app, actor, "user.enable", id, reason))
-}
-
 // CheckAuthenticationPolicy is evaluated against current transactional App
 // state at proof acceptance and completion, including already-started flows.
 func CheckAuthenticationPolicy(t policyReader, f domain.Flow, method, purpose string) error {

@@ -96,13 +96,19 @@ type DirectoryFilter struct {
 	Limit            int
 }
 
+// ExpiringBan is a cursor candidate only. Recheck the locked user before changing it.
+type ExpiringBan struct {
+	ID              string
+	Epoch, BanUntil int64
+}
+
 // UserTx is a capability of the same App-bound transaction.
 type UserTx interface {
 	User(string, bool) (domain.User, error)
 	FindUser(string, string) (domain.User, error)
 	Users(string, int) ([]domain.User, error)
 	Directory(DirectoryFilter) ([]domain.User, error)
-	ExpiringBans(int64, string, int64, int) ([]domain.User, error)
+	ExpiringBans(int64, string, int64, int) ([]ExpiringBan, error)
 	UserEvents(user, kind string, since, before int64, id string, limit int) ([]domain.Audit, error)
 	UserSignals(id string, today int64) (int64, int, error)
 	Counters(int64, int64) (map[int64]map[string]int, error)

@@ -14,11 +14,16 @@ type ownerGuard interface {
 }
 
 type userChange interface {
+	lockedUserChange
+	LockOwners() error
+}
+
+// Commands executed under the owner lock must not acquire it a second time.
+type lockedUserChange interface {
 	ownerGuard
 	AdminRole(string) (string, error)
 	Audit(domain.Audit) error
 	CountOwners() (int, error)
-	LockOwners() error
 	PutUser(domain.User) error
 	RevokeSessions(string) error
 	User(string, bool) (domain.User, error)
@@ -136,10 +141,10 @@ type operatorReader interface {
 }
 
 type adminChangeTx interface {
+	LockOwners() error
 	AdminRole(string) (string, error)
 	Audit(domain.Audit) error
 	CountOwners() (int, error)
-	LockOwners() error
 	SetAdminRole(string, string) error
 	User(string, bool) (domain.User, error)
 }

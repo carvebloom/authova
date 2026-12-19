@@ -208,7 +208,7 @@ func (s AccountsService) ChangeJob(t decisionTx, a domain.Operator, app string, 
 		if e = s.makerAllowed(t, app, w, w.Command.Action); e != nil {
 			return zero, e
 		}
-		if e = s.applyUsers(t, a, app, *w.Command); e != nil {
+		if e = s.applyUsersLocked(t, a, app, *w.Command); e != nil {
 			return zero, e
 		}
 	}

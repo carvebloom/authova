@@ -6,7 +6,7 @@ import (
 )
 
 const (
-	accountSelect = "SELECT u.payload,u.session_epoch,u.status FROM ops_accounts o "
+	accountSelect = "SELECT u.id,u.payload,u.session_epoch,u.status FROM ops_accounts o "
 	accountUsers  = " STRAIGHT_JOIN users u ON u.app_id=o.app_id AND u.id=o.user_id WHERE o.app_id=?"
 )
 
@@ -46,10 +46,33 @@ func (t *tx) Directory(f ports.DirectoryFilter) ([]domain.User, error) {
 	}
 	return t.accountRows(q+" ORDER BY o.created_at DESC,o.user_id DESC LIMIT ?", args, f.Limit)
 }
-func (t *tx) ExpiringBans(until int64, after string, now int64, n int) ([]domain.User, error) {
-	q := accountSelect + accountUsers + " AND o.status='disabled' AND o.ban_until>0 AND o.ban_until<=? AND (o.ban_until>? OR (o.ban_until=? AND o.user_id>?)) ORDER BY o.ban_until,o.user_id LIMIT ?"
-	return t.accountRows(q, []any{t.app, now, until, until, after}, n)
+
+func (t *tx) ExpiringBans(until int64, after string, now int64, n int) ([]ports.ExpiringBan, error) {
+	if n < 1 || n > 100 {
+		return nil, domain.ErrInvalid
+	}
+	const query = `SELECT o.user_id,u.session_epoch,o.ban_until
+ FROM ops_accounts o FORCE INDEX (ops_accounts_expiry_idx)
+ STRAIGHT_JOIN users u ON u.app_id=o.app_id AND u.id=o.user_id
+ WHERE o.app_id=? AND o.status='disabled' AND o.ban_until>0 AND o.ban_until<=?
+ AND (o.ban_until>? OR (o.ban_until=? AND o.user_id>?))
+ ORDER BY o.ban_until,o.user_id LIMIT ?`
+	rows, err := t.rows(query, t.app, now, until, until, after, n)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var candidates []ports.ExpiringBan
+	for rows.Next() {
+		var c ports.ExpiringBan
+		if err := rows.Scan(&c.ID, &c.Epoch, &c.BanUntil); err != nil {
+			return nil, classify(err)
+		}
+		candidates = append(candidates, c)
+	}
+	return candidates, classify(rows.Err())
 }
+
 func (t *tx) accountRows(q string, args []any, n int) ([]domain.User, error) {
 	if n < 1 || n > 101 {
 		return nil, domain.ErrInvalid
@@ -63,18 +86,14 @@ func (t *tx) accountRows(q string, args []any, n int) ([]domain.User, error) {
 	for rows.Next() {
 		var b []byte
 		var epoch int64
-		var status string
-		if e = rows.Scan(&b, &epoch, &status); e != nil {
+		var id, status string
+		if e = rows.Scan(&id, &b, &epoch, &status); e != nil {
 			return nil, classify(e)
 		}
-		var u domain.User
-		if e = t.open("user", b, &u); e != nil {
-			return nil, e
+		u, err := t.decodeUser(id, b, epoch, status)
+		if err != nil {
+			return nil, err
 		}
-		if u.AppID != t.app {
-			return nil, domain.ErrUnavailable
-		}
-		u.Epoch, u.Status = epoch, status
 		out = append(out, u)
 	}
 	return out, classify(rows.Err())

@@ -50,3 +50,25 @@ func TestSigningKeyPayloadBoundToRecord(t *testing.T) {
 		t.Fatal("returned key material for inconsistent key set")
 	}
 }
+
+func TestUserPayloadBoundToRecord(t *testing.T) {
+	reader := activityTx(t)
+	for _, record := range []domain.User{
+		{AppID: reader.app, ID: "current"},
+		{AppID: reader.app, ID: "another"},
+		{AppID: "other", ID: "current"},
+	} {
+		b, err := reader.seal("user", record)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := reader.decodeUser("current", b, 3, "disabled")
+		if record.AppID == reader.app && record.ID == "current" {
+			if err != nil || got.Status != "disabled" || got.Epoch != 3 || got.ID != record.ID {
+				t.Fatal("wrong indexed account")
+			}
+		} else if !errors.Is(err, domain.ErrUnavailable) || got.ID != "" {
+			t.Fatal("mismatched account returned")
+		}
+	}
+}
