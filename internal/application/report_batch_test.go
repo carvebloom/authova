@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -78,33 +79,37 @@ func TestReportBatchAdmission(t *testing.T) {
 }
 
 func TestReportRoundIsBoundedAndDrains(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	var calls atomic.Int32
-	started := make(chan string, 4)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		runReportRound(ctx, []string{"slow", "peer", "later", "last"}, func(ctx context.Context, id string) {
-			calls.Add(1)
-			started <- id
-			<-ctx.Done()
+	for _, workers := range []int{1, 2} {
+		t.Run(fmt.Sprint(workers), func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var calls atomic.Int32
+			started := make(chan string, 4)
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				runReportRound(ctx, []string{"slow", "peer", "later", "last"}, workers, func(ctx context.Context, id string) {
+					calls.Add(1)
+					started <- id
+					<-ctx.Done()
+				})
+			}()
+			for range workers {
+				select {
+				case <-started:
+				case <-time.After(2 * time.Second):
+					t.Fatal("peer blocked")
+				}
+			}
+			cancel()
+			select {
+			case <-done:
+			case <-time.After(2 * time.Second):
+				t.Fatal("workers did not drain")
+			}
+			if int(calls.Load()) != workers {
+				t.Fatal("worker budget or shutdown violated")
+			}
 		})
-	}()
-	for range 2 {
-		select {
-		case <-started:
-		case <-time.After(2 * time.Second):
-			t.Fatal("peer blocked")
-		}
-	}
-	cancel()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("workers did not drain")
-	}
-	if calls.Load() != 2 {
-		t.Fatal("worker budget or shutdown violated")
 	}
 }

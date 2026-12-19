@@ -51,7 +51,7 @@ func (s ReportingService) advanceReport(t ports.ReportBatchTx, scope domain.Scop
 	} else if err != nil {
 		return err
 	}
-	const batch = 5000
+	batch := s.batchRows
 	rows, err := t.AccountFacts(w.LastID, w.LastTime, w.To, batch+1)
 	if err != nil {
 		return err
@@ -64,7 +64,22 @@ func (s ReportingService) advanceReport(t ports.ReportBatchTx, scope domain.Scop
 	return saveJob(t, scope.ID(), "report-worker", "complete", "aggregate ready", &w)
 }
 
-func (s ReportingService) RunReports(ctx context.Context) {
+// ReportSchedule applies only to the background worker. The receiver is a
+// value so tuning one worker cannot change other users of the service.
+type ReportSchedule struct {
+	BatchRows, Workers int
+	ActivePoll         time.Duration
+}
+
+func (s ReportingService) RunReports(ctx context.Context, schedule ReportSchedule) {
+	// Fail closed if a caller outside the CLI supplies an unvalidated budget.
+	if schedule.BatchRows < 100 || schedule.BatchRows > ports.MaxReportRowsPerBatch ||
+		schedule.Workers < 1 || schedule.Workers > 2 ||
+		schedule.ActivePoll < 250*time.Millisecond || schedule.ActivePoll > 3*time.Second {
+		slog.Error("reports.invalid_schedule")
+		return
+	}
+	s.batchRows = schedule.BatchRows
 	cursor := ""
 	delay := time.Second
 	for {
@@ -88,15 +103,15 @@ func (s ReportingService) RunReports(ctx context.Context) {
 			cursor = ""
 			continue
 		}
-		delay = 250 * time.Millisecond
+		delay = schedule.ActivePoll
 		cursor = ids[len(ids)-1]
-		runReportRound(ctx, ids, func(ctx context.Context, id string) {
+		runReportRound(ctx, ids, schedule.Workers, func(ctx context.Context, id string) {
 			scope, e := domain.AppScope(id)
 			if e != nil || s.runBatch(ctx, scope) != nil {
 				slog.Warn("reports.batch_failed")
 			}
 		})
-		if len(ids) < 50 {
+		if len(ids) < ports.ReportAppPageSize {
 			cursor = ""
 		}
 	}
@@ -161,10 +176,10 @@ func (s ReportingService) runBatch(ctx context.Context, scope domain.Scope) erro
 
 // Each application gets one batch per round. Limit concurrency across apps
 // and join all work before polling again or releasing the store.
-func runReportRound(ctx context.Context, ids []string, run func(context.Context, string)) {
+func runReportRound(ctx context.Context, ids []string, workers int, run func(context.Context, string)) {
 	jobs := make(chan string)
 	var wg sync.WaitGroup
-	for range min(2, len(ids)) {
+	for range min(workers, len(ids)) {
 		wg.Go(func() {
 			for id := range jobs {
 				if ctx.Err() == nil {

@@ -5,25 +5,30 @@ import (
 	"github.com/carvebloom/authova/internal/ports"
 )
 
-// Start from a single ordered index, then fetch only matching encrypted users.
-const accountJoin = "SELECT u.payload,u.session_epoch,u.status FROM ops_accounts o STRAIGHT_JOIN users u ON u.app_id=o.app_id AND u.id=o.user_id WHERE o.app_id=?"
+const (
+	accountSelect = "SELECT u.payload,u.session_epoch,u.status FROM ops_accounts o "
+	accountUsers  = " STRAIGHT_JOIN users u ON u.app_id=o.app_id AND u.id=o.user_id WHERE o.app_id=?"
+)
 
+// On large tenants MySQL can prefer an app-only lookup and walk every earlier
+// page backwards. Pin the matching equality prefix before the two cursor keys.
+// Index names are constants from 003_operations, never caller input.
 func (t *tx) Directory(f ports.DirectoryFilter) ([]domain.User, error) {
-	q := accountJoin
 	args := []any{t.app}
+	var q string
 	switch f.Filter {
 	case "":
+		q = accountSelect + "FORCE INDEX (ops_accounts_created_idx)" + accountUsers
 	case "active", "disabled", "deleted", "quarantined":
-		q += " AND o.status=?"
+		q = accountSelect + "FORCE INDEX (ops_accounts_status_idx)" + accountUsers + " AND o.status=?"
 		args = append(args, f.Filter)
 	case "risk":
-		q += " AND o.risk=1"
+		q = accountSelect + "FORCE INDEX (ops_accounts_risk_idx)" + accountUsers + " AND o.risk=1"
 	case "appeal":
-		q += " AND o.appeal=1"
-	case "mfa":
-		q += " AND o.mfa=1"
-	case "no_mfa":
-		q += " AND o.mfa=0"
+		q = accountSelect + "FORCE INDEX (ops_accounts_appeal_idx)" + accountUsers + " AND o.appeal=1"
+	case "mfa", "no_mfa":
+		q = accountSelect + "FORCE INDEX (ops_accounts_mfa_idx)" + accountUsers + " AND o.mfa=?"
+		args = append(args, f.Filter == "mfa")
 	default:
 		return nil, domain.ErrInvalid
 	}
@@ -42,7 +47,7 @@ func (t *tx) Directory(f ports.DirectoryFilter) ([]domain.User, error) {
 	return t.accountRows(q+" ORDER BY o.created_at DESC,o.user_id DESC LIMIT ?", args, f.Limit)
 }
 func (t *tx) ExpiringBans(until int64, after string, now int64, n int) ([]domain.User, error) {
-	q := accountJoin + " AND o.status='disabled' AND o.ban_until>0 AND o.ban_until<=? AND (o.ban_until>? OR (o.ban_until=? AND o.user_id>?)) ORDER BY o.ban_until,o.user_id LIMIT ?"
+	q := accountSelect + accountUsers + " AND o.status='disabled' AND o.ban_until>0 AND o.ban_until<=? AND (o.ban_until>? OR (o.ban_until=? AND o.user_id>?)) ORDER BY o.ban_until,o.user_id LIMIT ?"
 	return t.accountRows(q, []any{t.app, now, until, until, after}, n)
 }
 func (t *tx) accountRows(q string, args []any, n int) ([]domain.User, error) {

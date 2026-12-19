@@ -71,6 +71,7 @@ func (s *Service) Accounts() AccountsService {
 }
 
 type ReportingService struct {
+	batchRows     int
 	manager       appManager
 	deps          clock
 	store         tenantStore
@@ -79,7 +80,7 @@ type ReportingService struct {
 }
 
 func (s *Service) Reporting() ReportingService {
-	return ReportingService{manager: s, deps: s, store: s.Store, policy: accountPolicy{s}, observeReport: s.ObserveReport}
+	return ReportingService{batchRows: ports.MaxReportRowsPerBatch, manager: s, deps: s, store: s.Store, policy: accountPolicy{s}, observeReport: s.ObserveReport}
 }
 
 type organizationTools interface {

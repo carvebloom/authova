@@ -21,11 +21,12 @@ func (s reportStore) App(_ context.Context, _ domain.Scope, _ bool, fn func(port
 
 type reportFixture struct {
 	ports.AppTx
-	work       ports.Work
-	observed   int
-	deferred   int
-	selectedAt time.Time
-	role       string
+	work          ports.Work
+	observed      int
+	expectedLimit int
+	deferred      int
+	selectedAt    time.Time
+	role          string
 }
 
 func (f *reportFixture) App() (domain.App, error)                    { return domain.App{Status: "active"}, nil }
@@ -45,7 +46,11 @@ func (f *reportFixture) SaveWork(w ports.Work) error {
 func (f *reportFixture) Audit(domain.Audit) error { return nil }
 func (f *reportFixture) AccountFacts(after string, from, to int64, limit int) ([]ports.AccountFact, error) {
 	f.observed++
-	if from != 100 || to != 200 || limit != 5001 {
+	want := f.expectedLimit
+	if want == 0 {
+		want = 5001
+	}
+	if from != 100 || to != 200 || limit != want {
 		return nil, domain.ErrInvalid
 	}
 	var out []ports.AccountFact
@@ -53,6 +58,9 @@ func (f *reportFixture) AccountFacts(after string, from, to int64, limit int) ([
 		id := fmt.Sprintf("%06d", i)
 		if after < id {
 			out = append(out, ports.AccountFact{ID: id, Created: 100, MFA: true})
+			if len(out) == limit {
+				break
+			}
 		}
 	}
 	return out, nil
@@ -140,5 +148,27 @@ func TestFailedReportDelaysOnlySelectedRevision(t *testing.T) {
 	cancel()
 	if err := s.Reporting().runBatch(ctx, scope); err == nil || f.deferred != 1 {
 		t.Fatal("cancellation must not schedule a write")
+	}
+}
+
+func TestSmallReportBatchPreservesLookahead(t *testing.T) {
+	scope, _ := domain.AppScope(ID())
+	f := &reportFixture{role: "owner", expectedLimit: 101}
+	service := Service{Store: reportStore{tx: f}}
+	worker := service.Reporting()
+	worker.batchRows = 100
+	w := newJob(domain.Operator{ID: ID()}, domain.WorkExport, domain.Queued, time.Now())
+	w.From, w.LastTime, w.To = 100, 100, 200
+	if err := saveJob(f, scope.ID(), "", "", "", &w); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"000100", "000200"} {
+		if err := worker.ProcessReports(t.Context(), scope); err != nil {
+			t.Fatal(err)
+		}
+		got, err := readJob(f.work)
+		if err != nil || got.State != domain.Queued || got.LastID != want || got.Rows != 100*f.observed {
+			t.Fatalf("unexpected checkpoint after %d batches", f.observed)
+		}
 	}
 }

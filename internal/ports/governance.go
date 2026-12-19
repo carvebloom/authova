@@ -22,6 +22,10 @@ type Work struct {
 	Payload           []byte
 }
 
+// Fetch one extra fact to determine completion without a count query.
+const MaxReportRowsPerBatch = 5000
+const ReportAppPageSize = 50
+
 type AccountFact struct {
 	ID                          string
 	Created                     int64

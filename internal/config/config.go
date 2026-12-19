@@ -37,6 +37,9 @@ type Config struct {
 	Connections           int
 	KDFConcurrency        int
 	HTTPConcurrency       int
+	ReportBatchRows       int
+	ReportWorkers         int
+	ReportPollMS          int
 	Development           bool
 }
 
@@ -120,7 +123,28 @@ func Load() (Config, error) {
 		}
 		c.HTTPConcurrency = v
 	}
-	return c, nil
+	e = c.loadReportBudget()
+	return c, e
+}
+
+// Capacity knobs may only narrow the tested worker envelope.
+func (c *Config) loadReportBudget() error {
+	for _, setting := range []struct {
+		key                 string
+		target              *int
+		fallback, low, high int
+	}{
+		{"REPORT_BATCH_ROWS", &c.ReportBatchRows, 5000, 100, 5000},
+		{"REPORT_WORKERS", &c.ReportWorkers, 2, 1, 2},
+		{"REPORT_POLL_MS", &c.ReportPollMS, 250, 250, 3000},
+	} {
+		v, err := strconv.Atoi(env(setting.key, strconv.Itoa(setting.fallback)))
+		if err != nil || v < setting.low || v > setting.high {
+			return fmt.Errorf("invalid AUTHOVA_%s: expected %d..%d", setting.key, setting.low, setting.high)
+		}
+		*setting.target = v
+	}
+	return nil
 }
 
 func (c Config) validateEndpoints() error {

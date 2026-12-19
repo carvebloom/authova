@@ -53,3 +53,27 @@ func TestDatabaseDefaultDoesNotFallback(t *testing.T) {
 		})
 	}
 }
+
+func TestReportBudget(t *testing.T) {
+	for _, tc := range []struct {
+		rows, workers, poll string
+		want                [3]int
+	}{
+		{"", "", "", [3]int{5000, 2, 250}},
+		{"100", "1", "3000", [3]int{100, 1, 3000}},
+		{"99", "", "", [3]int{}}, {"5001", "", "", [3]int{}}, {"", "0", "", [3]int{}}, {"", "3", "", [3]int{}}, {"", "", "249", [3]int{}}, {"", "", "3001", [3]int{}}, {"", "", "invalid", [3]int{}},
+	} {
+		t.Setenv("AUTHOVA_REPORT_BATCH_ROWS", tc.rows)
+		t.Setenv("AUTHOVA_REPORT_WORKERS", tc.workers)
+		t.Setenv("AUTHOVA_REPORT_POLL_MS", tc.poll)
+		var c Config
+		err := c.loadReportBudget()
+		if tc.want[0] == 0 {
+			if err == nil {
+				t.Fatalf("invalid budget accepted %+v", tc)
+			}
+		} else if err != nil || tc.want != [3]int{c.ReportBatchRows, c.ReportWorkers, c.ReportPollMS} {
+			t.Fatalf("budget %+v: %v", tc, err)
+		}
+	}
+}

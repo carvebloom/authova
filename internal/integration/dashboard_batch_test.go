@@ -48,8 +48,18 @@ func TestDashboardBatch(t *testing.T) {
 func TestSyntheticDirectoryProjection(t *testing.T) {
 	organizationDatabases(t, func(t *testing.T, f *fixture) {
 		count := 501
-		if os.Getenv("AUTHOVA_TEST_DIRECTORY_SCALE") == "100000" {
+		switch os.Getenv("AUTHOVA_TEST_DIRECTORY_SCALE") {
+		case "":
+		case "100000":
 			count = 100000
+		case "1000000":
+			count = 1000000
+		default:
+			t.Fatal("unsupported synthetic directory scale")
+		}
+		load := os.Getenv("AUTHOVA_TEST_DIRECTORY_LOAD")
+		if load != "" && (load != "120s" || count < 100000) {
+			t.Fatal("load requires 120s and at least 100000 synthetic accounts")
 		}
 		ctx := t.Context()
 		app, e := f.service.CreateApp(ctx, f.operatorToken, "Synthetic directory", "bench-"+application.ID())
@@ -70,6 +80,7 @@ func TestSyntheticDirectoryProjection(t *testing.T) {
 		var total int
 		for {
 			var users []domain.User
+			pageStart := time.Now()
 			e = f.store.App(ctx, scope, false, func(tx ports.AppTx) error {
 				var err error
 				users, err = tx.Directory(ports.DirectoryFilter{Limit: 100, Before: stamp, ID: after})
@@ -77,6 +88,13 @@ func TestSyntheticDirectoryProjection(t *testing.T) {
 			})
 			if e != nil {
 				t.Fatal("directory")
+			}
+			midpoint := (count / 200) * 100
+			if total == 0 || total == midpoint || total == (count-1)/100*100 {
+				t.Logf("directory offset=%d rows=%d elapsed=%s", total, len(users), time.Since(pageStart))
+			}
+			if total == midpoint && len(users) == 100 {
+				checkDeepDirectoryPage(t, f, scope, stamp, after, users)
 			}
 			for _, u := range users {
 				if u.AppID != app.ID || (after != "" && (stamp < u.CreatedAt.Unix() || stamp == u.CreatedAt.Unix() && after <= u.ID)) {
@@ -112,11 +130,55 @@ func TestSyntheticDirectoryProjection(t *testing.T) {
 			t.Fatal("summary mismatch")
 		}
 		t.Logf("capacity summary90d=%s", time.Since(start))
-		if os.Getenv("AUTHOVA_TEST_DIRECTORY_LOAD") == "120s" {
-			if count != 100000 {
-				t.Fatal("load requires 100000 synthetic accounts")
-			}
+		if load == "120s" {
 			exerciseDirectoryLoad(t, f, scope, count, 120*time.Second)
 		}
 	})
+}
+
+// Synthetic accounts are all active and have no MFA, risk or appeal.
+// Both directions must agree even when a page splits equal timestamps.
+func checkDeepDirectoryPage(t *testing.T, f *fixture, scope domain.Scope, stamp int64, after string, want []domain.User) {
+	t.Helper()
+	err := f.store.App(t.Context(), scope, false, func(tx ports.AppTx) error {
+		for _, filter := range []string{"active", "no_mfa", "mfa", "risk", "appeal", "disabled", "deleted", "quarantined"} {
+			rows, err := tx.Directory(ports.DirectoryFilter{Filter: filter, Before: stamp, ID: after, Limit: 100})
+			if err != nil {
+				return err
+			}
+			if filter != "active" && filter != "no_mfa" {
+				if len(rows) != 0 {
+					return domain.ErrConflict
+				}
+				continue
+			}
+			if len(rows) != len(want) {
+				return domain.ErrConflict
+			}
+			for i, u := range rows {
+				if u.ID != want[i].ID {
+					return domain.ErrConflict
+				}
+			}
+		}
+		// The ascending checkpoint excludes the last item. Include the previous
+		// page boundary as the final row of the mirrored interval.
+		last := want[len(want)-1]
+		facts, err := tx.AccountFacts(last.ID, last.CreatedAt.Unix(), stamp+1, len(want))
+		if err != nil {
+			return err
+		}
+		if len(facts) != len(want) || facts[len(facts)-1].ID != after {
+			return domain.ErrConflict
+		}
+		for i, u := range want[:len(want)-1] {
+			if facts[len(facts)-2-i].ID != u.ID {
+				return domain.ErrConflict
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("deep directory filters and report cursor: %v", err)
+	}
 }

@@ -186,12 +186,12 @@ func dispatchService(ctx context.Context, command string, c config.Config, store
 	return runRuntime(ctx, command, c, store, service)
 }
 
-func startMaintenance(ctx context.Context, service *application.Service) func() {
+func startMaintenance(ctx context.Context, service *application.Service, schedule application.ReportSchedule) func() {
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() { defer close(done); service.Accounts().RunBanExpiry(runCtx) }()
 	reports := make(chan struct{})
-	go func() { defer close(reports); service.Reporting().RunReports(runCtx) }()
+	go func() { defer close(reports); service.Reporting().RunReports(runCtx, schedule) }()
 	return func() { cancel(); <-done; <-reports }
 }
 
@@ -223,8 +223,13 @@ func runRuntime(ctx context.Context, command string, c config.Config, store *sql
 		slog.Info("transient cleanup", "removed", removed)
 		return e
 	}
+	schedule := application.ReportSchedule{
+		BatchRows:  c.ReportBatchRows,
+		Workers:    c.ReportWorkers,
+		ActivePoll: time.Duration(c.ReportPollMS) * time.Millisecond,
+	}
 	if command == "worker" {
-		stopMaintenance := startMaintenance(ctx, service)
+		stopMaintenance := startMaintenance(ctx, service, schedule)
 		defer stopMaintenance()
 		stopPoll := metrics.PollOutbox(ctx, store.OutboxStats)
 		defer stopPoll()
@@ -283,7 +288,7 @@ func runRuntime(ctx context.Context, command string, c config.Config, store *sql
 	if command == "all" {
 		// Background jobs access the same store. Publish the resource manager
 		// and finish all application wiring before starting either job.
-		stopMaintenance := startMaintenance(ctx, service)
+		stopMaintenance := startMaintenance(ctx, service, schedule)
 		defer stopMaintenance()
 		return supervise(ctx, worker.Run, func(ctx context.Context) error { return runtimehttp.Serve(ctx, server) })
 	}

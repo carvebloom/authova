@@ -126,10 +126,16 @@ func (t *tx) SaveWork(w ports.Work) error {
 	return t.casUpdate("UPDATE operation_work SET state=?,revision=revision+1,payload=?,served_at=? WHERE app_id=? AND id=? AND revision=?", w.State, encrypted, t.store.now().UnixMicro(), t.app, w.ID, w.Revision)
 }
 func (t *tx) AccountFacts(after string, from, to int64, limit int) ([]ports.AccountFact, error) {
-	if limit < 1 || limit > 5001 || to <= from {
+	if limit < 1 || limit > ports.MaxReportRowsPerBatch+1 || to <= from {
 		return nil, domain.ErrInvalid
 	}
-	rows, err := t.rows("SELECT user_id,created_at,status='disabled',mfa,risk,appeal FROM ops_accounts WHERE app_id=? AND created_at>=? AND created_at<? AND (created_at>? OR user_id>?) ORDER BY created_at,user_id LIMIT ?", t.app, from, to, from, after, limit)
+	// Keep both cursor columns in the range, including timestamp ties. An
+	// app-only scan grows with every checkpoint even with a small LIMIT.
+	const facts = `SELECT user_id,created_at,status='disabled',mfa,risk,appeal
+ FROM ops_accounts FORCE INDEX (ops_accounts_created_idx)
+ WHERE app_id=? AND created_at<? AND (created_at>? OR (created_at=? AND user_id>?))
+ ORDER BY created_at,user_id LIMIT ?`
+	rows, err := t.rows(facts, t.app, to, from, from, after, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +158,7 @@ func (t *tx) ActiveReports(now int64) (int, error) {
 }
 
 func (p *platformTx) ReportApps(cursor string, now time.Time) ([]string, error) {
-	rows, e := p.rows("SELECT DISTINCT w.app_id FROM operation_work w JOIN apps a ON a.id=w.app_id WHERE a.status='active' AND w.state='queued' AND w.app_id>? AND w.expires_at>? AND w.served_at<=? ORDER BY w.app_id LIMIT 50", cursor, now.Unix(), now.UnixMicro())
+	rows, e := p.rows("SELECT DISTINCT w.app_id FROM operation_work w JOIN apps a ON a.id=w.app_id WHERE a.status='active' AND w.state='queued' AND w.app_id>? AND w.expires_at>? AND w.served_at<=? ORDER BY w.app_id LIMIT ?", cursor, now.Unix(), now.UnixMicro(), ports.ReportAppPageSize)
 	if e != nil {
 		return nil, e
 	}
