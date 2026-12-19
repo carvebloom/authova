@@ -24,6 +24,14 @@ import (
 // Every destructive query is confined to a new, explicitly test-owned database.
 func outboxFixture(t *testing.T, dialect string) (*Store, string) {
 	t.Helper()
+	s, target := emptyMySQLFixture(t, dialect)
+	if err := s.Migrate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return s, target
+}
+func emptyMySQLFixture(t *testing.T, dialect string) (*Store, string) {
+	t.Helper()
 	ctx := context.Background()
 	dsn := os.Getenv("AUTHOVA_TEST_MIGRATOR_" + strings.ToUpper(dialect) + "_DSN")
 	if dsn == "" {
@@ -61,9 +69,6 @@ func outboxFixture(t *testing.T, dialect string) (*Store, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	if err = s.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	return s, target
 }
 

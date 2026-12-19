@@ -16,14 +16,16 @@ func (t *tx) Audit(a domain.Audit) error {
 	if e != nil {
 		return e
 	}
-	_, e = t.entities().AuditEvent.Create().SetAppID(t.app).SetID(a.ID).SetCreatedAt(a.CreatedAt.Unix()).SetPayload(data).Save(t.ctx)
-	if e != nil {
+	insert := t.entities().AuditEvent.Create().SetAppID(t.app).SetID(a.ID).SetCreatedAt(a.CreatedAt.Unix()).SetPayload(data)
+	if t.app != "" {
+		insert.SetActionKey(t.auditDigest("action", a.Action)).SetActorKey(t.auditDigest("actor", a.ActorID)).SetSubjectKey(t.auditDigest("subject", a.SubjectID))
+	} else {
+		insert.SetActionKey("").SetActorKey("").SetSubjectKey("")
+	}
+	if _, e = insert.Save(t.ctx); e != nil {
 		return classify(e)
 	}
-	if e = t.indexAudit(a); e != nil {
-		return e
-	}
-	return t.projectEvent(a)
+	return t.projectEvent(a, userLogin)
 }
 
 func (t *tx) Audits(after string, n int) ([]domain.Audit, error) {
@@ -94,52 +96,34 @@ func (t *tx) RecentAudits(since int64, n int) ([]domain.Audit, error) {
 func (t *tx) auditDigest(field, value string) string {
 	return t.store.vault.Digest(t.app+":audit:"+field, value)[:36]
 }
-func (t *tx) indexAudit(a domain.Audit) error {
-	if t.app == "" {
-		return nil
-	}
-	return t.exec("INSERT INTO audit_search(app_id,event_id,created_at,action_key,actor_key,subject_key) VALUES(?,?,?,?,?,?)", t.app, a.ID, a.CreatedAt.Unix(), t.auditDigest("action", a.Action), t.auditDigest("actor", a.ActorID), t.auditDigest("subject", a.SubjectID))
-}
-
 func (t *tx) SearchAudit(f ports.AuditFilter) ([]domain.Audit, error) {
-	q := "SELECT a.id,a.created_at,a.payload FROM audit_events a"
+	q := "SELECT id,created_at,payload FROM audit_events WHERE app_id=?"
 	args := []any{t.app}
-	alias := "a."
-	if f.Action != "" || f.Actor != "" || f.Subject != "" {
-		alias = "aidx."
-		q = "SELECT a.id,a.created_at,a.payload FROM audit_search aidx STRAIGHT_JOIN audit_events a ON a.app_id=aidx.app_id AND a.id=aidx.event_id AND a.created_at=aidx.created_at"
-	}
-	q += " WHERE " + alias + "app_id=?"
 	if f.Actor != "" {
-		q += " AND aidx.actor_key=?"
+		q += " AND actor_key=?"
 		args = append(args, t.auditDigest("actor", f.Actor))
 	}
 	if f.Subject != "" {
-		q += " AND aidx.subject_key=?"
+		q += " AND subject_key=?"
 		args = append(args, t.auditDigest("subject", f.Subject))
 	}
 	if f.Action != "" {
-		q += " AND aidx.action_key=?"
+		q += " AND action_key=?"
 		args = append(args, t.auditDigest("action", f.Action))
 	}
 	if f.From != 0 {
-		q += " AND " + alias + "created_at>=?"
+		q += " AND created_at>=?"
 		args = append(args, f.From)
 	}
 	if f.To != 0 {
-		q += " AND " + alias + "created_at<?"
+		q += " AND created_at<?"
 		args = append(args, f.To)
 	}
-	id := "a.id"
-	if alias == "aidx." {
-		id = "aidx.event_id"
-	}
-	stamp := alias + "created_at"
 	if f.ID != "" {
-		q += " AND (" + stamp + "<? OR (" + stamp + "=? AND " + id + "<?))"
+		q += " AND (created_at<? OR (created_at=? AND id<?))"
 		args = append(args, f.Before, f.Before, f.ID)
 	}
-	q += " ORDER BY " + stamp + " DESC," + id + " DESC LIMIT 21"
+	q += " ORDER BY created_at DESC,id DESC LIMIT 21"
 	rows, err := t.rows(q, args...)
 	if err != nil {
 		return nil, err

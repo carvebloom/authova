@@ -214,6 +214,18 @@ func init() {
 	auditeventDescAppID := auditeventFields[1].Descriptor()
 	// auditevent.AppIDValidator is a validator for the "app_id" field. It is called by the builders before save.
 	auditevent.AppIDValidator = auditeventDescAppID.Validators[0].(func(string) error)
+	// auditeventDescActionKey is the schema descriptor for action_key field.
+	auditeventDescActionKey := auditeventFields[4].Descriptor()
+	// auditevent.ActionKeyValidator is a validator for the "action_key" field. It is called by the builders before save.
+	auditevent.ActionKeyValidator = auditeventDescActionKey.Validators[0].(func(string) error)
+	// auditeventDescActorKey is the schema descriptor for actor_key field.
+	auditeventDescActorKey := auditeventFields[5].Descriptor()
+	// auditevent.ActorKeyValidator is a validator for the "actor_key" field. It is called by the builders before save.
+	auditevent.ActorKeyValidator = auditeventDescActorKey.Validators[0].(func(string) error)
+	// auditeventDescSubjectKey is the schema descriptor for subject_key field.
+	auditeventDescSubjectKey := auditeventFields[6].Descriptor()
+	// auditevent.SubjectKeyValidator is a validator for the "subject_key" field. It is called by the builders before save.
+	auditevent.SubjectKeyValidator = auditeventDescSubjectKey.Validators[0].(func(string) error)
 	// auditeventDescID is the schema descriptor for id field.
 	auditeventDescID := auditeventFields[0].Descriptor()
 	// auditevent.IDValidator is a validator for the "id" field. It is called by the builders before save.

@@ -57,6 +57,11 @@ func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 	if e != nil {
 		return e
 	}
+	// The fold retires legacy tables. A plain bootstrap or restart must
+	// never trigger a destructive upgrade of a versioned database.
+	if expectedFrom == 0 && version > 0 && version < schemaVersion {
+		return errors.New("existing schema requires a guarded migration with exact source and target versions")
+	}
 	names, e := migrationcatalog.Names(s.dialect)
 	if e != nil {
 		return e
@@ -105,6 +110,11 @@ func (s *Store) migrate(ctx context.Context, expectedFrom int) (result error) {
 				return e
 			}
 			continue
+		}
+		if name == "006_fold_indexes.sql" {
+			if e = verifyFoldSource(ctx, c); e != nil {
+				return e
+			}
 		}
 		if _, e = c.ExecContext(ctx, "UPDATE authova_schema SET dirty=1 WHERE singleton=1"); e != nil {
 			return e

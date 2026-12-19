@@ -52,6 +52,36 @@ func (_c *UserCreate) SetPayload(v []byte) *UserCreate {
 	return _c
 }
 
+// SetMfa sets the "mfa" field.
+func (_c *UserCreate) SetMfa(v int8) *UserCreate {
+	_c.mutation.SetMfa(v)
+	return _c
+}
+
+// SetRisk sets the "risk" field.
+func (_c *UserCreate) SetRisk(v int8) *UserCreate {
+	_c.mutation.SetRisk(v)
+	return _c
+}
+
+// SetAppeal sets the "appeal" field.
+func (_c *UserCreate) SetAppeal(v int8) *UserCreate {
+	_c.mutation.SetAppeal(v)
+	return _c
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (_c *UserCreate) SetBanUntil(v int64) *UserCreate {
+	_c.mutation.SetBanUntil(v)
+	return _c
+}
+
+// SetLastLogin sets the "last_login" field.
+func (_c *UserCreate) SetLastLogin(v int64) *UserCreate {
+	_c.mutation.SetLastLogin(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *UserCreate) SetID(v string) *UserCreate {
 	_c.mutation.SetID(v)
@@ -117,6 +147,36 @@ func (_c *UserCreate) check() error {
 	if _, ok := _c.mutation.Payload(); !ok {
 		return &ValidationError{Name: "payload", err: errors.New(`ent: missing required field "User.payload"`)}
 	}
+	switch _c.driver.Dialect() {
+	case dialect.Postgres, dialect.SQLite:
+		if _, ok := _c.mutation.Mfa(); !ok {
+			return &ValidationError{Name: "mfa", err: errors.New(`ent: missing required field "User.mfa"`)}
+		}
+	}
+	switch _c.driver.Dialect() {
+	case dialect.Postgres, dialect.SQLite:
+		if _, ok := _c.mutation.Risk(); !ok {
+			return &ValidationError{Name: "risk", err: errors.New(`ent: missing required field "User.risk"`)}
+		}
+	}
+	switch _c.driver.Dialect() {
+	case dialect.Postgres, dialect.SQLite:
+		if _, ok := _c.mutation.Appeal(); !ok {
+			return &ValidationError{Name: "appeal", err: errors.New(`ent: missing required field "User.appeal"`)}
+		}
+	}
+	switch _c.driver.Dialect() {
+	case dialect.Postgres, dialect.SQLite:
+		if _, ok := _c.mutation.BanUntil(); !ok {
+			return &ValidationError{Name: "ban_until", err: errors.New(`ent: missing required field "User.ban_until"`)}
+		}
+	}
+	switch _c.driver.Dialect() {
+	case dialect.Postgres, dialect.SQLite:
+		if _, ok := _c.mutation.LastLogin(); !ok {
+			return &ValidationError{Name: "last_login", err: errors.New(`ent: missing required field "User.last_login"`)}
+		}
+	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := user.IDValidator(v); err != nil {
 			return &ValidationError{Name: "id", err: fmt.Errorf(`ent: validator failed for field "User.id": %w`, err)}
@@ -177,6 +237,26 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Payload(); ok {
 		_spec.SetField(user.FieldPayload, field.TypeBytes, value)
 		_node.Payload = value
+	}
+	if value, ok := _c.mutation.Mfa(); ok {
+		_spec.SetField(user.FieldMfa, field.TypeInt8, value)
+		_node.Mfa = value
+	}
+	if value, ok := _c.mutation.Risk(); ok {
+		_spec.SetField(user.FieldRisk, field.TypeInt8, value)
+		_node.Risk = value
+	}
+	if value, ok := _c.mutation.Appeal(); ok {
+		_spec.SetField(user.FieldAppeal, field.TypeInt8, value)
+		_node.Appeal = value
+	}
+	if value, ok := _c.mutation.BanUntil(); ok {
+		_spec.SetField(user.FieldBanUntil, field.TypeInt64, value)
+		_node.BanUntil = value
+	}
+	if value, ok := _c.mutation.LastLogin(); ok {
+		_spec.SetField(user.FieldLastLogin, field.TypeInt64, value)
+		_node.LastLogin = value
 	}
 	return _node, _spec
 }
@@ -299,6 +379,96 @@ func (u *UserUpsert) SetPayload(v []byte) *UserUpsert {
 // UpdatePayload sets the "payload" field to the value that was provided on create.
 func (u *UserUpsert) UpdatePayload() *UserUpsert {
 	u.SetExcluded(user.FieldPayload)
+	return u
+}
+
+// SetMfa sets the "mfa" field.
+func (u *UserUpsert) SetMfa(v int8) *UserUpsert {
+	u.Set(user.FieldMfa, v)
+	return u
+}
+
+// UpdateMfa sets the "mfa" field to the value that was provided on create.
+func (u *UserUpsert) UpdateMfa() *UserUpsert {
+	u.SetExcluded(user.FieldMfa)
+	return u
+}
+
+// AddMfa adds v to the "mfa" field.
+func (u *UserUpsert) AddMfa(v int8) *UserUpsert {
+	u.Add(user.FieldMfa, v)
+	return u
+}
+
+// SetRisk sets the "risk" field.
+func (u *UserUpsert) SetRisk(v int8) *UserUpsert {
+	u.Set(user.FieldRisk, v)
+	return u
+}
+
+// UpdateRisk sets the "risk" field to the value that was provided on create.
+func (u *UserUpsert) UpdateRisk() *UserUpsert {
+	u.SetExcluded(user.FieldRisk)
+	return u
+}
+
+// AddRisk adds v to the "risk" field.
+func (u *UserUpsert) AddRisk(v int8) *UserUpsert {
+	u.Add(user.FieldRisk, v)
+	return u
+}
+
+// SetAppeal sets the "appeal" field.
+func (u *UserUpsert) SetAppeal(v int8) *UserUpsert {
+	u.Set(user.FieldAppeal, v)
+	return u
+}
+
+// UpdateAppeal sets the "appeal" field to the value that was provided on create.
+func (u *UserUpsert) UpdateAppeal() *UserUpsert {
+	u.SetExcluded(user.FieldAppeal)
+	return u
+}
+
+// AddAppeal adds v to the "appeal" field.
+func (u *UserUpsert) AddAppeal(v int8) *UserUpsert {
+	u.Add(user.FieldAppeal, v)
+	return u
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (u *UserUpsert) SetBanUntil(v int64) *UserUpsert {
+	u.Set(user.FieldBanUntil, v)
+	return u
+}
+
+// UpdateBanUntil sets the "ban_until" field to the value that was provided on create.
+func (u *UserUpsert) UpdateBanUntil() *UserUpsert {
+	u.SetExcluded(user.FieldBanUntil)
+	return u
+}
+
+// AddBanUntil adds v to the "ban_until" field.
+func (u *UserUpsert) AddBanUntil(v int64) *UserUpsert {
+	u.Add(user.FieldBanUntil, v)
+	return u
+}
+
+// SetLastLogin sets the "last_login" field.
+func (u *UserUpsert) SetLastLogin(v int64) *UserUpsert {
+	u.Set(user.FieldLastLogin, v)
+	return u
+}
+
+// UpdateLastLogin sets the "last_login" field to the value that was provided on create.
+func (u *UserUpsert) UpdateLastLogin() *UserUpsert {
+	u.SetExcluded(user.FieldLastLogin)
+	return u
+}
+
+// AddLastLogin adds v to the "last_login" field.
+func (u *UserUpsert) AddLastLogin(v int64) *UserUpsert {
+	u.Add(user.FieldLastLogin, v)
 	return u
 }
 
@@ -431,6 +601,111 @@ func (u *UserUpsertOne) SetPayload(v []byte) *UserUpsertOne {
 func (u *UserUpsertOne) UpdatePayload() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdatePayload()
+	})
+}
+
+// SetMfa sets the "mfa" field.
+func (u *UserUpsertOne) SetMfa(v int8) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetMfa(v)
+	})
+}
+
+// AddMfa adds v to the "mfa" field.
+func (u *UserUpsertOne) AddMfa(v int8) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddMfa(v)
+	})
+}
+
+// UpdateMfa sets the "mfa" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateMfa() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateMfa()
+	})
+}
+
+// SetRisk sets the "risk" field.
+func (u *UserUpsertOne) SetRisk(v int8) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetRisk(v)
+	})
+}
+
+// AddRisk adds v to the "risk" field.
+func (u *UserUpsertOne) AddRisk(v int8) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddRisk(v)
+	})
+}
+
+// UpdateRisk sets the "risk" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateRisk() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateRisk()
+	})
+}
+
+// SetAppeal sets the "appeal" field.
+func (u *UserUpsertOne) SetAppeal(v int8) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetAppeal(v)
+	})
+}
+
+// AddAppeal adds v to the "appeal" field.
+func (u *UserUpsertOne) AddAppeal(v int8) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddAppeal(v)
+	})
+}
+
+// UpdateAppeal sets the "appeal" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateAppeal() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateAppeal()
+	})
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (u *UserUpsertOne) SetBanUntil(v int64) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBanUntil(v)
+	})
+}
+
+// AddBanUntil adds v to the "ban_until" field.
+func (u *UserUpsertOne) AddBanUntil(v int64) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddBanUntil(v)
+	})
+}
+
+// UpdateBanUntil sets the "ban_until" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateBanUntil() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBanUntil()
+	})
+}
+
+// SetLastLogin sets the "last_login" field.
+func (u *UserUpsertOne) SetLastLogin(v int64) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetLastLogin(v)
+	})
+}
+
+// AddLastLogin adds v to the "last_login" field.
+func (u *UserUpsertOne) AddLastLogin(v int64) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddLastLogin(v)
+	})
+}
+
+// UpdateLastLogin sets the "last_login" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateLastLogin() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateLastLogin()
 	})
 }
 
@@ -729,6 +1004,111 @@ func (u *UserUpsertBulk) SetPayload(v []byte) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdatePayload() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdatePayload()
+	})
+}
+
+// SetMfa sets the "mfa" field.
+func (u *UserUpsertBulk) SetMfa(v int8) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetMfa(v)
+	})
+}
+
+// AddMfa adds v to the "mfa" field.
+func (u *UserUpsertBulk) AddMfa(v int8) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddMfa(v)
+	})
+}
+
+// UpdateMfa sets the "mfa" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateMfa() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateMfa()
+	})
+}
+
+// SetRisk sets the "risk" field.
+func (u *UserUpsertBulk) SetRisk(v int8) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetRisk(v)
+	})
+}
+
+// AddRisk adds v to the "risk" field.
+func (u *UserUpsertBulk) AddRisk(v int8) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddRisk(v)
+	})
+}
+
+// UpdateRisk sets the "risk" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateRisk() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateRisk()
+	})
+}
+
+// SetAppeal sets the "appeal" field.
+func (u *UserUpsertBulk) SetAppeal(v int8) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetAppeal(v)
+	})
+}
+
+// AddAppeal adds v to the "appeal" field.
+func (u *UserUpsertBulk) AddAppeal(v int8) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddAppeal(v)
+	})
+}
+
+// UpdateAppeal sets the "appeal" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateAppeal() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateAppeal()
+	})
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (u *UserUpsertBulk) SetBanUntil(v int64) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBanUntil(v)
+	})
+}
+
+// AddBanUntil adds v to the "ban_until" field.
+func (u *UserUpsertBulk) AddBanUntil(v int64) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddBanUntil(v)
+	})
+}
+
+// UpdateBanUntil sets the "ban_until" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateBanUntil() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBanUntil()
+	})
+}
+
+// SetLastLogin sets the "last_login" field.
+func (u *UserUpsertBulk) SetLastLogin(v int64) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetLastLogin(v)
+	})
+}
+
+// AddLastLogin adds v to the "last_login" field.
+func (u *UserUpsertBulk) AddLastLogin(v int64) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddLastLogin(v)
+	})
+}
+
+// UpdateLastLogin sets the "last_login" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateLastLogin() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateLastLogin()
 	})
 }
 

@@ -61,7 +61,7 @@ ent-check:
 schema-plan:
 	go build -trimpath -o bin/schema-plan ./cmd/schema-plan
 schema-plan-test:
-	python3 scripts/migration/quality.py --evidence .migration/schema-plan-gates --test-run '^Test(Atlas|EntPhysicalMapping|VersionCatalog|Maintenance|Migration)'
+	python3 scripts/migration/quality.py --evidence .migration/schema-plan-gates --test-run '^Test(Atlas|EntPhysicalMapping|VersionCatalog|Maintenance|Migration|FoldIndexesUpgrade|GuardedMigration)'
 
 .PHONY: migration-upgrade-test
 migration-upgrade-test: build

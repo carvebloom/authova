@@ -124,10 +124,10 @@ func (t *tx) AccountFacts(after string, from, to int64, limit int) ([]ports.Acco
 	}
 	// Keep both cursor columns in the range, including timestamp ties. An
 	// app-only scan grows with every checkpoint even with a small LIMIT.
-	const facts = `SELECT user_id,created_at,status='disabled',mfa,risk,appeal
- FROM ops_accounts FORCE INDEX (ops_accounts_created_idx)
- WHERE app_id=? AND created_at<? AND (created_at>? OR (created_at=? AND user_id>?))
- ORDER BY created_at,user_id LIMIT ?`
+	const facts = `SELECT id,created_at,status='disabled',mfa,risk,appeal
+ FROM users FORCE INDEX (users_created_idx)
+ WHERE app_id=? AND created_at<? AND (created_at>? OR (created_at=? AND id>?))
+ ORDER BY created_at,id LIMIT ?`
 	rows, err := t.rows(facts, t.app, to, from, from, after, limit)
 	if err != nil {
 		return nil, err

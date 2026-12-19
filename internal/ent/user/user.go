@@ -21,6 +21,16 @@ const (
 	FieldCreatedAt = "created_at"
 	// FieldPayload holds the string denoting the payload field in the database.
 	FieldPayload = "payload"
+	// FieldMfa holds the string denoting the mfa field in the database.
+	FieldMfa = "mfa"
+	// FieldRisk holds the string denoting the risk field in the database.
+	FieldRisk = "risk"
+	// FieldAppeal holds the string denoting the appeal field in the database.
+	FieldAppeal = "appeal"
+	// FieldBanUntil holds the string denoting the ban_until field in the database.
+	FieldBanUntil = "ban_until"
+	// FieldLastLogin holds the string denoting the last_login field in the database.
+	FieldLastLogin = "last_login"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 )
@@ -33,6 +43,11 @@ var Columns = []string{
 	FieldSessionEpoch,
 	FieldCreatedAt,
 	FieldPayload,
+	FieldMfa,
+	FieldRisk,
+	FieldAppeal,
+	FieldBanUntil,
+	FieldLastLogin,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -80,4 +95,29 @@ func BySessionEpoch(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByMfa orders the results by the mfa field.
+func ByMfa(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMfa, opts...).ToFunc()
+}
+
+// ByRisk orders the results by the risk field.
+func ByRisk(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRisk, opts...).ToFunc()
+}
+
+// ByAppeal orders the results by the appeal field.
+func ByAppeal(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAppeal, opts...).ToFunc()
+}
+
+// ByBanUntil orders the results by the ban_until field.
+func ByBanUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBanUntil, opts...).ToFunc()
+}
+
+// ByLastLogin orders the results by the last_login field.
+func ByLastLogin(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLastLogin, opts...).ToFunc()
 }

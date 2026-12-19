@@ -68,6 +68,48 @@ func (_u *AuditEventUpdate) SetPayload(v []byte) *AuditEventUpdate {
 	return _u
 }
 
+// SetActionKey sets the "action_key" field.
+func (_u *AuditEventUpdate) SetActionKey(v string) *AuditEventUpdate {
+	_u.mutation.SetActionKey(v)
+	return _u
+}
+
+// SetNillableActionKey sets the "action_key" field if the given value is not nil.
+func (_u *AuditEventUpdate) SetNillableActionKey(v *string) *AuditEventUpdate {
+	if v != nil {
+		_u.SetActionKey(*v)
+	}
+	return _u
+}
+
+// SetActorKey sets the "actor_key" field.
+func (_u *AuditEventUpdate) SetActorKey(v string) *AuditEventUpdate {
+	_u.mutation.SetActorKey(v)
+	return _u
+}
+
+// SetNillableActorKey sets the "actor_key" field if the given value is not nil.
+func (_u *AuditEventUpdate) SetNillableActorKey(v *string) *AuditEventUpdate {
+	if v != nil {
+		_u.SetActorKey(*v)
+	}
+	return _u
+}
+
+// SetSubjectKey sets the "subject_key" field.
+func (_u *AuditEventUpdate) SetSubjectKey(v string) *AuditEventUpdate {
+	_u.mutation.SetSubjectKey(v)
+	return _u
+}
+
+// SetNillableSubjectKey sets the "subject_key" field if the given value is not nil.
+func (_u *AuditEventUpdate) SetNillableSubjectKey(v *string) *AuditEventUpdate {
+	if v != nil {
+		_u.SetSubjectKey(*v)
+	}
+	return _u
+}
+
 // Mutation returns the AuditEventMutation object of the builder.
 func (_u *AuditEventUpdate) Mutation() *AuditEventMutation {
 	return _u.mutation
@@ -107,6 +149,21 @@ func (_u *AuditEventUpdate) check() error {
 			return &ValidationError{Name: "app_id", err: fmt.Errorf(`ent: validator failed for field "AuditEvent.app_id": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ActionKey(); ok {
+		if err := auditevent.ActionKeyValidator(v); err != nil {
+			return &ValidationError{Name: "action_key", err: fmt.Errorf(`ent: validator failed for field "AuditEvent.action_key": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ActorKey(); ok {
+		if err := auditevent.ActorKeyValidator(v); err != nil {
+			return &ValidationError{Name: "actor_key", err: fmt.Errorf(`ent: validator failed for field "AuditEvent.actor_key": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.SubjectKey(); ok {
+		if err := auditevent.SubjectKeyValidator(v); err != nil {
+			return &ValidationError{Name: "subject_key", err: fmt.Errorf(`ent: validator failed for field "AuditEvent.subject_key": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -133,6 +190,15 @@ func (_u *AuditEventUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if value, ok := _u.mutation.Payload(); ok {
 		_spec.SetField(auditevent.FieldPayload, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.ActionKey(); ok {
+		_spec.SetField(auditevent.FieldActionKey, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ActorKey(); ok {
+		_spec.SetField(auditevent.FieldActorKey, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SubjectKey(); ok {
+		_spec.SetField(auditevent.FieldSubjectKey, field.TypeString, value)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -195,6 +261,48 @@ func (_u *AuditEventUpdateOne) SetPayload(v []byte) *AuditEventUpdateOne {
 	return _u
 }
 
+// SetActionKey sets the "action_key" field.
+func (_u *AuditEventUpdateOne) SetActionKey(v string) *AuditEventUpdateOne {
+	_u.mutation.SetActionKey(v)
+	return _u
+}
+
+// SetNillableActionKey sets the "action_key" field if the given value is not nil.
+func (_u *AuditEventUpdateOne) SetNillableActionKey(v *string) *AuditEventUpdateOne {
+	if v != nil {
+		_u.SetActionKey(*v)
+	}
+	return _u
+}
+
+// SetActorKey sets the "actor_key" field.
+func (_u *AuditEventUpdateOne) SetActorKey(v string) *AuditEventUpdateOne {
+	_u.mutation.SetActorKey(v)
+	return _u
+}
+
+// SetNillableActorKey sets the "actor_key" field if the given value is not nil.
+func (_u *AuditEventUpdateOne) SetNillableActorKey(v *string) *AuditEventUpdateOne {
+	if v != nil {
+		_u.SetActorKey(*v)
+	}
+	return _u
+}
+
+// SetSubjectKey sets the "subject_key" field.
+func (_u *AuditEventUpdateOne) SetSubjectKey(v string) *AuditEventUpdateOne {
+	_u.mutation.SetSubjectKey(v)
+	return _u
+}
+
+// SetNillableSubjectKey sets the "subject_key" field if the given value is not nil.
+func (_u *AuditEventUpdateOne) SetNillableSubjectKey(v *string) *AuditEventUpdateOne {
+	if v != nil {
+		_u.SetSubjectKey(*v)
+	}
+	return _u
+}
+
 // Mutation returns the AuditEventMutation object of the builder.
 func (_u *AuditEventUpdateOne) Mutation() *AuditEventMutation {
 	return _u.mutation
@@ -247,6 +355,21 @@ func (_u *AuditEventUpdateOne) check() error {
 			return &ValidationError{Name: "app_id", err: fmt.Errorf(`ent: validator failed for field "AuditEvent.app_id": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ActionKey(); ok {
+		if err := auditevent.ActionKeyValidator(v); err != nil {
+			return &ValidationError{Name: "action_key", err: fmt.Errorf(`ent: validator failed for field "AuditEvent.action_key": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ActorKey(); ok {
+		if err := auditevent.ActorKeyValidator(v); err != nil {
+			return &ValidationError{Name: "actor_key", err: fmt.Errorf(`ent: validator failed for field "AuditEvent.actor_key": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.SubjectKey(); ok {
+		if err := auditevent.SubjectKeyValidator(v); err != nil {
+			return &ValidationError{Name: "subject_key", err: fmt.Errorf(`ent: validator failed for field "AuditEvent.subject_key": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -290,6 +413,15 @@ func (_u *AuditEventUpdateOne) sqlSave(ctx context.Context) (_node *AuditEvent, 
 	}
 	if value, ok := _u.mutation.Payload(); ok {
 		_spec.SetField(auditevent.FieldPayload, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.ActionKey(); ok {
+		_spec.SetField(auditevent.FieldActionKey, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ActorKey(); ok {
+		_spec.SetField(auditevent.FieldActorKey, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SubjectKey(); ok {
+		_spec.SetField(auditevent.FieldSubjectKey, field.TypeString, value)
 	}
 	_node = &AuditEvent{config: _u.config}
 	_spec.Assign = _node.assignValues

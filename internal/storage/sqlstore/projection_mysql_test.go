@@ -60,13 +60,14 @@ func TestTransactionalProjections(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifyDailyActivity(t, s, at, next)
-	checkProjectionBackfill(t, s)
-	verifyDailyActivity(t, s, at, next)
+
 	for _, drift := range []struct {
 		statement string
 		check     func(*tx) error
 		want      string
 	}{
+		{"UPDATE audit_events SET actor_key='' WHERE app_id='a' AND id='login0'", (*tx).checkAuditSearch, "audit index mismatch"},
+		{"UPDATE users SET risk=1 WHERE app_id='a'", (*tx).checkAccounts, "account projection mismatch"},
 		{"UPDATE users SET status='disabled' WHERE app_id='a'", (*tx).checkAccounts, "account projection mismatch"},
 		{"UPDATE ops_events SET kind=0 WHERE app_id='a' AND event_id='login0'", (*tx).checkAuditSearch, "user event index mismatch"},
 		{"DELETE FROM ops_events WHERE app_id='a' AND event_id='login0' LIMIT 1", (*tx).checkAuditSearch, "user event index incomplete"},
@@ -116,13 +117,13 @@ func TestProjectionWriteBudget(t *testing.T) {
 		if err := x.CreateUser(domain.User{ID: "u", AppID: "a", Status: "active", CreatedAt: at}, "email", "digest"); err != nil {
 			return err
 		}
-		if err := count("create user", 4); err != nil {
+		if err := count("create user", 3); err != nil {
 			return err
 		}
 		for _, step := range []struct {
 			action string
 			limit  int
-		}{{"session.create", 5}, {"session.logout", 3}} {
+		}{{"session.create", 4}, {"session.logout", 2}} {
 			if err := x.Audit(domain.Audit{ID: step.action, AppID: "a", ActorID: "u", SubjectID: "s", Action: step.action, CreatedAt: at}); err != nil {
 				return err
 			}
@@ -163,27 +164,5 @@ func verifyDailyActivity(t *testing.T, s *Store, at, next time.Time) {
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-}
-
-// Only this newly created schema has a complete synthetic history. A production
-// database may already have purged audit rows and cannot use this reset.
-func checkProjectionBackfill(t *testing.T, s *Store) {
-	t.Helper()
-	ctx := t.Context()
-	conn, err := s.db.Conn(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	for _, table := range []string{"ops_events", "ops_activity", "ops_counts", "ops_accounts", "audit_search"} {
-		if _, err := conn.ExecContext(ctx, "DELETE FROM "+table+" WHERE app_id='a'"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, migration := range []string{"003_operations.sql", "004_governance.sql"} {
-		if err := s.backfillOperations(ctx, conn, migration); err != nil {
-			t.Fatal(err)
-		}
 	}
 }

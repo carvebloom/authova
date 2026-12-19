@@ -103,6 +103,111 @@ func (_u *UserUpdate) SetPayload(v []byte) *UserUpdate {
 	return _u
 }
 
+// SetMfa sets the "mfa" field.
+func (_u *UserUpdate) SetMfa(v int8) *UserUpdate {
+	_u.mutation.ResetMfa()
+	_u.mutation.SetMfa(v)
+	return _u
+}
+
+// SetNillableMfa sets the "mfa" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableMfa(v *int8) *UserUpdate {
+	if v != nil {
+		_u.SetMfa(*v)
+	}
+	return _u
+}
+
+// AddMfa adds value to the "mfa" field.
+func (_u *UserUpdate) AddMfa(v int8) *UserUpdate {
+	_u.mutation.AddMfa(v)
+	return _u
+}
+
+// SetRisk sets the "risk" field.
+func (_u *UserUpdate) SetRisk(v int8) *UserUpdate {
+	_u.mutation.ResetRisk()
+	_u.mutation.SetRisk(v)
+	return _u
+}
+
+// SetNillableRisk sets the "risk" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableRisk(v *int8) *UserUpdate {
+	if v != nil {
+		_u.SetRisk(*v)
+	}
+	return _u
+}
+
+// AddRisk adds value to the "risk" field.
+func (_u *UserUpdate) AddRisk(v int8) *UserUpdate {
+	_u.mutation.AddRisk(v)
+	return _u
+}
+
+// SetAppeal sets the "appeal" field.
+func (_u *UserUpdate) SetAppeal(v int8) *UserUpdate {
+	_u.mutation.ResetAppeal()
+	_u.mutation.SetAppeal(v)
+	return _u
+}
+
+// SetNillableAppeal sets the "appeal" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableAppeal(v *int8) *UserUpdate {
+	if v != nil {
+		_u.SetAppeal(*v)
+	}
+	return _u
+}
+
+// AddAppeal adds value to the "appeal" field.
+func (_u *UserUpdate) AddAppeal(v int8) *UserUpdate {
+	_u.mutation.AddAppeal(v)
+	return _u
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (_u *UserUpdate) SetBanUntil(v int64) *UserUpdate {
+	_u.mutation.ResetBanUntil()
+	_u.mutation.SetBanUntil(v)
+	return _u
+}
+
+// SetNillableBanUntil sets the "ban_until" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableBanUntil(v *int64) *UserUpdate {
+	if v != nil {
+		_u.SetBanUntil(*v)
+	}
+	return _u
+}
+
+// AddBanUntil adds value to the "ban_until" field.
+func (_u *UserUpdate) AddBanUntil(v int64) *UserUpdate {
+	_u.mutation.AddBanUntil(v)
+	return _u
+}
+
+// SetLastLogin sets the "last_login" field.
+func (_u *UserUpdate) SetLastLogin(v int64) *UserUpdate {
+	_u.mutation.ResetLastLogin()
+	_u.mutation.SetLastLogin(v)
+	return _u
+}
+
+// SetNillableLastLogin sets the "last_login" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableLastLogin(v *int64) *UserUpdate {
+	if v != nil {
+		_u.SetLastLogin(*v)
+	}
+	return _u
+}
+
+// AddLastLogin adds value to the "last_login" field.
+func (_u *UserUpdate) AddLastLogin(v int64) *UserUpdate {
+	_u.mutation.AddLastLogin(v)
+	return _u
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdate) Mutation() *UserMutation {
 	return _u.mutation
@@ -182,6 +287,36 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Payload(); ok {
 		_spec.SetField(user.FieldPayload, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.Mfa(); ok {
+		_spec.SetField(user.FieldMfa, field.TypeInt8, value)
+	}
+	if value, ok := _u.mutation.AddedMfa(); ok {
+		_spec.AddField(user.FieldMfa, field.TypeInt8, value)
+	}
+	if value, ok := _u.mutation.Risk(); ok {
+		_spec.SetField(user.FieldRisk, field.TypeInt8, value)
+	}
+	if value, ok := _u.mutation.AddedRisk(); ok {
+		_spec.AddField(user.FieldRisk, field.TypeInt8, value)
+	}
+	if value, ok := _u.mutation.Appeal(); ok {
+		_spec.SetField(user.FieldAppeal, field.TypeInt8, value)
+	}
+	if value, ok := _u.mutation.AddedAppeal(); ok {
+		_spec.AddField(user.FieldAppeal, field.TypeInt8, value)
+	}
+	if value, ok := _u.mutation.BanUntil(); ok {
+		_spec.SetField(user.FieldBanUntil, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedBanUntil(); ok {
+		_spec.AddField(user.FieldBanUntil, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.LastLogin(); ok {
+		_spec.SetField(user.FieldLastLogin, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedLastLogin(); ok {
+		_spec.AddField(user.FieldLastLogin, field.TypeInt64, value)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -276,6 +411,111 @@ func (_u *UserUpdateOne) AddCreatedAt(v int64) *UserUpdateOne {
 // SetPayload sets the "payload" field.
 func (_u *UserUpdateOne) SetPayload(v []byte) *UserUpdateOne {
 	_u.mutation.SetPayload(v)
+	return _u
+}
+
+// SetMfa sets the "mfa" field.
+func (_u *UserUpdateOne) SetMfa(v int8) *UserUpdateOne {
+	_u.mutation.ResetMfa()
+	_u.mutation.SetMfa(v)
+	return _u
+}
+
+// SetNillableMfa sets the "mfa" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableMfa(v *int8) *UserUpdateOne {
+	if v != nil {
+		_u.SetMfa(*v)
+	}
+	return _u
+}
+
+// AddMfa adds value to the "mfa" field.
+func (_u *UserUpdateOne) AddMfa(v int8) *UserUpdateOne {
+	_u.mutation.AddMfa(v)
+	return _u
+}
+
+// SetRisk sets the "risk" field.
+func (_u *UserUpdateOne) SetRisk(v int8) *UserUpdateOne {
+	_u.mutation.ResetRisk()
+	_u.mutation.SetRisk(v)
+	return _u
+}
+
+// SetNillableRisk sets the "risk" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableRisk(v *int8) *UserUpdateOne {
+	if v != nil {
+		_u.SetRisk(*v)
+	}
+	return _u
+}
+
+// AddRisk adds value to the "risk" field.
+func (_u *UserUpdateOne) AddRisk(v int8) *UserUpdateOne {
+	_u.mutation.AddRisk(v)
+	return _u
+}
+
+// SetAppeal sets the "appeal" field.
+func (_u *UserUpdateOne) SetAppeal(v int8) *UserUpdateOne {
+	_u.mutation.ResetAppeal()
+	_u.mutation.SetAppeal(v)
+	return _u
+}
+
+// SetNillableAppeal sets the "appeal" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableAppeal(v *int8) *UserUpdateOne {
+	if v != nil {
+		_u.SetAppeal(*v)
+	}
+	return _u
+}
+
+// AddAppeal adds value to the "appeal" field.
+func (_u *UserUpdateOne) AddAppeal(v int8) *UserUpdateOne {
+	_u.mutation.AddAppeal(v)
+	return _u
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (_u *UserUpdateOne) SetBanUntil(v int64) *UserUpdateOne {
+	_u.mutation.ResetBanUntil()
+	_u.mutation.SetBanUntil(v)
+	return _u
+}
+
+// SetNillableBanUntil sets the "ban_until" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableBanUntil(v *int64) *UserUpdateOne {
+	if v != nil {
+		_u.SetBanUntil(*v)
+	}
+	return _u
+}
+
+// AddBanUntil adds value to the "ban_until" field.
+func (_u *UserUpdateOne) AddBanUntil(v int64) *UserUpdateOne {
+	_u.mutation.AddBanUntil(v)
+	return _u
+}
+
+// SetLastLogin sets the "last_login" field.
+func (_u *UserUpdateOne) SetLastLogin(v int64) *UserUpdateOne {
+	_u.mutation.ResetLastLogin()
+	_u.mutation.SetLastLogin(v)
+	return _u
+}
+
+// SetNillableLastLogin sets the "last_login" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableLastLogin(v *int64) *UserUpdateOne {
+	if v != nil {
+		_u.SetLastLogin(*v)
+	}
+	return _u
+}
+
+// AddLastLogin adds value to the "last_login" field.
+func (_u *UserUpdateOne) AddLastLogin(v int64) *UserUpdateOne {
+	_u.mutation.AddLastLogin(v)
 	return _u
 }
 
@@ -388,6 +628,36 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.Payload(); ok {
 		_spec.SetField(user.FieldPayload, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.Mfa(); ok {
+		_spec.SetField(user.FieldMfa, field.TypeInt8, value)
+	}
+	if value, ok := _u.mutation.AddedMfa(); ok {
+		_spec.AddField(user.FieldMfa, field.TypeInt8, value)
+	}
+	if value, ok := _u.mutation.Risk(); ok {
+		_spec.SetField(user.FieldRisk, field.TypeInt8, value)
+	}
+	if value, ok := _u.mutation.AddedRisk(); ok {
+		_spec.AddField(user.FieldRisk, field.TypeInt8, value)
+	}
+	if value, ok := _u.mutation.Appeal(); ok {
+		_spec.SetField(user.FieldAppeal, field.TypeInt8, value)
+	}
+	if value, ok := _u.mutation.AddedAppeal(); ok {
+		_spec.AddField(user.FieldAppeal, field.TypeInt8, value)
+	}
+	if value, ok := _u.mutation.BanUntil(); ok {
+		_spec.SetField(user.FieldBanUntil, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedBanUntil(); ok {
+		_spec.AddField(user.FieldBanUntil, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.LastLogin(); ok {
+		_spec.SetField(user.FieldLastLogin, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedLastLogin(); ok {
+		_spec.AddField(user.FieldLastLogin, field.TypeInt64, value)
 	}
 	_node = &User{config: _u.config}
 	_spec.Assign = _node.assignValues

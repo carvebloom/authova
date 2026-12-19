@@ -21,7 +21,13 @@ type AuditEvent struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt int64 `json:"created_at,omitempty"`
 	// Payload holds the value of the "payload" field.
-	Payload      []byte `json:"payload,omitempty"`
+	Payload []byte `json:"payload,omitempty"`
+	// ActionKey holds the value of the "action_key" field.
+	ActionKey string `json:"action_key,omitempty"`
+	// ActorKey holds the value of the "actor_key" field.
+	ActorKey string `json:"actor_key,omitempty"`
+	// SubjectKey holds the value of the "subject_key" field.
+	SubjectKey   string `json:"subject_key,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -34,7 +40,7 @@ func (*AuditEvent) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case auditevent.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
-		case auditevent.FieldID, auditevent.FieldAppID:
+		case auditevent.FieldID, auditevent.FieldAppID, auditevent.FieldActionKey, auditevent.FieldActorKey, auditevent.FieldSubjectKey:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -74,6 +80,24 @@ func (_m *AuditEvent) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field payload", values[i])
 			} else if value != nil {
 				_m.Payload = *value
+			}
+		case auditevent.FieldActionKey:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field action_key", values[i])
+			} else if value.Valid {
+				_m.ActionKey = value.String
+			}
+		case auditevent.FieldActorKey:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field actor_key", values[i])
+			} else if value.Valid {
+				_m.ActorKey = value.String
+			}
+		case auditevent.FieldSubjectKey:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field subject_key", values[i])
+			} else if value.Valid {
+				_m.SubjectKey = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -119,6 +143,15 @@ func (_m *AuditEvent) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("payload=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Payload))
+	builder.WriteString(", ")
+	builder.WriteString("action_key=")
+	builder.WriteString(_m.ActionKey)
+	builder.WriteString(", ")
+	builder.WriteString("actor_key=")
+	builder.WriteString(_m.ActorKey)
+	builder.WriteString(", ")
+	builder.WriteString("subject_key=")
+	builder.WriteString(_m.SubjectKey)
 	builder.WriteByte(')')
 	return builder.String()
 }

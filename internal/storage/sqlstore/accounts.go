@@ -77,7 +77,9 @@ func (t *tx) CreateUser(u domain.User, kind, digest string) error {
 	if !t.write {
 		return domain.ErrForbidden
 	}
-	if _, e = t.entities().User.Create().SetID(u.ID).SetAppID(t.app).SetStatus(u.Status).SetSessionEpoch(u.Epoch).SetCreatedAt(u.CreatedAt.Unix()).SetPayload(b).Save(t.ctx); e != nil {
+	if _, e = t.entities().User.Create().SetID(u.ID).SetAppID(t.app).SetStatus(u.Status).SetSessionEpoch(u.Epoch).SetCreatedAt(u.CreatedAt.Unix()).
+		SetMfa(int8(boolInt(u.TOTPSecret != ""))).SetRisk(int8(boolInt(u.Risk))).
+		SetAppeal(int8(boolInt(u.Appeal != ""))).SetBanUntil(u.BanUntil).SetLastLogin(0).SetPayload(b).Save(t.ctx); e != nil {
 		return classify(e)
 	}
 
@@ -101,11 +103,14 @@ func (t *tx) PutUser(u domain.User) error {
 	if !t.write {
 		return domain.ErrForbidden
 	}
-	_, e = t.entities().User.Update().Where(user.AppIDEQ(t.app), user.IDEQ(u.ID)).SetStatus(u.Status).SetSessionEpoch(u.Epoch).SetPayload(b).Save(t.ctx)
-	if e != nil {
-		return classify(e)
+	// Lock and count the previous flags before replacing them. Keep last_login intact.
+	if e = t.projectAccount(u, false); e != nil {
+		return e
 	}
-	return t.projectAccount(u, false)
+	_, e = t.entities().User.Update().Where(user.AppIDEQ(t.app), user.IDEQ(u.ID)).SetStatus(u.Status).SetSessionEpoch(u.Epoch).
+		SetMfa(int8(boolInt(u.TOTPSecret != ""))).SetRisk(int8(boolInt(u.Risk))).
+		SetAppeal(int8(boolInt(u.Appeal != ""))).SetBanUntil(u.BanUntil).SetPayload(b).Save(t.ctx)
+	return classify(e)
 }
 func (t *tx) ReplaceIdentifier(user, kind, old, new string) error {
 	if !t.write {

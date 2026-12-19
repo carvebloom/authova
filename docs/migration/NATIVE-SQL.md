@@ -1,8 +1,8 @@
 # Deliberate native SQL boundaries
 
-Ordinary repository operations use generated Ent entities/queries for 32 MySQL tables. Nine more product tables use explicit SQL. Three migration tables track the current version, checksums and Atlas progress.
+Ordinary repository operations use generated Ent entities/queries for 32 MySQL tables. Six more product tables use explicit SQL. Three migration tables track the current version, checksums and Atlas progress.
 The former generic string-built upsert and Agent CAS implementations were removed.
-Encrypted payload versions, gob fallback, AAD and existing physical tables remain.
+Encrypted payload versions, gob fallback, AAD and App-bound identities remain. Migration 006 folds the directory and audit indexes into their parent rows and removes the unused owner lock table.
 Every repository Ent operation uses the caller's exact sql.Tx. No global Ent
 client/pool is available to the adapter. Platform operations remain separate from
 App-bound ports. Read transaction mutations are rejected by Ent hooks as well as

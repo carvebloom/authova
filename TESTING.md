@@ -336,6 +336,7 @@ AUTHOVA_TEST_DIRECTORY_SCALE=100000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
 
 - 在隔离的全新 MySQL 上运行 `make coverage-integration TEST_DATABASE_DIALECT=mysql`。测试发现规则自动纳入 sqlstore 顶层测试；未提供临时数据库时的本地 skip 不能代表成功。
 - `TestEntPhysicalMapping` 检查 Ent 映射和 SQL 专属表的主键、投影级联外键及关键查询索引。该测试限定项目独占的空库迁移结果，不改变 schema-plan 对外部表的保留行为。
-- `TestProjectionWriteBudget` 在同一 MySQL 连接通过会话级 Com_insert 差值约束三个仓储操作。单邮箱新账号最多 4 条，首次登录审计最多 5 条，退出审计最多 3 条。登录与退出样本使用两个不同的索引标识。此预算统计 INSERT 语句（含 upsert），不统计更新、读取、影响行数或完整 HTTP 流程。
-- `TestTransactionalProjections` 核对跨日乱序登录、同日去重、失败告警阈值、事务回滚、错误/缺失索引检测、完整合成历史在空投影上的 003/004 回填以及预编译语句初始化失败后的可用性。测试只用新建的独占数据库。
+- `TestProjectionWriteBudget` 在同一 MySQL 连接通过会话级 Com_insert 差值约束三个仓储操作。单邮箱新账号最多 3 条，首次登录审计最多 4 条，退出审计最多 2 条。登录与退出样本使用两个不同的索引标识。此预算统计 INSERT 语句（含 upsert），不统计更新、读取、影响行数或完整 HTTP 流程。
+- `TestTransactionalProjections` 核对跨日乱序登录、同日去重、失败告警阈值、事务回滚、错误/缺失索引检测以及预编译语句初始化失败后的可用性。测试只用新建的独占数据库。
+- `TestFoldIndexesUpgrade` 在历史 v1 写入两个应用的同名用户和事件，用原 003/004 回填后构造 v5，核对未授权跨版本、非空旧锁表和不一致投影的拒绝，再验证受保护的 v5 → v6、重复启动、按应用查询及最近登录时间。
 - `TestPrimaryIntrospectionSnapshot` 等协议用例负责有效性、撤销、取消与跨 App 隔离。预编译只复用语句，不能以缓存授权结果替代这些检查。

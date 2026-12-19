@@ -1,8 +1,6 @@
 package sqlstore
 
 import (
-	"context"
-	"database/sql"
 	"slices"
 	"strings"
 	"time"
@@ -17,13 +15,9 @@ func bucket(at time.Time) int64 { return (at.Unix()+28800)/86400*86400 - 28800 }
 func (t *tx) projectAccount(u domain.User, create bool) error {
 	changes := counterChanges{}
 	var old string
-	var until int64
 	var mfa, risk, appeal bool
 	hasMFA, hasAppeal := u.TOTPSecret != "", u.Appeal != ""
 	if create {
-		if err := t.exec("INSERT INTO ops_accounts(app_id,user_id,status,created_at,mfa,risk,appeal,ban_until,last_login) VALUES(?,?,?,?,?,?,?,?,0)", t.app, u.ID, u.Status, u.CreatedAt.Unix(), hasMFA, u.Risk, hasAppeal, u.BanUntil); err != nil {
-			return err
-		}
 		ch := u.Channel
 		if !slices.Contains([]string{"email", "phone", "other"}, ch) {
 			ch = "unknown"
@@ -32,14 +26,11 @@ func (t *tx) projectAccount(u domain.User, create bool) error {
 		changes.add(u.ID, 0, "total", 1)
 		changes.add(u.ID, bucket(u.CreatedAt), "new", 1)
 	} else {
-		if err := t.one("SELECT status,mfa,risk,appeal,ban_until FROM ops_accounts WHERE app_id=? AND user_id=? FOR UPDATE", t.app, u.ID).Scan(&old, &mfa, &risk, &appeal, &until); err != nil {
+		if err := t.one("SELECT status,mfa,risk,appeal FROM users WHERE app_id=? AND id=? FOR UPDATE", t.app, u.ID).Scan(&old, &mfa, &risk, &appeal); err != nil {
 			return classify(err)
 		}
-		if until == u.BanUntil && old == u.Status && mfa == hasMFA && risk == u.Risk && appeal == hasAppeal {
+		if old == u.Status && mfa == hasMFA && risk == u.Risk && appeal == hasAppeal {
 			return nil
-		}
-		if err := t.exec("UPDATE ops_accounts SET status=?,mfa=?,risk=?,appeal=?,ban_until=? WHERE app_id=? AND user_id=?", u.Status, hasMFA, u.Risk, hasAppeal, u.BanUntil, t.app, u.ID); err != nil {
-			return err
 		}
 	}
 	for _, d := range []struct {
@@ -89,7 +80,14 @@ func (t *tx) eventKeys(a domain.Audit) []string {
 	return keys
 }
 
-func (t *tx) projectEvent(a domain.Audit) error {
+type loginQueries struct{ read, update string }
+
+var userLogin = loginQueries{
+	"SELECT last_login FROM users WHERE app_id=? AND id=? FOR UPDATE",
+	"UPDATE users SET last_login=? WHERE app_id=? AND id=?",
+}
+
+func (t *tx) projectEvent(a domain.Audit, login loginQueries) error {
 	if t.app == "" {
 		return nil
 	}
@@ -104,10 +102,10 @@ func (t *tx) projectEvent(a domain.Audit) error {
 			return err
 		}
 	}
-	return t.recordActivity(a)
+	return t.recordActivity(a, login)
 }
 
-func (t *tx) recordActivity(a domain.Audit) error {
+func (t *tx) recordActivity(a domain.Audit, login loginQueries) error {
 	var metric string
 	switch a.Action {
 	case "session.create":
@@ -128,12 +126,12 @@ func (t *tx) recordActivity(a domain.Audit) error {
 	}
 	if metric == "logins" {
 		var prev int64
-		err := t.one("SELECT last_login FROM ops_accounts WHERE app_id=? AND user_id=? FOR UPDATE", t.app, id).Scan(&prev)
+		err := t.one(login.read, t.app, id).Scan(&prev)
 		if err != nil {
 			return classify(err)
 		}
 		if prev < a.CreatedAt.Unix() {
-			if err = t.exec("UPDATE ops_accounts SET last_login=? WHERE app_id=? AND user_id=?", a.CreatedAt.Unix(), t.app, id); err != nil {
+			if err = t.exec(login.update, a.CreatedAt.Unix(), t.app, id); err != nil {
 				return err
 			}
 			// A histogram of each account's most recent login gives exact rolling
@@ -161,103 +159,6 @@ func (t *tx) recordActivity(a domain.Audit) error {
 		changes.add(id, day, "alerts", 1)
 	}
 	return t.applyCounts(changes)
-}
-
-// Run only under the migration lock with all writers stopped. No key material
-// or plaintext is persisted in the derived tables. A failed batch leaves the
-// schema dirty; restore the pre-upgrade backup rather than replaying deltas.
-func (s *Store) backfillOperations(ctx context.Context, c *sql.Conn, migration string) error {
-	kinds := []string{"user", "audit"}
-	switch migration {
-	case "004_governance.sql":
-		kinds = []string{"audit"}
-	case "005_work_queue.sql":
-		kinds = []string{"work"}
-	}
-	for _, kind := range kinds {
-		table := "users"
-		if kind == "work" {
-			table = "operation_work"
-		}
-		if kind == "audit" {
-			table = "audit_events"
-		}
-		var app, id string
-		for {
-			b, err := c.BeginTx(ctx, nil)
-			if err != nil {
-				return err
-			}
-			type record struct {
-				app, id string
-				payload []byte
-			}
-			var batch []record
-			err = func() error {
-				rows, err := b.QueryContext(ctx, "SELECT app_id,id,payload FROM "+table+" WHERE app_id>? OR (app_id=? AND id>?) ORDER BY app_id,id LIMIT 250", app, app, id)
-				if err != nil {
-					return err
-				}
-				defer rows.Close()
-				for rows.Next() {
-					var r record
-					if err = rows.Scan(&r.app, &r.id, &r.payload); err != nil {
-						return err
-					}
-					batch = append(batch, r)
-				}
-				return rows.Err()
-			}()
-			if err == nil {
-				for _, r := range batch {
-					app, id = r.app, r.id
-					if app == "" {
-						continue
-					}
-					t := &tx{store: s, sql: b, ctx: ctx, app: app, write: true}
-					if kind == "work" {
-						err = t.backfillWorkKey(id, r.payload)
-					} else if kind == "user" {
-						var u domain.User
-						if err = t.open(kind, r.payload, &u); err == nil {
-							if u.ID != id || u.AppID != app {
-								err = domain.ErrUnavailable
-							} else {
-								err = t.projectAccount(u, true)
-							}
-						}
-					} else {
-						var a domain.Audit
-						if err = t.open(kind, r.payload, &a); err == nil {
-							if a.ID != id || a.AppID != app {
-								err = domain.ErrUnavailable
-							} else {
-								if migration == "004_governance.sql" {
-									err = t.indexAudit(a)
-								} else {
-									err = t.projectEvent(a)
-								}
-							}
-						}
-					}
-					if err != nil {
-						break
-					}
-				}
-			}
-			if err != nil {
-				_ = b.Rollback()
-				return err
-			}
-			if err = b.Commit(); err != nil {
-				return err
-			}
-			if len(batch) < 250 {
-				break
-			}
-		}
-	}
-	return nil
 }
 
 func (t *tx) eventKey(user string) string {
@@ -347,7 +248,7 @@ func (t *tx) decodeUserEvent(data []byte, user, event string, indexedAt, storedA
 }
 
 func (t *tx) UserSignals(id string, today int64) (last int64, failures int, err error) {
-	err = t.one("SELECT a.last_login,COALESCE(d.failures,0) FROM ops_accounts a LEFT JOIN ops_activity d ON d.app_id=a.app_id AND d.user_id=a.user_id AND d.bucket=? WHERE a.app_id=? AND a.user_id=?", today, t.app, id).Scan(&last, &failures)
+	err = t.one("SELECT a.last_login,COALESCE(d.failures,0) FROM users a LEFT JOIN ops_activity d ON d.app_id=a.app_id AND d.user_id=a.id AND d.bucket=? WHERE a.app_id=? AND a.id=?", today, t.app, id).Scan(&last, &failures)
 	return last, failures, classify(err)
 }
 func (t *tx) Counters(from, to int64) (map[int64]map[string]int, error) {

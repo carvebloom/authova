@@ -77,6 +77,21 @@ func Payload(v []byte) predicate.AuditEvent {
 	return predicate.AuditEvent(sql.FieldEQ(FieldPayload, v))
 }
 
+// ActionKey applies equality check predicate on the "action_key" field. It's identical to ActionKeyEQ.
+func ActionKey(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldEQ(FieldActionKey, v))
+}
+
+// ActorKey applies equality check predicate on the "actor_key" field. It's identical to ActorKeyEQ.
+func ActorKey(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldEQ(FieldActorKey, v))
+}
+
+// SubjectKey applies equality check predicate on the "subject_key" field. It's identical to SubjectKeyEQ.
+func SubjectKey(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldEQ(FieldSubjectKey, v))
+}
+
 // AppIDEQ applies the EQ predicate on the "app_id" field.
 func AppIDEQ(v string) predicate.AuditEvent {
 	return predicate.AuditEvent(sql.FieldEQ(FieldAppID, v))
@@ -220,6 +235,201 @@ func PayloadLT(v []byte) predicate.AuditEvent {
 // PayloadLTE applies the LTE predicate on the "payload" field.
 func PayloadLTE(v []byte) predicate.AuditEvent {
 	return predicate.AuditEvent(sql.FieldLTE(FieldPayload, v))
+}
+
+// ActionKeyEQ applies the EQ predicate on the "action_key" field.
+func ActionKeyEQ(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldEQ(FieldActionKey, v))
+}
+
+// ActionKeyNEQ applies the NEQ predicate on the "action_key" field.
+func ActionKeyNEQ(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldNEQ(FieldActionKey, v))
+}
+
+// ActionKeyIn applies the In predicate on the "action_key" field.
+func ActionKeyIn(vs ...string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldIn(FieldActionKey, vs...))
+}
+
+// ActionKeyNotIn applies the NotIn predicate on the "action_key" field.
+func ActionKeyNotIn(vs ...string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldNotIn(FieldActionKey, vs...))
+}
+
+// ActionKeyGT applies the GT predicate on the "action_key" field.
+func ActionKeyGT(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldGT(FieldActionKey, v))
+}
+
+// ActionKeyGTE applies the GTE predicate on the "action_key" field.
+func ActionKeyGTE(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldGTE(FieldActionKey, v))
+}
+
+// ActionKeyLT applies the LT predicate on the "action_key" field.
+func ActionKeyLT(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldLT(FieldActionKey, v))
+}
+
+// ActionKeyLTE applies the LTE predicate on the "action_key" field.
+func ActionKeyLTE(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldLTE(FieldActionKey, v))
+}
+
+// ActionKeyContains applies the Contains predicate on the "action_key" field.
+func ActionKeyContains(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldContains(FieldActionKey, v))
+}
+
+// ActionKeyHasPrefix applies the HasPrefix predicate on the "action_key" field.
+func ActionKeyHasPrefix(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldHasPrefix(FieldActionKey, v))
+}
+
+// ActionKeyHasSuffix applies the HasSuffix predicate on the "action_key" field.
+func ActionKeyHasSuffix(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldHasSuffix(FieldActionKey, v))
+}
+
+// ActionKeyEqualFold applies the EqualFold predicate on the "action_key" field.
+func ActionKeyEqualFold(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldEqualFold(FieldActionKey, v))
+}
+
+// ActionKeyContainsFold applies the ContainsFold predicate on the "action_key" field.
+func ActionKeyContainsFold(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldContainsFold(FieldActionKey, v))
+}
+
+// ActorKeyEQ applies the EQ predicate on the "actor_key" field.
+func ActorKeyEQ(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldEQ(FieldActorKey, v))
+}
+
+// ActorKeyNEQ applies the NEQ predicate on the "actor_key" field.
+func ActorKeyNEQ(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldNEQ(FieldActorKey, v))
+}
+
+// ActorKeyIn applies the In predicate on the "actor_key" field.
+func ActorKeyIn(vs ...string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldIn(FieldActorKey, vs...))
+}
+
+// ActorKeyNotIn applies the NotIn predicate on the "actor_key" field.
+func ActorKeyNotIn(vs ...string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldNotIn(FieldActorKey, vs...))
+}
+
+// ActorKeyGT applies the GT predicate on the "actor_key" field.
+func ActorKeyGT(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldGT(FieldActorKey, v))
+}
+
+// ActorKeyGTE applies the GTE predicate on the "actor_key" field.
+func ActorKeyGTE(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldGTE(FieldActorKey, v))
+}
+
+// ActorKeyLT applies the LT predicate on the "actor_key" field.
+func ActorKeyLT(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldLT(FieldActorKey, v))
+}
+
+// ActorKeyLTE applies the LTE predicate on the "actor_key" field.
+func ActorKeyLTE(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldLTE(FieldActorKey, v))
+}
+
+// ActorKeyContains applies the Contains predicate on the "actor_key" field.
+func ActorKeyContains(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldContains(FieldActorKey, v))
+}
+
+// ActorKeyHasPrefix applies the HasPrefix predicate on the "actor_key" field.
+func ActorKeyHasPrefix(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldHasPrefix(FieldActorKey, v))
+}
+
+// ActorKeyHasSuffix applies the HasSuffix predicate on the "actor_key" field.
+func ActorKeyHasSuffix(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldHasSuffix(FieldActorKey, v))
+}
+
+// ActorKeyEqualFold applies the EqualFold predicate on the "actor_key" field.
+func ActorKeyEqualFold(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldEqualFold(FieldActorKey, v))
+}
+
+// ActorKeyContainsFold applies the ContainsFold predicate on the "actor_key" field.
+func ActorKeyContainsFold(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldContainsFold(FieldActorKey, v))
+}
+
+// SubjectKeyEQ applies the EQ predicate on the "subject_key" field.
+func SubjectKeyEQ(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldEQ(FieldSubjectKey, v))
+}
+
+// SubjectKeyNEQ applies the NEQ predicate on the "subject_key" field.
+func SubjectKeyNEQ(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldNEQ(FieldSubjectKey, v))
+}
+
+// SubjectKeyIn applies the In predicate on the "subject_key" field.
+func SubjectKeyIn(vs ...string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldIn(FieldSubjectKey, vs...))
+}
+
+// SubjectKeyNotIn applies the NotIn predicate on the "subject_key" field.
+func SubjectKeyNotIn(vs ...string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldNotIn(FieldSubjectKey, vs...))
+}
+
+// SubjectKeyGT applies the GT predicate on the "subject_key" field.
+func SubjectKeyGT(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldGT(FieldSubjectKey, v))
+}
+
+// SubjectKeyGTE applies the GTE predicate on the "subject_key" field.
+func SubjectKeyGTE(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldGTE(FieldSubjectKey, v))
+}
+
+// SubjectKeyLT applies the LT predicate on the "subject_key" field.
+func SubjectKeyLT(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldLT(FieldSubjectKey, v))
+}
+
+// SubjectKeyLTE applies the LTE predicate on the "subject_key" field.
+func SubjectKeyLTE(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldLTE(FieldSubjectKey, v))
+}
+
+// SubjectKeyContains applies the Contains predicate on the "subject_key" field.
+func SubjectKeyContains(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldContains(FieldSubjectKey, v))
+}
+
+// SubjectKeyHasPrefix applies the HasPrefix predicate on the "subject_key" field.
+func SubjectKeyHasPrefix(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldHasPrefix(FieldSubjectKey, v))
+}
+
+// SubjectKeyHasSuffix applies the HasSuffix predicate on the "subject_key" field.
+func SubjectKeyHasSuffix(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldHasSuffix(FieldSubjectKey, v))
+}
+
+// SubjectKeyEqualFold applies the EqualFold predicate on the "subject_key" field.
+func SubjectKeyEqualFold(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldEqualFold(FieldSubjectKey, v))
+}
+
+// SubjectKeyContainsFold applies the ContainsFold predicate on the "subject_key" field.
+func SubjectKeyContainsFold(v string) predicate.AuditEvent {
+	return predicate.AuditEvent(sql.FieldContainsFold(FieldSubjectKey, v))
 }
 
 // And groups predicates with the AND operator between them.

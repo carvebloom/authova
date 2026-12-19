@@ -40,6 +40,24 @@ func (_c *AuditEventCreate) SetPayload(v []byte) *AuditEventCreate {
 	return _c
 }
 
+// SetActionKey sets the "action_key" field.
+func (_c *AuditEventCreate) SetActionKey(v string) *AuditEventCreate {
+	_c.mutation.SetActionKey(v)
+	return _c
+}
+
+// SetActorKey sets the "actor_key" field.
+func (_c *AuditEventCreate) SetActorKey(v string) *AuditEventCreate {
+	_c.mutation.SetActorKey(v)
+	return _c
+}
+
+// SetSubjectKey sets the "subject_key" field.
+func (_c *AuditEventCreate) SetSubjectKey(v string) *AuditEventCreate {
+	_c.mutation.SetSubjectKey(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *AuditEventCreate) SetID(v string) *AuditEventCreate {
 	_c.mutation.SetID(v)
@@ -94,6 +112,39 @@ func (_c *AuditEventCreate) check() error {
 	if _, ok := _c.mutation.Payload(); !ok {
 		return &ValidationError{Name: "payload", err: errors.New(`ent: missing required field "AuditEvent.payload"`)}
 	}
+	switch _c.driver.Dialect() {
+	case dialect.Postgres, dialect.SQLite:
+		if _, ok := _c.mutation.ActionKey(); !ok {
+			return &ValidationError{Name: "action_key", err: errors.New(`ent: missing required field "AuditEvent.action_key"`)}
+		}
+	}
+	if v, ok := _c.mutation.ActionKey(); ok {
+		if err := auditevent.ActionKeyValidator(v); err != nil {
+			return &ValidationError{Name: "action_key", err: fmt.Errorf(`ent: validator failed for field "AuditEvent.action_key": %w`, err)}
+		}
+	}
+	switch _c.driver.Dialect() {
+	case dialect.Postgres, dialect.SQLite:
+		if _, ok := _c.mutation.ActorKey(); !ok {
+			return &ValidationError{Name: "actor_key", err: errors.New(`ent: missing required field "AuditEvent.actor_key"`)}
+		}
+	}
+	if v, ok := _c.mutation.ActorKey(); ok {
+		if err := auditevent.ActorKeyValidator(v); err != nil {
+			return &ValidationError{Name: "actor_key", err: fmt.Errorf(`ent: validator failed for field "AuditEvent.actor_key": %w`, err)}
+		}
+	}
+	switch _c.driver.Dialect() {
+	case dialect.Postgres, dialect.SQLite:
+		if _, ok := _c.mutation.SubjectKey(); !ok {
+			return &ValidationError{Name: "subject_key", err: errors.New(`ent: missing required field "AuditEvent.subject_key"`)}
+		}
+	}
+	if v, ok := _c.mutation.SubjectKey(); ok {
+		if err := auditevent.SubjectKeyValidator(v); err != nil {
+			return &ValidationError{Name: "subject_key", err: fmt.Errorf(`ent: validator failed for field "AuditEvent.subject_key": %w`, err)}
+		}
+	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := auditevent.IDValidator(v); err != nil {
 			return &ValidationError{Name: "id", err: fmt.Errorf(`ent: validator failed for field "AuditEvent.id": %w`, err)}
@@ -146,6 +197,18 @@ func (_c *AuditEventCreate) createSpec() (*AuditEvent, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Payload(); ok {
 		_spec.SetField(auditevent.FieldPayload, field.TypeBytes, value)
 		_node.Payload = value
+	}
+	if value, ok := _c.mutation.ActionKey(); ok {
+		_spec.SetField(auditevent.FieldActionKey, field.TypeString, value)
+		_node.ActionKey = value
+	}
+	if value, ok := _c.mutation.ActorKey(); ok {
+		_spec.SetField(auditevent.FieldActorKey, field.TypeString, value)
+		_node.ActorKey = value
+	}
+	if value, ok := _c.mutation.SubjectKey(); ok {
+		_spec.SetField(auditevent.FieldSubjectKey, field.TypeString, value)
+		_node.SubjectKey = value
 	}
 	return _node, _spec
 }
@@ -238,6 +301,42 @@ func (u *AuditEventUpsert) SetPayload(v []byte) *AuditEventUpsert {
 // UpdatePayload sets the "payload" field to the value that was provided on create.
 func (u *AuditEventUpsert) UpdatePayload() *AuditEventUpsert {
 	u.SetExcluded(auditevent.FieldPayload)
+	return u
+}
+
+// SetActionKey sets the "action_key" field.
+func (u *AuditEventUpsert) SetActionKey(v string) *AuditEventUpsert {
+	u.Set(auditevent.FieldActionKey, v)
+	return u
+}
+
+// UpdateActionKey sets the "action_key" field to the value that was provided on create.
+func (u *AuditEventUpsert) UpdateActionKey() *AuditEventUpsert {
+	u.SetExcluded(auditevent.FieldActionKey)
+	return u
+}
+
+// SetActorKey sets the "actor_key" field.
+func (u *AuditEventUpsert) SetActorKey(v string) *AuditEventUpsert {
+	u.Set(auditevent.FieldActorKey, v)
+	return u
+}
+
+// UpdateActorKey sets the "actor_key" field to the value that was provided on create.
+func (u *AuditEventUpsert) UpdateActorKey() *AuditEventUpsert {
+	u.SetExcluded(auditevent.FieldActorKey)
+	return u
+}
+
+// SetSubjectKey sets the "subject_key" field.
+func (u *AuditEventUpsert) SetSubjectKey(v string) *AuditEventUpsert {
+	u.Set(auditevent.FieldSubjectKey, v)
+	return u
+}
+
+// UpdateSubjectKey sets the "subject_key" field to the value that was provided on create.
+func (u *AuditEventUpsert) UpdateSubjectKey() *AuditEventUpsert {
+	u.SetExcluded(auditevent.FieldSubjectKey)
 	return u
 }
 
@@ -335,6 +434,48 @@ func (u *AuditEventUpsertOne) SetPayload(v []byte) *AuditEventUpsertOne {
 func (u *AuditEventUpsertOne) UpdatePayload() *AuditEventUpsertOne {
 	return u.Update(func(s *AuditEventUpsert) {
 		s.UpdatePayload()
+	})
+}
+
+// SetActionKey sets the "action_key" field.
+func (u *AuditEventUpsertOne) SetActionKey(v string) *AuditEventUpsertOne {
+	return u.Update(func(s *AuditEventUpsert) {
+		s.SetActionKey(v)
+	})
+}
+
+// UpdateActionKey sets the "action_key" field to the value that was provided on create.
+func (u *AuditEventUpsertOne) UpdateActionKey() *AuditEventUpsertOne {
+	return u.Update(func(s *AuditEventUpsert) {
+		s.UpdateActionKey()
+	})
+}
+
+// SetActorKey sets the "actor_key" field.
+func (u *AuditEventUpsertOne) SetActorKey(v string) *AuditEventUpsertOne {
+	return u.Update(func(s *AuditEventUpsert) {
+		s.SetActorKey(v)
+	})
+}
+
+// UpdateActorKey sets the "actor_key" field to the value that was provided on create.
+func (u *AuditEventUpsertOne) UpdateActorKey() *AuditEventUpsertOne {
+	return u.Update(func(s *AuditEventUpsert) {
+		s.UpdateActorKey()
+	})
+}
+
+// SetSubjectKey sets the "subject_key" field.
+func (u *AuditEventUpsertOne) SetSubjectKey(v string) *AuditEventUpsertOne {
+	return u.Update(func(s *AuditEventUpsert) {
+		s.SetSubjectKey(v)
+	})
+}
+
+// UpdateSubjectKey sets the "subject_key" field to the value that was provided on create.
+func (u *AuditEventUpsertOne) UpdateSubjectKey() *AuditEventUpsertOne {
+	return u.Update(func(s *AuditEventUpsert) {
+		s.UpdateSubjectKey()
 	})
 }
 
@@ -598,6 +739,48 @@ func (u *AuditEventUpsertBulk) SetPayload(v []byte) *AuditEventUpsertBulk {
 func (u *AuditEventUpsertBulk) UpdatePayload() *AuditEventUpsertBulk {
 	return u.Update(func(s *AuditEventUpsert) {
 		s.UpdatePayload()
+	})
+}
+
+// SetActionKey sets the "action_key" field.
+func (u *AuditEventUpsertBulk) SetActionKey(v string) *AuditEventUpsertBulk {
+	return u.Update(func(s *AuditEventUpsert) {
+		s.SetActionKey(v)
+	})
+}
+
+// UpdateActionKey sets the "action_key" field to the value that was provided on create.
+func (u *AuditEventUpsertBulk) UpdateActionKey() *AuditEventUpsertBulk {
+	return u.Update(func(s *AuditEventUpsert) {
+		s.UpdateActionKey()
+	})
+}
+
+// SetActorKey sets the "actor_key" field.
+func (u *AuditEventUpsertBulk) SetActorKey(v string) *AuditEventUpsertBulk {
+	return u.Update(func(s *AuditEventUpsert) {
+		s.SetActorKey(v)
+	})
+}
+
+// UpdateActorKey sets the "actor_key" field to the value that was provided on create.
+func (u *AuditEventUpsertBulk) UpdateActorKey() *AuditEventUpsertBulk {
+	return u.Update(func(s *AuditEventUpsert) {
+		s.UpdateActorKey()
+	})
+}
+
+// SetSubjectKey sets the "subject_key" field.
+func (u *AuditEventUpsertBulk) SetSubjectKey(v string) *AuditEventUpsertBulk {
+	return u.Update(func(s *AuditEventUpsert) {
+		s.SetSubjectKey(v)
+	})
+}
+
+// UpdateSubjectKey sets the "subject_key" field to the value that was provided on create.
+func (u *AuditEventUpsertBulk) UpdateSubjectKey() *AuditEventUpsertBulk {
+	return u.Update(func(s *AuditEventUpsert) {
+		s.UpdateSubjectKey()
 	})
 }
 

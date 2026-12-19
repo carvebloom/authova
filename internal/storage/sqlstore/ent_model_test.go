@@ -161,10 +161,10 @@ func checkSQLTables(t *testing.T, physical *schema.Schema, mapped map[string][]s
 	t.Helper()
 	keys := map[string][]string{
 		"authova_schema": {"singleton"}, "authova_migration_history": {"version"}, "authova_atlas_revisions": {"version"},
-		"owner_locks": {"app_id"}, "outbox_dispatch": {"app_id"},
-		"ops_accounts": {"app_id", "user_id"}, "ops_events": {"app_id", "user_id", "created_at", "event_id"},
-		"ops_counts": {"app_id", "bucket", "shard", "metric"}, "ops_activity": {"app_id", "bucket", "user_id"},
-		"audit_search": {"app_id", "event_id"}, "operation_work": {"app_id", "id"}, "operation_rules": {"app_id", "principal"},
+		"outbox_dispatch": {"app_id"},
+		"ops_events":      {"app_id", "user_id", "created_at", "event_id"},
+		"ops_counts":      {"app_id", "bucket", "shard", "metric"}, "ops_activity": {"app_id", "bucket", "user_id"},
+		"operation_work": {"app_id", "id"}, "operation_rules": {"app_id", "principal"},
 	}
 	for _, table := range physical.Tables {
 		if _, ok := mapped[table.Name]; ok {
@@ -184,7 +184,7 @@ func checkSQLTables(t *testing.T, physical *schema.Schema, mapped map[string][]s
 		}
 	}
 	for _, link := range []struct{ child, parent, key string }{
-		{"ops_accounts", "users", "user_id"}, {"ops_events", "audit_events", "event_id"}, {"audit_search", "audit_events", "event_id"},
+		{"ops_events", "audit_events", "event_id"},
 	} {
 		table, _ := physical.Table(link.child)
 		if len(table.ForeignKeys) != 1 {
@@ -199,15 +199,15 @@ func checkSQLTables(t *testing.T, physical *schema.Schema, mapped map[string][]s
 	for _, item := range []struct{ table, name, columns string }{
 		{"ops_events", "ops_event_fk_idx", "app_id,event_id"},
 		{"ops_events", "ops_event_kind_idx", "app_id,user_id,kind,created_at,event_id"},
-		{"ops_accounts", "ops_accounts_expiry_idx", "app_id,status,ban_until,user_id"},
-		{"ops_accounts", "ops_accounts_created_idx", "app_id,created_at,user_id"},
-		{"ops_accounts", "ops_accounts_status_idx", "app_id,status,created_at,user_id"},
-		{"ops_accounts", "ops_accounts_risk_idx", "app_id,risk,created_at,user_id"},
-		{"ops_accounts", "ops_accounts_appeal_idx", "app_id,appeal,created_at,user_id"},
-		{"ops_accounts", "ops_accounts_mfa_idx", "app_id,mfa,created_at,user_id"},
-		{"audit_search", "audit_search_actor_idx", "app_id,actor_key,created_at,event_id"},
-		{"audit_search", "audit_search_subject_idx", "app_id,subject_key,created_at,event_id"},
-		{"audit_search", "audit_search_action_idx", "app_id,action_key,created_at,event_id"},
+		{"users", "users_expiry_idx", "app_id,status,ban_until,id"},
+		{"users", "users_created_idx", "app_id,created_at,id"},
+		{"users", "users_status_idx", "app_id,status,created_at,id"},
+		{"users", "users_risk_idx", "app_id,risk,created_at,id"},
+		{"users", "users_appeal_idx", "app_id,appeal,created_at,id"},
+		{"users", "users_mfa_idx", "app_id,mfa,created_at,id"},
+		{"audit_events", "audit_events_actor_idx", "app_id,actor_key,created_at,id"},
+		{"audit_events", "audit_events_subject_idx", "app_id,subject_key,created_at,id"},
+		{"audit_events", "audit_events_action_idx", "app_id,action_key,created_at,id"},
 		{"operation_work", "work_turn_idx", "app_id,state,served_at,id"},
 		{"outbox_dispatch", "outbox_dispatch_due", "next_dispatch_at,app_id"},
 	} {

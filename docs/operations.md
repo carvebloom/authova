@@ -70,9 +70,15 @@
 
 ## MySQL 版本和容量验证
 
-本地当前目录要求 schema 5。空库执行 `migrate`。从 v4 升级前停所有写入者，完成独立备份和恢复验证，使用原数据对应的密钥，由迁移角色执行 `authova migrate --expect-from=4 --expect-to=5`。更早版本先用对应发布包逐版升级。v5 增加任务申请人的带密钥摘要索引和轮转时间，每批解密至多 250 条旧任务。DDL 建索引的时间和临时磁盘占用须按存量评估。失败保留 dirty 标记，禁止清标重试。核对 `schema-check`、各应用 `check-operations` 及原权限下的任务可见性后再切换 Core、Worker 和 Console。旧程序不得连接 v5；有新写入后禁止用切换前备份直接覆盖。未获得线上迁移资格。
+本地当前目录要求 schema 6。空库执行 `migrate`。已有 v5 库必须显式执行受保护的升级，普通 `migrate` 拒绝跨版本。更早版本先使用对应发布包逐版升级。
+
+1. 停止所有写入者，用原版本逐应用核对 `check-operations`，验证备份可独立恢复。按两张主表的存量评估维护时长、磁盘、索引重建和事务日志空间。006 对两张表分别执行整表关联更新，不适合直接在繁忙库上运行。
+2. 迁移角色执行 `authova migrate --expect-from=5 --expect-to=6`。在 v6 DDL 前，非空 owner_locks、投影缺行或孤行、状态或时间冲突等均会拒绝。新表结构直接保留最近登录时间与现有检索摘要，不从可能已过期的审计反推。原 001–005 文件校验和不变。
+3. 核对 `schema-check`、逐应用 `check-operations`、目录筛选、到期解封和审计检索，再切换 Core、Worker 和 Console。DDL 执行中失败保留 dirty 标记，禁止清标重放。旧程序不得连接 v6，开放新写入后禁止直接覆盖为旧备份。本次没有线上升级或生产容量资格。
 
 报表 Worker 每批最多处理 5,000 行，按上次服务时间和 ID 轮转，保留锁内检查点。单批上下文 15 秒，失败后仅原版本且仍排队的任务可在单独 2 秒窗口内推迟 30 秒。监测 `authova_report_batch_duration_seconds` 的 outcome 分布和 `reports.poll_failed`、`reports.batch_failed`、`reports.defer_failed`。指标包含取任务及事务耗时，空取也可能成功，不作为完成报表数量。下载按任务 ID 重新核对权限、到期时间和完成状态，Console 再核对版本与日汇总计数。
+
+以下是 v6 合表前的历史数据，不代表当前结构的性能。
 
 本地 MySQL 8.4.11 单次目录测量，容器 1.5 CPU、1250 MiB、InnoDB 缓冲池 384 MiB。全新空库执行真实 DDL，单应用写入 1,000 万条 users 及对应 ops_accounts 行。合成 ID 为左补零的 36 位序号，每 100 个账号一组注册秒，载荷为 256 字节占位，禁用率 10%、风险 4%、待复核 1%、MFA 50%。运行 ANALYZE TABLE 后，按目录查询使用 EXPLAIN ANALYZE 取 51 行，深页游标位于序号 20,000，其余筛选沿用同一游标。
 

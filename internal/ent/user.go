@@ -25,7 +25,17 @@ type User struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt int64 `json:"created_at,omitempty"`
 	// Payload holds the value of the "payload" field.
-	Payload      []byte `json:"payload,omitempty"`
+	Payload []byte `json:"payload,omitempty"`
+	// Mfa holds the value of the "mfa" field.
+	Mfa int8 `json:"mfa,omitempty"`
+	// Risk holds the value of the "risk" field.
+	Risk int8 `json:"risk,omitempty"`
+	// Appeal holds the value of the "appeal" field.
+	Appeal int8 `json:"appeal,omitempty"`
+	// BanUntil holds the value of the "ban_until" field.
+	BanUntil int64 `json:"ban_until,omitempty"`
+	// LastLogin holds the value of the "last_login" field.
+	LastLogin    int64 `json:"last_login,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -36,7 +46,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case user.FieldPayload:
 			values[i] = new([]byte)
-		case user.FieldSessionEpoch, user.FieldCreatedAt:
+		case user.FieldSessionEpoch, user.FieldCreatedAt, user.FieldMfa, user.FieldRisk, user.FieldAppeal, user.FieldBanUntil, user.FieldLastLogin:
 			values[i] = new(sql.NullInt64)
 		case user.FieldID, user.FieldAppID, user.FieldStatus:
 			values[i] = new(sql.NullString)
@@ -91,6 +101,36 @@ func (_m *User) assignValues(columns []string, values []any) error {
 			} else if value != nil {
 				_m.Payload = *value
 			}
+		case user.FieldMfa:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field mfa", values[i])
+			} else if value.Valid {
+				_m.Mfa = int8(value.Int64)
+			}
+		case user.FieldRisk:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field risk", values[i])
+			} else if value.Valid {
+				_m.Risk = int8(value.Int64)
+			}
+		case user.FieldAppeal:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field appeal", values[i])
+			} else if value.Valid {
+				_m.Appeal = int8(value.Int64)
+			}
+		case user.FieldBanUntil:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field ban_until", values[i])
+			} else if value.Valid {
+				_m.BanUntil = value.Int64
+			}
+		case user.FieldLastLogin:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field last_login", values[i])
+			} else if value.Valid {
+				_m.LastLogin = value.Int64
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -141,6 +181,21 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("payload=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Payload))
+	builder.WriteString(", ")
+	builder.WriteString("mfa=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Mfa))
+	builder.WriteString(", ")
+	builder.WriteString("risk=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Risk))
+	builder.WriteString(", ")
+	builder.WriteString("appeal=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Appeal))
+	builder.WriteString(", ")
+	builder.WriteString("ban_until=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BanUntil))
+	builder.WriteString(", ")
+	builder.WriteString("last_login=")
+	builder.WriteString(fmt.Sprintf("%v", _m.LastLogin))
 	builder.WriteByte(')')
 	return builder.String()
 }

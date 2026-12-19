@@ -194,7 +194,7 @@ def smoke():
     database_driver()
     version = compose('exec', '-T', 'mysql', '/bin/sh', '-ec',
                           'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -B authova_test -e "SELECT version FROM authova_schema WHERE dirty=0"', capture=True).strip()
-    assert version == '5', 'Unexpected migration baseline'
+    assert version == '6', 'Unexpected migration baseline'
     request(console, '/bff/me', expected=401)
     request(console, '/bff/login', 'POST', {}, headers={'Origin': 'http://untrusted.invalid'}, expected=403)
     request('http://127.0.0.1:' + env['MAILPIT_PORT'], '/api/v1/messages')

@@ -87,6 +87,31 @@ func Payload(v []byte) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldPayload, v))
 }
 
+// Mfa applies equality check predicate on the "mfa" field. It's identical to MfaEQ.
+func Mfa(v int8) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldMfa, v))
+}
+
+// Risk applies equality check predicate on the "risk" field. It's identical to RiskEQ.
+func Risk(v int8) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldRisk, v))
+}
+
+// Appeal applies equality check predicate on the "appeal" field. It's identical to AppealEQ.
+func Appeal(v int8) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldAppeal, v))
+}
+
+// BanUntil applies equality check predicate on the "ban_until" field. It's identical to BanUntilEQ.
+func BanUntil(v int64) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBanUntil, v))
+}
+
+// LastLogin applies equality check predicate on the "last_login" field. It's identical to LastLoginEQ.
+func LastLogin(v int64) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldLastLogin, v))
+}
+
 // AppIDEQ applies the EQ predicate on the "app_id" field.
 func AppIDEQ(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldAppID, v))
@@ -335,6 +360,206 @@ func PayloadLT(v []byte) predicate.User {
 // PayloadLTE applies the LTE predicate on the "payload" field.
 func PayloadLTE(v []byte) predicate.User {
 	return predicate.User(sql.FieldLTE(FieldPayload, v))
+}
+
+// MfaEQ applies the EQ predicate on the "mfa" field.
+func MfaEQ(v int8) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldMfa, v))
+}
+
+// MfaNEQ applies the NEQ predicate on the "mfa" field.
+func MfaNEQ(v int8) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldMfa, v))
+}
+
+// MfaIn applies the In predicate on the "mfa" field.
+func MfaIn(vs ...int8) predicate.User {
+	return predicate.User(sql.FieldIn(FieldMfa, vs...))
+}
+
+// MfaNotIn applies the NotIn predicate on the "mfa" field.
+func MfaNotIn(vs ...int8) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldMfa, vs...))
+}
+
+// MfaGT applies the GT predicate on the "mfa" field.
+func MfaGT(v int8) predicate.User {
+	return predicate.User(sql.FieldGT(FieldMfa, v))
+}
+
+// MfaGTE applies the GTE predicate on the "mfa" field.
+func MfaGTE(v int8) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldMfa, v))
+}
+
+// MfaLT applies the LT predicate on the "mfa" field.
+func MfaLT(v int8) predicate.User {
+	return predicate.User(sql.FieldLT(FieldMfa, v))
+}
+
+// MfaLTE applies the LTE predicate on the "mfa" field.
+func MfaLTE(v int8) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldMfa, v))
+}
+
+// RiskEQ applies the EQ predicate on the "risk" field.
+func RiskEQ(v int8) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldRisk, v))
+}
+
+// RiskNEQ applies the NEQ predicate on the "risk" field.
+func RiskNEQ(v int8) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldRisk, v))
+}
+
+// RiskIn applies the In predicate on the "risk" field.
+func RiskIn(vs ...int8) predicate.User {
+	return predicate.User(sql.FieldIn(FieldRisk, vs...))
+}
+
+// RiskNotIn applies the NotIn predicate on the "risk" field.
+func RiskNotIn(vs ...int8) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldRisk, vs...))
+}
+
+// RiskGT applies the GT predicate on the "risk" field.
+func RiskGT(v int8) predicate.User {
+	return predicate.User(sql.FieldGT(FieldRisk, v))
+}
+
+// RiskGTE applies the GTE predicate on the "risk" field.
+func RiskGTE(v int8) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldRisk, v))
+}
+
+// RiskLT applies the LT predicate on the "risk" field.
+func RiskLT(v int8) predicate.User {
+	return predicate.User(sql.FieldLT(FieldRisk, v))
+}
+
+// RiskLTE applies the LTE predicate on the "risk" field.
+func RiskLTE(v int8) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldRisk, v))
+}
+
+// AppealEQ applies the EQ predicate on the "appeal" field.
+func AppealEQ(v int8) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldAppeal, v))
+}
+
+// AppealNEQ applies the NEQ predicate on the "appeal" field.
+func AppealNEQ(v int8) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldAppeal, v))
+}
+
+// AppealIn applies the In predicate on the "appeal" field.
+func AppealIn(vs ...int8) predicate.User {
+	return predicate.User(sql.FieldIn(FieldAppeal, vs...))
+}
+
+// AppealNotIn applies the NotIn predicate on the "appeal" field.
+func AppealNotIn(vs ...int8) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldAppeal, vs...))
+}
+
+// AppealGT applies the GT predicate on the "appeal" field.
+func AppealGT(v int8) predicate.User {
+	return predicate.User(sql.FieldGT(FieldAppeal, v))
+}
+
+// AppealGTE applies the GTE predicate on the "appeal" field.
+func AppealGTE(v int8) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldAppeal, v))
+}
+
+// AppealLT applies the LT predicate on the "appeal" field.
+func AppealLT(v int8) predicate.User {
+	return predicate.User(sql.FieldLT(FieldAppeal, v))
+}
+
+// AppealLTE applies the LTE predicate on the "appeal" field.
+func AppealLTE(v int8) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldAppeal, v))
+}
+
+// BanUntilEQ applies the EQ predicate on the "ban_until" field.
+func BanUntilEQ(v int64) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBanUntil, v))
+}
+
+// BanUntilNEQ applies the NEQ predicate on the "ban_until" field.
+func BanUntilNEQ(v int64) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldBanUntil, v))
+}
+
+// BanUntilIn applies the In predicate on the "ban_until" field.
+func BanUntilIn(vs ...int64) predicate.User {
+	return predicate.User(sql.FieldIn(FieldBanUntil, vs...))
+}
+
+// BanUntilNotIn applies the NotIn predicate on the "ban_until" field.
+func BanUntilNotIn(vs ...int64) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldBanUntil, vs...))
+}
+
+// BanUntilGT applies the GT predicate on the "ban_until" field.
+func BanUntilGT(v int64) predicate.User {
+	return predicate.User(sql.FieldGT(FieldBanUntil, v))
+}
+
+// BanUntilGTE applies the GTE predicate on the "ban_until" field.
+func BanUntilGTE(v int64) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldBanUntil, v))
+}
+
+// BanUntilLT applies the LT predicate on the "ban_until" field.
+func BanUntilLT(v int64) predicate.User {
+	return predicate.User(sql.FieldLT(FieldBanUntil, v))
+}
+
+// BanUntilLTE applies the LTE predicate on the "ban_until" field.
+func BanUntilLTE(v int64) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldBanUntil, v))
+}
+
+// LastLoginEQ applies the EQ predicate on the "last_login" field.
+func LastLoginEQ(v int64) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldLastLogin, v))
+}
+
+// LastLoginNEQ applies the NEQ predicate on the "last_login" field.
+func LastLoginNEQ(v int64) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldLastLogin, v))
+}
+
+// LastLoginIn applies the In predicate on the "last_login" field.
+func LastLoginIn(vs ...int64) predicate.User {
+	return predicate.User(sql.FieldIn(FieldLastLogin, vs...))
+}
+
+// LastLoginNotIn applies the NotIn predicate on the "last_login" field.
+func LastLoginNotIn(vs ...int64) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldLastLogin, vs...))
+}
+
+// LastLoginGT applies the GT predicate on the "last_login" field.
+func LastLoginGT(v int64) predicate.User {
+	return predicate.User(sql.FieldGT(FieldLastLogin, v))
+}
+
+// LastLoginGTE applies the GTE predicate on the "last_login" field.
+func LastLoginGTE(v int64) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldLastLogin, v))
+}
+
+// LastLoginLT applies the LT predicate on the "last_login" field.
+func LastLoginLT(v int64) predicate.User {
+	return predicate.User(sql.FieldLT(FieldLastLogin, v))
+}
+
+// LastLoginLTE applies the LTE predicate on the "last_login" field.
+func LastLoginLTE(v int64) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldLastLogin, v))
 }
 
 // And groups predicates with the AND operator between them.

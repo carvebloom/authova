@@ -17,6 +17,12 @@ const (
 	FieldCreatedAt = "created_at"
 	// FieldPayload holds the string denoting the payload field in the database.
 	FieldPayload = "payload"
+	// FieldActionKey holds the string denoting the action_key field in the database.
+	FieldActionKey = "action_key"
+	// FieldActorKey holds the string denoting the actor_key field in the database.
+	FieldActorKey = "actor_key"
+	// FieldSubjectKey holds the string denoting the subject_key field in the database.
+	FieldSubjectKey = "subject_key"
 	// Table holds the table name of the auditevent in the database.
 	Table = "audit_events"
 )
@@ -27,6 +33,9 @@ var Columns = []string{
 	FieldAppID,
 	FieldCreatedAt,
 	FieldPayload,
+	FieldActionKey,
+	FieldActorKey,
+	FieldSubjectKey,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -42,6 +51,12 @@ func ValidColumn(column string) bool {
 var (
 	// AppIDValidator is a validator for the "app_id" field. It is called by the builders before save.
 	AppIDValidator func(string) error
+	// ActionKeyValidator is a validator for the "action_key" field. It is called by the builders before save.
+	ActionKeyValidator func(string) error
+	// ActorKeyValidator is a validator for the "actor_key" field. It is called by the builders before save.
+	ActorKeyValidator func(string) error
+	// SubjectKeyValidator is a validator for the "subject_key" field. It is called by the builders before save.
+	SubjectKeyValidator func(string) error
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -62,4 +77,19 @@ func ByAppID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByActionKey orders the results by the action_key field.
+func ByActionKey(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldActionKey, opts...).ToFunc()
+}
+
+// ByActorKey orders the results by the actor_key field.
+func ByActorKey(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldActorKey, opts...).ToFunc()
+}
+
+// BySubjectKey orders the results by the subject_key field.
+func BySubjectKey(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSubjectKey, opts...).ToFunc()
 }

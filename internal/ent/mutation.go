@@ -5436,6 +5436,9 @@ type AuditEventMutation struct {
 	created_at    *int64
 	addcreated_at *int64
 	payload       *[]byte
+	action_key    *string
+	actor_key     *string
+	subject_key   *string
 	clearedFields map[string]struct{}
 	done          bool
 	oldValue      func(context.Context) (*AuditEvent, error)
@@ -5674,6 +5677,114 @@ func (m *AuditEventMutation) ResetPayload() {
 	m.payload = nil
 }
 
+// SetActionKey sets the "action_key" field.
+func (m *AuditEventMutation) SetActionKey(s string) {
+	m.action_key = &s
+}
+
+// ActionKey returns the value of the "action_key" field in the mutation.
+func (m *AuditEventMutation) ActionKey() (r string, exists bool) {
+	v := m.action_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActionKey returns the old "action_key" field's value of the AuditEvent entity.
+// If the AuditEvent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditEventMutation) OldActionKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActionKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActionKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActionKey: %w", err)
+	}
+	return oldValue.ActionKey, nil
+}
+
+// ResetActionKey resets all changes to the "action_key" field.
+func (m *AuditEventMutation) ResetActionKey() {
+	m.action_key = nil
+}
+
+// SetActorKey sets the "actor_key" field.
+func (m *AuditEventMutation) SetActorKey(s string) {
+	m.actor_key = &s
+}
+
+// ActorKey returns the value of the "actor_key" field in the mutation.
+func (m *AuditEventMutation) ActorKey() (r string, exists bool) {
+	v := m.actor_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActorKey returns the old "actor_key" field's value of the AuditEvent entity.
+// If the AuditEvent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditEventMutation) OldActorKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActorKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActorKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActorKey: %w", err)
+	}
+	return oldValue.ActorKey, nil
+}
+
+// ResetActorKey resets all changes to the "actor_key" field.
+func (m *AuditEventMutation) ResetActorKey() {
+	m.actor_key = nil
+}
+
+// SetSubjectKey sets the "subject_key" field.
+func (m *AuditEventMutation) SetSubjectKey(s string) {
+	m.subject_key = &s
+}
+
+// SubjectKey returns the value of the "subject_key" field in the mutation.
+func (m *AuditEventMutation) SubjectKey() (r string, exists bool) {
+	v := m.subject_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubjectKey returns the old "subject_key" field's value of the AuditEvent entity.
+// If the AuditEvent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditEventMutation) OldSubjectKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubjectKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubjectKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubjectKey: %w", err)
+	}
+	return oldValue.SubjectKey, nil
+}
+
+// ResetSubjectKey resets all changes to the "subject_key" field.
+func (m *AuditEventMutation) ResetSubjectKey() {
+	m.subject_key = nil
+}
+
 // Where appends a list predicates to the AuditEventMutation builder.
 func (m *AuditEventMutation) Where(ps ...predicate.AuditEvent) {
 	m.predicates = append(m.predicates, ps...)
@@ -5708,7 +5819,7 @@ func (m *AuditEventMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AuditEventMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 6)
 	if m.app_id != nil {
 		fields = append(fields, auditevent.FieldAppID)
 	}
@@ -5717,6 +5828,15 @@ func (m *AuditEventMutation) Fields() []string {
 	}
 	if m.payload != nil {
 		fields = append(fields, auditevent.FieldPayload)
+	}
+	if m.action_key != nil {
+		fields = append(fields, auditevent.FieldActionKey)
+	}
+	if m.actor_key != nil {
+		fields = append(fields, auditevent.FieldActorKey)
+	}
+	if m.subject_key != nil {
+		fields = append(fields, auditevent.FieldSubjectKey)
 	}
 	return fields
 }
@@ -5732,6 +5852,12 @@ func (m *AuditEventMutation) Field(name string) (ent.Value, bool) {
 		return m.CreatedAt()
 	case auditevent.FieldPayload:
 		return m.Payload()
+	case auditevent.FieldActionKey:
+		return m.ActionKey()
+	case auditevent.FieldActorKey:
+		return m.ActorKey()
+	case auditevent.FieldSubjectKey:
+		return m.SubjectKey()
 	}
 	return nil, false
 }
@@ -5747,6 +5873,12 @@ func (m *AuditEventMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldCreatedAt(ctx)
 	case auditevent.FieldPayload:
 		return m.OldPayload(ctx)
+	case auditevent.FieldActionKey:
+		return m.OldActionKey(ctx)
+	case auditevent.FieldActorKey:
+		return m.OldActorKey(ctx)
+	case auditevent.FieldSubjectKey:
+		return m.OldSubjectKey(ctx)
 	}
 	return nil, fmt.Errorf("unknown AuditEvent field %s", name)
 }
@@ -5776,6 +5908,27 @@ func (m *AuditEventMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPayload(v)
+		return nil
+	case auditevent.FieldActionKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActionKey(v)
+		return nil
+	case auditevent.FieldActorKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActorKey(v)
+		return nil
+	case auditevent.FieldSubjectKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubjectKey(v)
 		return nil
 	}
 	return fmt.Errorf("unknown AuditEvent field %s", name)
@@ -5849,6 +6002,15 @@ func (m *AuditEventMutation) ResetField(name string) error {
 		return nil
 	case auditevent.FieldPayload:
 		m.ResetPayload()
+		return nil
+	case auditevent.FieldActionKey:
+		m.ResetActionKey()
+		return nil
+	case auditevent.FieldActorKey:
+		m.ResetActorKey()
+		return nil
+	case auditevent.FieldSubjectKey:
+		m.ResetSubjectKey()
 		return nil
 	}
 	return fmt.Errorf("unknown AuditEvent field %s", name)
@@ -19500,6 +19662,16 @@ type UserMutation struct {
 	created_at       *int64
 	addcreated_at    *int64
 	payload          *[]byte
+	mfa              *int8
+	addmfa           *int8
+	risk             *int8
+	addrisk          *int8
+	appeal           *int8
+	addappeal        *int8
+	ban_until        *int64
+	addban_until     *int64
+	last_login       *int64
+	addlast_login    *int64
 	clearedFields    map[string]struct{}
 	done             bool
 	oldValue         func(context.Context) (*User, error)
@@ -19830,6 +20002,286 @@ func (m *UserMutation) ResetPayload() {
 	m.payload = nil
 }
 
+// SetMfa sets the "mfa" field.
+func (m *UserMutation) SetMfa(i int8) {
+	m.mfa = &i
+	m.addmfa = nil
+}
+
+// Mfa returns the value of the "mfa" field in the mutation.
+func (m *UserMutation) Mfa() (r int8, exists bool) {
+	v := m.mfa
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMfa returns the old "mfa" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldMfa(ctx context.Context) (v int8, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMfa is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMfa requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMfa: %w", err)
+	}
+	return oldValue.Mfa, nil
+}
+
+// AddMfa adds i to the "mfa" field.
+func (m *UserMutation) AddMfa(i int8) {
+	if m.addmfa != nil {
+		*m.addmfa += i
+	} else {
+		m.addmfa = &i
+	}
+}
+
+// AddedMfa returns the value that was added to the "mfa" field in this mutation.
+func (m *UserMutation) AddedMfa() (r int8, exists bool) {
+	v := m.addmfa
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMfa resets all changes to the "mfa" field.
+func (m *UserMutation) ResetMfa() {
+	m.mfa = nil
+	m.addmfa = nil
+}
+
+// SetRisk sets the "risk" field.
+func (m *UserMutation) SetRisk(i int8) {
+	m.risk = &i
+	m.addrisk = nil
+}
+
+// Risk returns the value of the "risk" field in the mutation.
+func (m *UserMutation) Risk() (r int8, exists bool) {
+	v := m.risk
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRisk returns the old "risk" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldRisk(ctx context.Context) (v int8, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRisk is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRisk requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRisk: %w", err)
+	}
+	return oldValue.Risk, nil
+}
+
+// AddRisk adds i to the "risk" field.
+func (m *UserMutation) AddRisk(i int8) {
+	if m.addrisk != nil {
+		*m.addrisk += i
+	} else {
+		m.addrisk = &i
+	}
+}
+
+// AddedRisk returns the value that was added to the "risk" field in this mutation.
+func (m *UserMutation) AddedRisk() (r int8, exists bool) {
+	v := m.addrisk
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRisk resets all changes to the "risk" field.
+func (m *UserMutation) ResetRisk() {
+	m.risk = nil
+	m.addrisk = nil
+}
+
+// SetAppeal sets the "appeal" field.
+func (m *UserMutation) SetAppeal(i int8) {
+	m.appeal = &i
+	m.addappeal = nil
+}
+
+// Appeal returns the value of the "appeal" field in the mutation.
+func (m *UserMutation) Appeal() (r int8, exists bool) {
+	v := m.appeal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppeal returns the old "appeal" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldAppeal(ctx context.Context) (v int8, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppeal is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppeal requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppeal: %w", err)
+	}
+	return oldValue.Appeal, nil
+}
+
+// AddAppeal adds i to the "appeal" field.
+func (m *UserMutation) AddAppeal(i int8) {
+	if m.addappeal != nil {
+		*m.addappeal += i
+	} else {
+		m.addappeal = &i
+	}
+}
+
+// AddedAppeal returns the value that was added to the "appeal" field in this mutation.
+func (m *UserMutation) AddedAppeal() (r int8, exists bool) {
+	v := m.addappeal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAppeal resets all changes to the "appeal" field.
+func (m *UserMutation) ResetAppeal() {
+	m.appeal = nil
+	m.addappeal = nil
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (m *UserMutation) SetBanUntil(i int64) {
+	m.ban_until = &i
+	m.addban_until = nil
+}
+
+// BanUntil returns the value of the "ban_until" field in the mutation.
+func (m *UserMutation) BanUntil() (r int64, exists bool) {
+	v := m.ban_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBanUntil returns the old "ban_until" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldBanUntil(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBanUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBanUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBanUntil: %w", err)
+	}
+	return oldValue.BanUntil, nil
+}
+
+// AddBanUntil adds i to the "ban_until" field.
+func (m *UserMutation) AddBanUntil(i int64) {
+	if m.addban_until != nil {
+		*m.addban_until += i
+	} else {
+		m.addban_until = &i
+	}
+}
+
+// AddedBanUntil returns the value that was added to the "ban_until" field in this mutation.
+func (m *UserMutation) AddedBanUntil() (r int64, exists bool) {
+	v := m.addban_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBanUntil resets all changes to the "ban_until" field.
+func (m *UserMutation) ResetBanUntil() {
+	m.ban_until = nil
+	m.addban_until = nil
+}
+
+// SetLastLogin sets the "last_login" field.
+func (m *UserMutation) SetLastLogin(i int64) {
+	m.last_login = &i
+	m.addlast_login = nil
+}
+
+// LastLogin returns the value of the "last_login" field in the mutation.
+func (m *UserMutation) LastLogin() (r int64, exists bool) {
+	v := m.last_login
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastLogin returns the old "last_login" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldLastLogin(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastLogin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastLogin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastLogin: %w", err)
+	}
+	return oldValue.LastLogin, nil
+}
+
+// AddLastLogin adds i to the "last_login" field.
+func (m *UserMutation) AddLastLogin(i int64) {
+	if m.addlast_login != nil {
+		*m.addlast_login += i
+	} else {
+		m.addlast_login = &i
+	}
+}
+
+// AddedLastLogin returns the value that was added to the "last_login" field in this mutation.
+func (m *UserMutation) AddedLastLogin() (r int64, exists bool) {
+	v := m.addlast_login
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLastLogin resets all changes to the "last_login" field.
+func (m *UserMutation) ResetLastLogin() {
+	m.last_login = nil
+	m.addlast_login = nil
+}
+
 // Where appends a list predicates to the UserMutation builder.
 func (m *UserMutation) Where(ps ...predicate.User) {
 	m.predicates = append(m.predicates, ps...)
@@ -19864,7 +20316,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 10)
 	if m.app_id != nil {
 		fields = append(fields, user.FieldAppID)
 	}
@@ -19879,6 +20331,21 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.payload != nil {
 		fields = append(fields, user.FieldPayload)
+	}
+	if m.mfa != nil {
+		fields = append(fields, user.FieldMfa)
+	}
+	if m.risk != nil {
+		fields = append(fields, user.FieldRisk)
+	}
+	if m.appeal != nil {
+		fields = append(fields, user.FieldAppeal)
+	}
+	if m.ban_until != nil {
+		fields = append(fields, user.FieldBanUntil)
+	}
+	if m.last_login != nil {
+		fields = append(fields, user.FieldLastLogin)
 	}
 	return fields
 }
@@ -19898,6 +20365,16 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.CreatedAt()
 	case user.FieldPayload:
 		return m.Payload()
+	case user.FieldMfa:
+		return m.Mfa()
+	case user.FieldRisk:
+		return m.Risk()
+	case user.FieldAppeal:
+		return m.Appeal()
+	case user.FieldBanUntil:
+		return m.BanUntil()
+	case user.FieldLastLogin:
+		return m.LastLogin()
 	}
 	return nil, false
 }
@@ -19917,6 +20394,16 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldCreatedAt(ctx)
 	case user.FieldPayload:
 		return m.OldPayload(ctx)
+	case user.FieldMfa:
+		return m.OldMfa(ctx)
+	case user.FieldRisk:
+		return m.OldRisk(ctx)
+	case user.FieldAppeal:
+		return m.OldAppeal(ctx)
+	case user.FieldBanUntil:
+		return m.OldBanUntil(ctx)
+	case user.FieldLastLogin:
+		return m.OldLastLogin(ctx)
 	}
 	return nil, fmt.Errorf("unknown User field %s", name)
 }
@@ -19961,6 +20448,41 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetPayload(v)
 		return nil
+	case user.FieldMfa:
+		v, ok := value.(int8)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMfa(v)
+		return nil
+	case user.FieldRisk:
+		v, ok := value.(int8)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRisk(v)
+		return nil
+	case user.FieldAppeal:
+		v, ok := value.(int8)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppeal(v)
+		return nil
+	case user.FieldBanUntil:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBanUntil(v)
+		return nil
+	case user.FieldLastLogin:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastLogin(v)
+		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)
 }
@@ -19975,6 +20497,21 @@ func (m *UserMutation) AddedFields() []string {
 	if m.addcreated_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
+	if m.addmfa != nil {
+		fields = append(fields, user.FieldMfa)
+	}
+	if m.addrisk != nil {
+		fields = append(fields, user.FieldRisk)
+	}
+	if m.addappeal != nil {
+		fields = append(fields, user.FieldAppeal)
+	}
+	if m.addban_until != nil {
+		fields = append(fields, user.FieldBanUntil)
+	}
+	if m.addlast_login != nil {
+		fields = append(fields, user.FieldLastLogin)
+	}
 	return fields
 }
 
@@ -19987,6 +20524,16 @@ func (m *UserMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedSessionEpoch()
 	case user.FieldCreatedAt:
 		return m.AddedCreatedAt()
+	case user.FieldMfa:
+		return m.AddedMfa()
+	case user.FieldRisk:
+		return m.AddedRisk()
+	case user.FieldAppeal:
+		return m.AddedAppeal()
+	case user.FieldBanUntil:
+		return m.AddedBanUntil()
+	case user.FieldLastLogin:
+		return m.AddedLastLogin()
 	}
 	return nil, false
 }
@@ -20009,6 +20556,41 @@ func (m *UserMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddCreatedAt(v)
+		return nil
+	case user.FieldMfa:
+		v, ok := value.(int8)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMfa(v)
+		return nil
+	case user.FieldRisk:
+		v, ok := value.(int8)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRisk(v)
+		return nil
+	case user.FieldAppeal:
+		v, ok := value.(int8)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAppeal(v)
+		return nil
+	case user.FieldBanUntil:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBanUntil(v)
+		return nil
+	case user.FieldLastLogin:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastLogin(v)
 		return nil
 	}
 	return fmt.Errorf("unknown User numeric field %s", name)
@@ -20051,6 +20633,21 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldPayload:
 		m.ResetPayload()
+		return nil
+	case user.FieldMfa:
+		m.ResetMfa()
+		return nil
+	case user.FieldRisk:
+		m.ResetRisk()
+		return nil
+	case user.FieldAppeal:
+		m.ResetAppeal()
+		return nil
+	case user.FieldBanUntil:
+		m.ResetBanUntil()
+		return nil
+	case user.FieldLastLogin:
+		m.ResetLastLogin()
 		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)

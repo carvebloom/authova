@@ -1,6 +1,6 @@
 # 登录流程与数据库映射
 
-当前 MySQL schema v5 的结构以 `internal/migrations/sql/mysql` 和迁移执行器为准。下列流程图保留首版用例示例，运行资格以具体测试回执为准。
+当前 MySQL schema v6 的结构以 `internal/migrations/sql/mysql` 和迁移执行器为准。下列流程图保留首版用例示例，运行资格以具体测试回执为准。
 
 ## 运行关系
 
@@ -69,7 +69,7 @@ Client 不匹配不能撤销别的 family。内省从一个主库新快照读取
 
 ## 物理表映射
 
-41 张产品表中 32 张由 Ent 映射，9 张只用显式 SQL。另有 3 张迁移账表，独立空库正常迁移后共 44 张。表数量随功能变化，新增表需要说明数据来源、作用域、热路径索引与清理时机，并更新物理映射测试。
+38 张产品表中 32 张由 Ent 映射，6 张只用显式 SQL。另有 3 张迁移账表，独立空库正常迁移后共 41 张。表数量随功能变化，新增表需要说明数据来源、作用域、热路径索引与清理时机，并更新物理映射测试。
 
 | 组 | 表 | 热事实和隔离 |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ Client 不匹配不能撤销别的 family。内省从一个主库新快照读取
 | 平台管理 | operators, management_sessions, platform_idempotency | 独立 operator，不是 App User；会话摘要/当前角色/到期与创建幂等 |
 | 身份 | users, identifiers | `(app_id,id)` 主键；`(app_id,kind,digest)` 唯一标识；status/epoch 为类型列 |
 | Client | clients | App 内 client_id 唯一；kind/introspection 元数据约束；秘密密文 |
-| 固定管理 | admin_grants, owner_locks | 角色授权保存在 admin_grants。LockOwners 实际锁定 apps 行，owner_locks 仅保留历史 DDL，不写入 |
+| 固定管理 | admin_grants | 角色授权按应用隔离。LockOwners 锁定 apps 行 |
 | 登录态 | sessions, flows, challenges, codes | App 复合 FK；会话 epoch、挑战/code到期及一次性消费 |
 | 令牌 | access_tokens, refresh_families, refresh_tokens | Token/family/session/Client 的同 App 外键；代次锁与重用撤销 |
 | 外部身份 | connections, external_identities | App+Connection+subject_digest 唯一；不跨 App/email 合并 |
@@ -88,7 +88,7 @@ Client 不匹配不能撤销别的 family。内省从一个主库新快照读取
 | Agent | agents, agent_installations, agent_grants, agent_tokens | 核对安装、授权、租户及版本，绑定访问令牌 |
 | 组织 | organizations, organization_members, organization_client_admissions, organization_tokens | 成员和客户端准入独立，令牌绑定签发时的版本 |
 | 投递调度 | outbox_dispatch | 每个应用的领取时机与锁，独立于各消息的重试和租约 |
-| 运营投影 | ops_accounts, ops_events, audit_search | 账号筛选、按用户查历史、按审计字段摘要检索；随权威行级联清理 |
+| 运营投影 | ops_events | 一条审计可关联多个用户，按用户检索，随审计行级联清理。账号筛选列在 users，审计检索摘要在 audit_events |
 | 统计 | ops_counts, ops_activity | 分片汇总和用户每日活动；活动明细滚动清理，历史汇总单独保留 |
 | 治理 | operation_rules, operation_work | 权限规则和有状态的审批、异步工作项分别管理 |
 | 迁移 | authova_schema, authova_migration_history, authova_atlas_revisions | 启动版本与 dirty 状态、逐版本校验和、Atlas 语句进度 |

@@ -209,6 +209,9 @@ var (
 		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "created_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
+		{Name: "action_key", Type: field.TypeString, Size: 36, Default: map[string]schema.Expr{"mysql": "\"\""}, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "actor_key", Type: field.TypeString, Size: 36, Default: map[string]schema.Expr{"mysql": "\"\""}, SchemaType: map[string]string{"mysql": "varchar(36)"}},
+		{Name: "subject_key", Type: field.TypeString, Size: 36, Default: map[string]schema.Expr{"mysql": "\"\""}, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 	}
 	// AuditEventsTable holds the schema information for the "audit_events" table.
 	AuditEventsTable = &schema.Table{
@@ -220,6 +223,21 @@ var (
 				Name:    "audit_events_created_at_id_idx",
 				Unique:  false,
 				Columns: []*schema.Column{AuditEventsColumns[1], AuditEventsColumns[2], AuditEventsColumns[0]},
+			},
+			{
+				Name:    "audit_events_actor_idx",
+				Unique:  false,
+				Columns: []*schema.Column{AuditEventsColumns[1], AuditEventsColumns[5], AuditEventsColumns[2], AuditEventsColumns[0]},
+			},
+			{
+				Name:    "audit_events_subject_idx",
+				Unique:  false,
+				Columns: []*schema.Column{AuditEventsColumns[1], AuditEventsColumns[6], AuditEventsColumns[2], AuditEventsColumns[0]},
+			},
+			{
+				Name:    "audit_events_action_idx",
+				Unique:  false,
+				Columns: []*schema.Column{AuditEventsColumns[1], AuditEventsColumns[4], AuditEventsColumns[2], AuditEventsColumns[0]},
 			},
 		},
 	}
@@ -721,6 +739,11 @@ var (
 		{Name: "session_epoch", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 		{Name: "created_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
+		{Name: "mfa", Type: field.TypeInt8, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "tinyint"}},
+		{Name: "risk", Type: field.TypeInt8, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "tinyint"}},
+		{Name: "appeal", Type: field.TypeInt8, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "tinyint"}},
+		{Name: "ban_until", Type: field.TypeInt64, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "bigint"}},
+		{Name: "last_login", Type: field.TypeInt64, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "bigint"}},
 	}
 	// UsersTable holds the schema information for the "users" table.
 	UsersTable = &schema.Table{
@@ -732,6 +755,36 @@ var (
 				Name:    "users_status_id_idx",
 				Unique:  false,
 				Columns: []*schema.Column{UsersColumns[1], UsersColumns[2], UsersColumns[0]},
+			},
+			{
+				Name:    "users_created_idx",
+				Unique:  false,
+				Columns: []*schema.Column{UsersColumns[1], UsersColumns[4], UsersColumns[0]},
+			},
+			{
+				Name:    "users_status_idx",
+				Unique:  false,
+				Columns: []*schema.Column{UsersColumns[1], UsersColumns[2], UsersColumns[4], UsersColumns[0]},
+			},
+			{
+				Name:    "users_risk_idx",
+				Unique:  false,
+				Columns: []*schema.Column{UsersColumns[1], UsersColumns[7], UsersColumns[4], UsersColumns[0]},
+			},
+			{
+				Name:    "users_mfa_idx",
+				Unique:  false,
+				Columns: []*schema.Column{UsersColumns[1], UsersColumns[6], UsersColumns[4], UsersColumns[0]},
+			},
+			{
+				Name:    "users_appeal_idx",
+				Unique:  false,
+				Columns: []*schema.Column{UsersColumns[1], UsersColumns[8], UsersColumns[4], UsersColumns[0]},
+			},
+			{
+				Name:    "users_expiry_idx",
+				Unique:  false,
+				Columns: []*schema.Column{UsersColumns[1], UsersColumns[2], UsersColumns[9], UsersColumns[0]},
 			},
 		},
 	}

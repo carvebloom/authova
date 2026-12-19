@@ -31,8 +31,7 @@ func (s *Store) VerifyOperations(ctx context.Context, app string) error {
 }
 
 func (t *tx) checkAccounts() error {
-	rows, err := t.rows(`SELECT u.id,u.payload,u.status,u.created_at,p.status,p.created_at,p.mfa,p.risk,p.appeal,p.ban_until
- FROM users u LEFT JOIN ops_accounts p ON p.app_id=u.app_id AND p.user_id=u.id WHERE u.app_id=?`, t.app)
+	rows, err := t.rows(`SELECT id,payload,status,created_at,mfa,risk,appeal,ban_until FROM users WHERE app_id=?`, t.app)
 	if err != nil {
 		return err
 	}
@@ -40,17 +39,17 @@ func (t *tx) checkAccounts() error {
 	counts := map[string]int{}
 	for rows.Next() {
 		var u domain.User
-		var id, storedStatus, status string
-		var storedAt, at, until int64
+		var id, status string
+		var at, until int64
 		var mfa, risk, appeal bool
 		var payload []byte
-		if err = rows.Scan(&id, &payload, &storedStatus, &storedAt, &status, &at, &mfa, &risk, &appeal, &until); err != nil {
+		if err = rows.Scan(&id, &payload, &status, &at, &mfa, &risk, &appeal, &until); err != nil {
 			return errors.New("account projection incomplete")
 		}
 		if err = t.open("user", payload, &u); err != nil {
 			return err
 		}
-		if storedStatus != status || storedAt != at || u.ID != id || u.AppID != t.app || u.Status != status || u.CreatedAt.Unix() != at || (u.TOTPSecret != "") != mfa || u.Risk != risk || (u.Appeal != "") != appeal || until != u.BanUntil {
+		if u.ID != id || u.AppID != t.app || u.Status != status || u.CreatedAt.Unix() != at || (u.TOTPSecret != "") != mfa || u.Risk != risk || (u.Appeal != "") != appeal || until != u.BanUntil {
 			return errors.New("account projection mismatch")
 		}
 		counts["total"]++
@@ -69,13 +68,6 @@ func (t *tx) checkAccounts() error {
 	if err = rows.Err(); err != nil {
 		return classify(err)
 	}
-	var size int
-	if err = t.one("SELECT COUNT(*) FROM ops_accounts WHERE app_id=?", t.app).Scan(&size); err != nil {
-		return classify(err)
-	}
-	if size != counts["total"] {
-		return errors.New("account projection count mismatch")
-	}
 	actual, err := t.Counters(0, 0)
 	if err != nil {
 		return err
@@ -89,8 +81,8 @@ func (t *tx) checkAccounts() error {
 }
 
 func (t *tx) checkAuditSearch() error {
-	rows, err := t.rows(`SELECT a.id,a.payload,a.created_at,i.created_at,i.actor_key,i.subject_key,i.action_key,e.user_id,e.created_at,e.kind
- FROM audit_events a LEFT JOIN audit_search i ON a.app_id=i.app_id AND a.id=i.event_id
+	rows, err := t.rows(`SELECT a.id,a.payload,a.created_at,a.actor_key,a.subject_key,a.action_key,e.user_id,e.created_at,e.kind
+ FROM audit_events a
  LEFT JOIN ops_events e ON e.app_id=a.app_id AND e.event_id=a.id
  WHERE a.app_id=? ORDER BY a.id`, t.app)
 	if err != nil {
@@ -105,11 +97,11 @@ func (t *tx) checkAuditSearch() error {
 	var seen bool
 	for rows.Next() {
 		var id, actor, subject, action string
-		var at, indexed int64
+		var at int64
 		var key sql.NullString
 		var eventAt, eventKindID sql.NullInt64
 		var payload []byte
-		if err = rows.Scan(&id, &payload, &at, &indexed, &actor, &subject, &action, &key, &eventAt, &eventKindID); err != nil {
+		if err = rows.Scan(&id, &payload, &at, &actor, &subject, &action, &key, &eventAt, &eventKindID); err != nil {
 			return errors.New("audit index incomplete")
 		}
 		if !seen || id != previous {
@@ -120,7 +112,7 @@ func (t *tx) checkAuditSearch() error {
 			if err = t.open("audit", payload, &a); err != nil {
 				return err
 			}
-			if a.ID != id || a.AppID != t.app || a.CreatedAt.Unix() != at || indexed != at || t.auditDigest("actor", a.ActorID) != actor || t.auditDigest("subject", a.SubjectID) != subject || t.auditDigest("action", a.Action) != action {
+			if a.ID != id || a.AppID != t.app || a.CreatedAt.Unix() != at || t.auditDigest("actor", a.ActorID) != actor || t.auditDigest("subject", a.SubjectID) != subject || t.auditDigest("action", a.Action) != action {
 				return errors.New("audit index mismatch")
 			}
 			expected = t.eventKeys(a)
