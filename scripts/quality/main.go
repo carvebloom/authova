@@ -8,8 +8,10 @@ import (
 	"go/format"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -40,38 +42,23 @@ func complexity(body *ast.BlockStmt) int {
 
 const maxLines, maxScore = 180, 40
 
-func isWideTx(expr ast.Expr, alias string) bool {
-	switch t := expr.(type) {
-	case *ast.Ident:
-		return alias == "." && (t.Name == "AppTx" || t.Name == "PlatformTx")
-	case *ast.SelectorExpr:
-		id, ok := t.X.(*ast.Ident)
-		return ok && id.Name == alias && (t.Sel.Name == "AppTx" || t.Sel.Name == "PlatformTx")
-	case *ast.StarExpr:
-		return isWideTx(t.X, alias)
-	case *ast.ParenExpr:
-		return isWideTx(t.X, alias)
-	}
-	return false
-}
-
-func check(path string, bodies map[string]string) error {
+func check(layer, path string, bodies map[string]string) error {
 	fs := token.NewFileSet()
-	file, err := parser.ParseFile(fs, path, nil, 0)
+	file, err := parser.ParseFile(fs, path, nil, parser.ParseComments|parser.SkipObjectResolution)
 	if err != nil {
 		return err
 	}
-	// The store owns the transaction boundary. Helpers must declare only
-	// the capabilities they use, even when the port is imported under an alias.
-	portsAlias := ""
 	for _, spec := range file.Imports {
-		name, _ := strconv.Unquote(spec.Path.Value)
-		if name == "github.com/carvebloom/authova/internal/ports" {
-			portsAlias = "ports"
-			if spec.Name != nil {
-				portsAlias = spec.Name.Name
-			}
+		dep, err := strconv.Unquote(spec.Path.Value)
+		if err != nil || !allowed(layer, dep) {
+			return fmt.Errorf("%s: forbidden dependency %q", path, dep)
 		}
+	}
+	if ast.IsGenerated(file) {
+		return nil
+	}
+	if err := checkTransactions(fs, path, file); err != nil {
+		return err
 	}
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
@@ -79,13 +66,6 @@ func check(path string, bodies map[string]string) error {
 			continue
 		}
 		label := path + "." + fn.Name.Name
-		if strings.HasPrefix(path, "internal/application/") && portsAlias != "" {
-			for _, param := range fn.Type.Params.List {
-				if isWideTx(param.Type, portsAlias) {
-					return fmt.Errorf("%s must use a narrow transaction interface", label)
-				}
-			}
-		}
 		lines := fs.Position(fn.End()).Line - fs.Position(fn.Pos()).Line + 1
 		score := complexity(fn.Body)
 		if lines > maxLines || score > maxScore {
@@ -146,19 +126,32 @@ var layers = map[string]string{
 	"sdk/login":                     "",
 }
 
+func allowedExternal(layer, dep string) bool {
+	switch layer {
+	case "internal/domain", "internal/ports":
+		// Keep domain rules and port signatures independent of frameworks.
+		root, _, _ := strings.Cut(dep, "/")
+		return !strings.Contains(root, ".") && root != "database" && root != "net" && dep != "C"
+	case "internal/application":
+		for _, prefix := range []string{"database/", "entgo.io/", "github.com/go-sql-driver/", "github.com/valkey-io/"} {
+			if strings.HasPrefix(dep, prefix) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func allowed(layer, dep string) bool {
 	const module = "github.com/carvebloom/authova/"
 	const prefix = module + "internal/"
-	if (layer == "internal/domain" || layer == "internal/ports" || layer == "internal/application") && (dep == "database/sql" || strings.HasPrefix(dep, "entgo.io/") || strings.HasPrefix(dep, "github.com/go-sql-driver/")) {
-		return false
+	if !strings.HasPrefix(dep, module) {
+		return allowedExternal(layer, dep)
 	}
 	if dep == module+layer || strings.HasPrefix(dep, module+layer+"/") {
 		return true
 	}
 	if !strings.HasPrefix(dep, prefix) {
-		if !strings.HasPrefix(dep, module) {
-			return true
-		}
 		// Only wire adapters consume generated public API types.
 		switch strings.TrimPrefix(dep, module) {
 		case "console/internal/coreapi", "console/internal/diagnostic", "console/internal/valkeyconfig":
@@ -188,21 +181,8 @@ func checkLayer(dir string, bodies map[string]string) error {
 		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly|parser.ParseComments)
-		if err != nil {
-			return err
-		}
-		for _, spec := range f.Imports {
-			dep, err := strconv.Unquote(spec.Path.Value)
-			if err != nil || !allowed(dir, dep) {
-				return fmt.Errorf("%s: forbidden dependency %q", path, dep)
-			}
-		}
 		count++
-		if ast.IsGenerated(f) {
-			return nil
-		}
-		return check(filepath.ToSlash(path), bodies)
+		return check(dir, filepath.ToSlash(path), bodies)
 	})
 	if err != nil {
 		return err
@@ -250,7 +230,7 @@ func run() error {
 	// Console has independently built Valkey and diagnostic adapters. Keep
 	// their duplication checks separate from the Core equivalents.
 	consoleBodies := map[string]string{}
-	for dir := range layers {
+	for _, dir := range slices.Sorted(maps.Keys(layers)) {
 		if strings.HasPrefix(dir, "console/internal/") {
 			if err := checkLayer(dir, consoleBodies); err != nil {
 				return err

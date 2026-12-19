@@ -11,6 +11,7 @@ MINIMUM = {
     "application/report_batch.go": {"validateBatch": 100},
     "application/account_policy.go": {"permits": 100, "needsReview": 100, "lookupAction": 100},
     "application/governance.go": {"OperationAccess": 80, "validShape": 100},
+    "application/platform_apps.go": {"apply": 100, "changeApp": 100},
     "application/jobs.go": {"matchesRecord": 100, "validPayload": 100, "accessibleBy": 100},
     "application/report_worker.go": {"accumulate": 100, "runBatch": 80},
 }

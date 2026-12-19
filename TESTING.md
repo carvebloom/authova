@@ -208,7 +208,7 @@ Python 本地与 CI 使用同一 discovery，命名匹配但没有 TestCase 也�
 `go test <包> -run '^$' -fuzz '^Fuzz目标$' -fuzztime=30s -parallel=2`；普通 go test 不算主动 fuzz。
 ### 代码质量与性能回归
 
-- `make check` 包含 `make quality-code`。Go AST 检查递归覆盖 domain、ports、application、protocol、transport、storage/sqlstore 以及 Console BFF。直接依赖按层限定。应用层函数参数直接接收完整 `ports.AppTx` 会失败，事务入口的回调可以持有完整事务。辅助函数按实际使用的读写能力声明，锁与提交仍由原事务负责。
+- `make check` 包含 `make quality-code`。Go AST 检查递归覆盖 domain、ports、application、protocol、transport、storage/sqlstore 以及 Console BFF。直接依赖按层限定。领域层和端口层禁止直接引入第三方框架、网络与数据库包。应用层只允许在回调签名中直接使用完整的 `ports.AppTx` 和 `ports.PlatformTx`，辅助函数、返回值、字段和类型别名必须收窄依赖。HTTP 层只允许通过 `.Store` 访问 Health、Stats 和 RouteApp，不得直接打开事务或保留 Store。检查针对源码结构，不能替代运行时鉴权和提交失败回归。
 - 手写函数上限为 180 行、分支评分 40（初值 1，if、循环、非默认 case、&&、|| 各加 1）。所有受检函数执行相同上限，`scripts/quality/main.go` 不设历史函数例外。至少 25 行的完全相同函数体会被拒绝。检查不识别改名或部分重复。
 - `npm --prefix console/web run lint` 同时检查 TypeScript 相对导入图、循环、跨模块引用及页面直接请求。API 只依赖同层或外部库，shared 不能反向依赖业务页面。跨业务功能只允许列明的入口。非测试 TSX 文件上限 350 行。请求、响应校验与错误映射放在 API 层，交互状态与请求生命周期放到 hook。
 - `make quality-coverage` 用独立临时目录生成 Go 语句覆盖率。身份策略、状态机、权限、审批和批处理的关键函数分别设最低值，缺失函数也失败。范围和阈值见 `scripts/quality/coverage.py`。
