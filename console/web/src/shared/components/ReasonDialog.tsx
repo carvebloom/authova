@@ -20,6 +20,8 @@ export interface ReasonDialogProps {
    */
   frozen?: boolean
   /** 权威读回（如 reloadApp / 列表 reload）；返回 false 表示读回失败，保持冻结 */
+  /** 成功读回后丢弃原操作，须从刷新后的列表重新选取目标 */
+  discardOnReconcile?: boolean
   onReconcile?: () => Promise<boolean | void>
   /** 结果未知时通知页面级留存记录 */
   onUnknown?: (error: ApiError) => void
@@ -45,6 +47,7 @@ function ReasonForm({
   confirmLabel,
   danger = false,
   frozen = false,
+  discardOnReconcile = false,
   onReconcile,
   onUnknown,
   onClose,
@@ -71,7 +74,16 @@ function ReasonForm({
     setError(null)
     try {
       const ok = await onReconcile()
-      if (ok === false) return
+      if (ok === false) {
+        setError(
+          new ApiError({ status: 0, title: '核对失败', detail: '未能读取最新状态，请重试。' }),
+        )
+        return
+      }
+      if (discardOnReconcile) {
+        onClose()
+        return
+      }
       // 读回成功：解除冻结并清空旧输入（原因不会残留进下一次提交）
       setUnknown(null)
       setStale(false)

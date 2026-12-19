@@ -43,9 +43,11 @@ export function SigningKeysSection({
   const [revokingId, setRevokingId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   // 对象本体始终从最新列表取：核对读回后 copy 与版本随之更新
-  const revoking = revokingId
-    ? (keys.data?.items.find((k) => k.key_id === revokingId) ?? null)
-    : null
+  if (revokingId && (!canRotateKeys || keys.error?.isAccessDenied)) setRevokingId(null)
+  const revoking =
+    revokingId && canRotateKeys
+      ? (keys.data?.items.find((k) => k.key_id === revokingId) ?? null)
+      : null
 
   return (
     <section className="panel" aria-label="签名密钥">
@@ -148,6 +150,7 @@ export function SigningKeysSection({
         confirmLabel="确认紧急吊销"
         danger
         onClose={() => setRevokingId(null)}
+        discardOnReconcile
         onReconcile={keys.reload}
         onSubmit={async (reason) => {
           if (!revoking || !keys.data) return

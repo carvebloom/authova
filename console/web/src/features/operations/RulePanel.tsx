@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { readRule, saveRule } from '../../api/governance'
+import { useEffect, useState } from 'react'
+import { readRule, saveRule, isTemporary, type Profile } from '../../api/governance'
 import { Button } from '../../shared/components/Button'
 import { ReasonDialog } from '../../shared/components/ReasonDialog'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
@@ -7,7 +7,7 @@ import { Loading } from '../../shared/components/States'
 import { useAsync } from '../../shared/hooks/useAsync'
 import { formatUnixSeconds } from '../../shared/utils/format'
 
-const profiles: Record<string, string> = {
+const profiles: Record<Profile, string> = {
   default: '按原角色执行',
   strict: '双人复核',
   readonly: '只读',
@@ -38,7 +38,7 @@ export function RulePanel({ path }: { path: string }) {
             aria-label="应用管理员用户 ID"
             placeholder="应用管理员用户 ID"
             required
-            pattern="[0-9a-f\-]{36}"
+            pattern="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
             value={search}
             onChange={(e) => {
               bind('')
@@ -55,24 +55,36 @@ export function RulePanel({ path }: { path: string }) {
 
 function Policy({ path, principal }: { path: string; principal: string }) {
   const state = useAsync(path + '#' + principal, (signal) => readRule(path, principal, signal))
-  const [change, set] = useState('')
+  const [change, set] = useState<Profile | ''>('')
   const [hours, period] = useState(24)
   const [notice, note] = useState('')
   const rule = state.data
+  if (state.error && change) set('')
   if (state.error) return <ErrorNotice error={state.error} onRetry={state.reload} />
   if (!rule) return <Loading />
   const strict = rule.profile === 'strict'
   return (
     <div className="ops">
       <div className="ops-controls">
-        <strong>
-          {principal ? '当前限制' : '高风险操作'} · {profiles[rule.profile]}
-        </strong>
-        {rule.expires > 0 && <small>{'到期后只读 · ' + formatUnixSeconds(rule.expires)}</small>}
+        {rule.expires > 0 ? (
+          <TemporaryPolicy expires={rule.expires} profile={rule.profile} />
+        ) : (
+          <strong>
+            {principal ? '当前限制' : '高风险操作'} · {profiles[rule.profile]}
+          </strong>
+        )}
         {principal ? (
           <>
-            {['readonly', 'support', 'security', 'default'].map((k) => (
-              <Button disabled={state.refreshing} size="sm" key={k} onClick={() => set(k)}>
+            {(['readonly', 'support', 'security', 'default'] as const).map((k) => (
+              <Button
+                disabled={state.refreshing}
+                size="sm"
+                key={k}
+                onClick={() => {
+                  period(24)
+                  set(k)
+                }}
+              >
                 {profiles[k]}
               </Button>
             ))}
@@ -95,11 +107,12 @@ function Policy({ path, principal }: { path: string; principal: string }) {
           title={'切换至' + profiles[change]}
           confirmLabel="保存策略"
           danger
+          description={'当前配置：' + profiles[rule.profile] + ' → 新配置：' + profiles[change]}
           summary={
             principal ? (
               <>
                 <p>目标 ID · {principal}</p>
-                {['support', 'security'].includes(change) && (
+                {isTemporary(change) && (
                   <label>
                     有效时长
                     <select
@@ -109,7 +122,7 @@ function Policy({ path, principal }: { path: string; principal: string }) {
                     >
                       {[1, 6, 24, 168, 720].map((n) => (
                         <option value={n} key={n}>
-                          {n} 小时
+                          {n < 24 ? n + ' 小时' : n / 24 + ' 天'}
                         </option>
                       ))}
                     </select>
@@ -121,6 +134,7 @@ function Policy({ path, principal }: { path: string; principal: string }) {
             )
           }
           onClose={() => set('')}
+          discardOnReconcile
           onReconcile={state.reload}
           onSubmit={async (reason) => {
             await saveRule(path, rule, principal, change, hours, reason)
@@ -132,4 +146,40 @@ function Policy({ path, principal }: { path: string; principal: string }) {
       )}
     </div>
   )
+}
+
+function TemporaryPolicy({ expires, profile }: { expires: number; profile: Profile }) {
+  const [now, tick] = useState(() => Math.floor(Date.now() / 1000))
+  const remaining = expires - now
+  useEffect(() => {
+    if (remaining <= 0) return
+    const timer = setTimeout(
+      () => tick(Math.floor(Date.now() / 1000)),
+      Math.min(remaining, 60) * 1000,
+    )
+    return () => clearTimeout(timer)
+  }, [remaining])
+  const label =
+    remaining <= 0
+      ? '已过期，当前只读'
+      : remaining < 60
+        ? '剩余不足 1 分钟'
+        : '剩余 ' + remainingTime(remaining)
+  return (
+    <>
+      <strong>当前限制 · {remaining <= 0 ? '只读' : profiles[profile]}</strong>
+      <small>
+        {profiles[profile]} · {label} · 到期时间 {formatUnixSeconds(expires)}
+      </small>
+    </>
+  )
+}
+
+function remainingTime(seconds: number) {
+  const total = Math.ceil(seconds / 60)
+  const parts = [Math.floor(total / 1440), Math.floor(total / 60) % 24, total % 60]
+  return parts
+    .map((n, i) => (n ? n + [' 天', ' 小时', ' 分钟'][i]! : null))
+    .filter(Boolean)
+    .join(' ')
 }

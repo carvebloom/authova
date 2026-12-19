@@ -205,9 +205,9 @@ describe('OverviewTab 签名密钥', () => {
     await user.click(within(dialog).getByRole('button', { name: '重新加载最新状态' }))
     // 读回走 GET /keys（权威核对），解除冻结但不自动重试
     await waitFor(() => expect(keysReads()).toBeGreaterThan(readsBefore))
-    await waitFor(() =>
-      expect(within(dialog).getByRole('button', { name: '确认紧急吊销' })).toBeEnabled(),
-    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(screen.getAllByRole('button', { name: '紧急吊销' })[0]!)
+    expect(within(screen.getByRole('dialog')).getByLabelText('操作原因')).toHaveValue('')
     expect(calls.filter((c) => c.url === REVOKE_URL)).toHaveLength(1)
   })
 

@@ -269,3 +269,19 @@ describe('ClientsTab 客户端密钥轮换', () => {
     expect(screen.queryByRole('button', { name: '编辑' })).not.toBeInTheDocument()
   })
 })
+
+it('撤销旧密钥结果未知时重新读取后关闭旧确认，不自动再次撤销', async () => {
+  const user = userEvent.setup()
+  const { calls } = stubSecretApi({
+    client: { ...confClient, previous_secret_expires_at: Math.floor(Date.now() / 1000) + 3600 },
+    onRevokePrevious: () => errorResponse(503),
+  })
+  renderClients()
+  await user.click(await screen.findByRole('button', { name: '撤销旧密钥' }))
+  const dialog = within(screen.getByRole('dialog'))
+  await user.type(dialog.getByLabelText('操作原因'), '已确认')
+  await user.click(dialog.getByRole('button', { name: '确认撤销旧密钥' }))
+  await user.click(await dialog.findByRole('button', { name: '重新加载最新状态' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(calls.filter((c) => c.url === REVOKE_PREV_URL)).toHaveLength(1)
+})

@@ -27,7 +27,12 @@ it('复核只允许另一位所有者，保留审批对象和原始理由', asyn
     state: 'pending',
     revision: 1,
     expires: 1999999999,
-    command: { action: 'disable', reason: '需要人工复核', until: 0, targets: [{ id: 'target' }] },
+    command: {
+      action: 'disable',
+      reason: '需要人工复核',
+      until: 0,
+      targets: [{ id: 'target', epoch: 1, revision: 0 }],
+    },
   }
   stubFetch((c) =>
     c.url.includes('view=rule')
@@ -249,7 +254,7 @@ it('核对失败时保留冻结，失去权限后清空任务和弹窗', async (
   await user.type(dialog.getByRole('textbox', { name: /操作原因/ }), '测试暂停')
   await user.click(dialog.getByRole('button', { name: '暂停' }))
   await user.click(await dialog.findByRole('button', { name: '重新加载最新状态' }))
-  expect(await dialog.findByText('未能核对任务状态，请重试。')).toBeInTheDocument()
+  expect(await dialog.findByText('未能读取最新状态，请重试。')).toBeInTheDocument()
   expect(dialog.getByRole('button', { name: '暂停' })).toBeDisabled()
   await user.click(dialog.getByRole('button', { name: '重新加载最新状态' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

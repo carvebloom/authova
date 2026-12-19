@@ -21,12 +21,20 @@ it('拒绝重复或申请人自己的审批目标', () => {
     ...job,
     kind: 'review',
     state: 'pending',
-    command: { action: 'flag', reason: '核对', until: 0, targets: [{ id: 'one' }] },
+    command: {
+      action: 'flag',
+      reason: '核对',
+      until: 0,
+      targets: [{ id: 'one', epoch: 1, revision: 0 }],
+    },
   }
   expect(validJob(review)).toBe(true)
   for (const ids of [['one', 'one'], ['actor']]) {
     expect(
-      validJob({ ...review, command: { ...review.command!, targets: ids.map((id) => ({ id })) } }),
+      validJob({
+        ...review,
+        command: { ...review.command!, targets: ids.map((id) => ({ id, epoch: 1, revision: 0 })) },
+      }),
     ).toBe(false)
   }
 })
@@ -102,4 +110,31 @@ it('任务列表拒绝越过当前查看范围的记录', async () => {
       listJobs('/jobs', '', new AbortController().signal, expected),
     ).rejects.toMatchObject({ status: 403 })
   }
+})
+
+it('批准前后目标允许排序变化，操作、理由、期限和每个目标版本必须完全匹配', async () => {
+  const targets = [
+    { id: 'z', epoch: 2, revision: 4 },
+    { id: 'a', epoch: 1, revision: 0 },
+  ]
+  const command = { action: 'disable' as const, reason: '核验原申请', until: 123, targets }
+  const review: Job = { ...job, kind: 'review', state: 'pending', command }
+  const approve = () => changeJob('/jobs', { action: 'approve', job: review }, 1, '批准')
+  const ack = { ...review, state: 'approved', revision: 2 }
+  for (const delta of [
+    { action: 'enable', until: 0 },
+    { reason: '理由不同' },
+    { until: 456 },
+    { targets: targets.slice(0, 1) },
+    ...[{ id: 'other' }, { epoch: 1 }, { revision: 3 }].map((change) => ({
+      targets: [{ ...targets[0], ...change }, targets[1]],
+    })),
+  ]) {
+    stubFetch(() => jsonResponse({ ...ack, command: { ...command, ...delta } }))
+    await expect(approve()).rejects.toMatchObject({ code: 'outcome_unknown' })
+  }
+  stubFetch(() =>
+    jsonResponse({ ...ack, command: { ...command, targets: [...targets].reverse() } }),
+  )
+  await expect(approve()).resolves.toBeUndefined()
 })

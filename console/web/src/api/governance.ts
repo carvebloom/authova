@@ -50,38 +50,59 @@ export async function submitUsers(
     })
   return ack
 }
-type Rule = { principal: string; revision: number; profile: string; expires: number }
+export type Profile = 'default' | 'strict' | 'readonly' | 'support' | 'security'
+type Rule = { principal: string; revision: number; profile: Profile; expires: number }
+
+export function isTemporary(profile: Profile) {
+  return profile === 'support' || profile === 'security'
+}
+
+function matchesRule(rule: Rule, principal: string) {
+  if (
+    !rule ||
+    rule.principal !== principal ||
+    !Number.isSafeInteger(rule.revision) ||
+    rule.revision < 0
+  )
+    return false
+  if (rule.revision === 0 && rule.profile !== 'default') return false
+  if (!principal)
+    return (rule.profile === 'default' || rule.profile === 'strict') && rule.expires === 0
+  if (isTemporary(rule.profile))
+    return Number.isSafeInteger(rule.expires) && rule.expires > 0 && rule.expires <= 8640000000000
+  return (rule.profile === 'default' || rule.profile === 'readonly') && rule.expires === 0
+}
+
 export async function readRule(path: string, principal: string, signal: AbortSignal) {
   const rule = await apiFetch<Rule>(path, { signal, query: { view: 'rule', principal } })
-  if (rule.principal !== principal || !Number.isSafeInteger(rule.revision) || rule.revision < 0)
-    throw Error('权限策略不匹配')
+  if (!matchesRule(rule, principal)) throw Error('权限策略不匹配')
   return rule
 }
 export async function saveRule(
   path: string,
   rule: Rule,
   principal: string,
-  change: string,
+  change: Profile,
   hours: number,
   reason: string,
 ) {
+  const expires = isTemporary(change) ? Math.floor(Date.now() / 1000) + hours * 3600 : 0
   const result = await apiFetch<Rule>(path, {
     method: 'POST',
     query: { view: 'rule' },
     body: {
       principal,
       profile: change,
-      expires: ['support', 'security'].includes(change)
-        ? Math.floor(Date.now() / 1000) + hours * 3600
-        : 0,
+      expires,
       revision: rule.revision,
       reason,
     },
   })
   if (
-    result?.revision !== rule.revision + 1 ||
+    !matchesRule(result, principal) ||
+    result.revision !== rule.revision + 1 ||
     result.profile !== change ||
-    result.principal !== principal
+    result.expires !== expires
   )
     throw new ApiError({ status: 0, code: 'outcome_unknown', detail: '保存结果未核实。' })
 }

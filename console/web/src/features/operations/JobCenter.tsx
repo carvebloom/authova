@@ -1,4 +1,3 @@
-import { ApiError } from '../../api/client'
 import { commands } from './accountLabels'
 import { useCursorHistory } from '../../shared/hooks/useCursorHistory'
 import { CursorNavigation } from '../../shared/components/CursorNavigation'
@@ -88,14 +87,6 @@ function JobPanel({ appId, viewer, owner }: { appId: string; viewer: string; own
   )
   if (intent && state.error?.isAccessDenied) ask(null)
   const locked = !!busy || state.loading || state.refreshing || !!state.error || !!intent
-  // The old intent captures a specific revision. Reconciliation must never
-  // re-enable that snapshot or silently apply the action to a newer revision.
-  const reconcile = async () => {
-    if (!(await state.reload()))
-      throw new ApiError({ status: 0, title: '核对失败', detail: '未能核对任务状态，请重试。' })
-    ask(null)
-    note('已刷新任务，请核对最新状态后重新选择操作。')
-  }
   const refresh = async () => {
     const ok = await state.reload()
     if (ok) note('列表已更新。')
@@ -230,7 +221,8 @@ function JobPanel({ appId, viewer, owner }: { appId: string; viewer: string; own
             )
           }
           onClose={() => ask(null)}
-          onReconcile={reconcile}
+          discardOnReconcile
+          onReconcile={refresh}
           onSubmit={async (reason) => {
             await changeJob(path, intent, days, reason)
             ask(null)

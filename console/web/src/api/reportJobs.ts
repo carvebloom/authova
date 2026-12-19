@@ -11,7 +11,12 @@ export type Job = {
   kind: 'review' | 'export'
   from?: number
   to?: number
-  command?: { targets: { id: string }[]; reason: string; action: Command; until: number }
+  command?: {
+    targets: { id: string; epoch: number; revision: number }[]
+    reason: string
+    action: Command
+    until: number
+  }
   days?: Record<string, Counts>
 }
 type JobPage = {
@@ -61,7 +66,14 @@ export function validJob(job: Job) {
       Array.isArray(c.targets) &&
       c.targets.length > 0 &&
       c.targets.length <= 50 &&
-      c.targets.every((row) => text(row?.id) && row.id !== job.maker) &&
+      c.targets.every(
+        (row) =>
+          text(row?.id) &&
+          row.id !== job.maker &&
+          count(row.epoch) &&
+          row.epoch > 0 &&
+          count(row.revision),
+      ) &&
       new Set(c.targets.map((row) => row.id)).size === c.targets.length
     )
   }
@@ -126,6 +138,23 @@ export async function currentReport(path: string, job: Job, signal: AbortSignal)
     throw new Error('报表状态已变更')
   return report
 }
+// Approval locks targets in sorted order. Compare by identity, not array order.
+function sameCommand(a: Job['command'], b: Job['command']) {
+  if (!a || !b) return a === b
+  if (
+    a.action !== b.action ||
+    a.reason !== b.reason ||
+    a.until !== b.until ||
+    a.targets.length !== b.targets.length
+  )
+    return false
+  const expected = new Map(b.targets.map((t) => [t.id, t]))
+  return a.targets.every((t) => {
+    const original = expected.get(t.id)
+    return original?.epoch === t.epoch && original.revision === t.revision
+  })
+}
+
 function sameJob(a: Job, b: Job) {
   return (
     a.id === b.id &&
@@ -133,7 +162,8 @@ function sameJob(a: Job, b: Job) {
     a.kind === b.kind &&
     a.expires === b.expires &&
     a.from === b.from &&
-    a.to === b.to
+    a.to === b.to &&
+    sameCommand(a.command, b.command)
   )
 }
 

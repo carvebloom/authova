@@ -36,7 +36,9 @@ export function ClientsTab() {
   // 结果未知的创建请求：键与内容保留在内存中，核对/放弃前不允许当作新创建
   const [pending, setPending] = useState<PendingCreate<ClientInput> | null>(null)
   useProtection(pending !== null)
-  const revoking = revokingId ? (list.items.find((c) => c.client_id === revokingId) ?? null) : null
+  if (revokingId && (!canMutate || list.error?.isAccessDenied)) setRevokingId(null)
+  const revoking =
+    revokingId && canMutate ? (list.items.find((c) => c.client_id === revokingId) ?? null) : null
 
   return (
     <div className="tab-panel">
@@ -256,6 +258,7 @@ export function ClientsTab() {
         confirmLabel="确认撤销旧密钥"
         danger
         onClose={() => setRevokingId(null)}
+        discardOnReconcile
         onReconcile={list.reload}
         onSubmit={async (reason) => {
           if (!revoking) return

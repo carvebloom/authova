@@ -295,7 +295,7 @@ is not DB, test-level-skip-free or full-CI qualification. See the scope in the
 
 ### 目录规模回归
 
-`TestSyntheticDirectoryProjection` 默认分两次装入共 501 个合成账号，核对游标顺序、总数与报表渠道。仅在已按上述流程准备的独立、可销毁 MySQL 和 Valkey 夹具上，可设置 `AUTHOVA_TEST_DIRECTORY_SCALE=100000` 运行该用例。单独运行后应更换全新夹具再跑完整矩阵。不要对开发演示库或共享库运行造数。实测范围见 [子系统检查](docs/subsystem-review.md)。
+`TestSyntheticDirectoryProjection` 默认分两次装入共 501 个合成账号，核对游标顺序、总数与报表渠道。仅在已按上述流程准备的独立、可销毁 MySQL 和 Valkey 夹具上，可设置 `AUTHOVA_TEST_DIRECTORY_SCALE=100000` 或 `1000000` 运行该用例。未识别的规模或负载参数将报错。百万档需预留独立数据盘空间，勿使用小容量的内存数据卷。用例记录第一页、中间页和最后一页的耗时，在中间页核对状态、MFA、风险及申诉筛选，并反向比对同一批账号的报表游标。单独运行后应更换全新夹具再跑完整矩阵。不要对开发演示库或共享库运行造数。实测范围见 [子系统检查](docs/subsystem-review.md)。
 
 GitHub Actions 将 `make quality-coverage` 纳入静态和单元检查，并在 MySQL 作业运行 `make coverage-integration TEST_DATABASE_DIALECT=mysql`。本地覆盖率和托管作业的执行结果分别记录。
 
@@ -309,3 +309,19 @@ AUTHOVA_TEST_DIRECTORY_SCALE=100000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
 ```
 
 该用例遍历全部账号后，以 8 个独立写入任务分别翻转一个合成账号的风险标记，另用 4 个任务并发读取同一应用 90 天的概览。每个写入任务每 10 ms 至多启动一次事务，每个读取任务每 100 ms 至多一次。各任务串行等待自己的上一笔事务完成，落后时允许丢弃时钟节拍。延迟包含连接池等待及事务提交，不含等待节拍的时间。失败后取消同组任务，全部退出后按逐账号写入次数的奇偶性核对最终风险计数。默认矩阵不启用这段两分钟的负载。
+
+### 真实 Console 本地冒烟（独立于模拟 BFF 套件）
+
+`scripts/quality/console-local.mjs` 使用 Playwright 和本机 Chrome 访问一次性本地 Console。入口仅供已准备好全新隔离 MySQL、Valkey、Core（all 模式）和 Console 的测试驱动。不要使用已有开发库、共享服务或已有身份。先按本仓构建当前 Console 静态文件与两个 Go 入口，应用迁移并用本轮随机材料经 bootstrap 创建合成 owner，确认两进程就绪。父进程通过匿名标准输入管道交给 `node scripts/quality/console-local.mjs` 一个 JSON 对象，含 `origin`（仅 http://127.0.0.1 加独立端口）、`email`（smoke- 加 12 位十六进制及 @example.test）、`password`、`totp`（当期六位码）。勿把输入写入命令行、日志或受版本控制的文件。
+
+该入口不拦截请求。验证平台登录、创建应用、开启及关闭双人复核、生成空应用注册报表、核对下载的 CSV 表头、退出 204 与退出后的匿名访问 401。只报阶段和结果。失败后不得向同一应用自动重复写入。驱动负责等待并清理本轮进程、数据库及临时材料。它不证明真实用户、多操作员审批、生产 TLS 或应用侧 OIDC 已通过。
+
+### 后台报表预算
+
+| 环境变量 | 默认值 | 允许值 |
+| --- | ---: | --- |
+| `AUTHOVA_REPORT_BATCH_ROWS` | 5000 | 100–5000 |
+| `AUTHOVA_REPORT_WORKERS` | 2 | 1–2 |
+| `AUTHOVA_REPORT_POLL_MS` | 250 | 250–3000 |
+
+配置在加载时校验，只影响 worker 和 all 模式的后台报表调度。并发上限按单进程计，不限制整个集群。活跃队列每轮结束后等待指定毫秒数，空闲等待 3 秒。每批额外读一条判断是否结束，额外记录留给下一批。降低预算可能延长排队时间，不改变任务保留时间或权限复核。
