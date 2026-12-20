@@ -8,6 +8,7 @@ import (
 	"net/http/cookiejar"
 	"net/url"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,12 +18,17 @@ import (
 
 var loginSamples = flag.Int("login-samples", 4, "distinct disposable users for the login and rotation test (2..500)")
 
+var loginWorkers = flag.Int("login-workers", 2, "parallel browser limit (1..8, also bounded by -parallel)")
+
 // Use one application and pool but independent users, cookie jars and PKCE flows.
 // Keep the default small. Set -parallel=2 for a two-client closed-loop sample.
 func TestLoginAndRefreshIsolation(t *testing.T) {
 	n := *loginSamples
 	if n < 2 || n > 500 {
 		t.Fatal("invalid login sample count")
+	}
+	if *loginWorkers < 1 || *loginWorkers > 8 {
+		t.Fatal("invalid login worker count")
 	}
 	f, _ := disposableMySQLFixture(t)
 	actors := make([]fixture, n)
@@ -45,13 +51,21 @@ func TestLoginAndRefreshIsolation(t *testing.T) {
 	}
 	login, refresh := make([]time.Duration, n), make([]time.Duration, n)
 	before := f.store.Stats()
-	slots := make(chan struct{}, 2)
+	slots := make(chan struct{}, *loginWorkers)
+	var running, peak atomic.Int32
+	started := time.Now()
 	ok := t.Run("mysql", func(t *testing.T) {
 		for i := range actors {
 			t.Run(fmt.Sprintf("browser-%d", i), func(t *testing.T) {
 				t.Parallel()
 				slots <- struct{}{}
-				defer func() { <-slots }()
+				active := running.Add(1)
+				defer func() { running.Add(-1); <-slots }()
+				for old := peak.Load(); active > old; old = peak.Load() {
+					if peak.CompareAndSwap(old, active) {
+						break
+					}
+				}
 				actor := &actors[i]
 				actor.t = t
 				start := time.Now()
@@ -75,7 +89,9 @@ func TestLoginAndRefreshIsolation(t *testing.T) {
 	if !ok {
 		return
 	}
+	elapsed := time.Since(started)
 	after := f.store.Stats()
+	t.Logf("peak=%d completedPerSecond=%.2f", peak.Load(), float64(n)/elapsed.Seconds())
 	t.Logf("samples=%d poolWaitCount=%d poolWaitSeconds=%.6f", n, after.WaitCount-before.WaitCount, after.WaitSeconds-before.WaitSeconds)
 	if n >= 100 {
 		for stage, times := range map[string][]time.Duration{"login": login, "refresh": refresh} {

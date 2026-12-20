@@ -358,3 +358,24 @@ go test -count=1 -parallel=2 -run '^TestLoginAndRefreshIsolation$' -v ./internal
 两次 userinfo 均需返回该用户。两个阶段均不含排队取客户端槽、建用户或后续 userinfo。
 当全部成功且样本数达到 100 时按最近秩报告分位数。普通 CI 不设机器相关的延迟断言。
 本项使用回环 HTTP、进程内限流和真实 MySQL；浏览器、TLS 和 Valkey 路径须另验。
+
+并发上限由 `-login-workers`（默认 2，范围 1 到 8）、Go 的 `-parallel` 和账号数共同决定。
+例如八路抽样使用以下命令，每档用新的独占库，避免把前一档的登录状态和限流计数带入下一档。
+
+```sh
+go test -count=1 -parallel=8 -run '^TestLoginAndRefreshIsolation$' -v ./internal/integration -args -login-samples=100 -login-workers=8
+```
+
+`peak` 记录同时占用客户端槽的最大数量。`completedPerSecond` 按创建账号之后到所有客户端完成的墙钟时间计算，包含调度、登录、刷新和两次 userinfo，单位为完整流程每秒。
+
+### 双实例一致性与消息重试
+
+沿用上述一次性 MySQL 和 database 测试配置。消息测试还需要有权创建及删除独立测试库的测试迁移账号。
+
+```sh
+go test -race -count=1 -parallel=16 -run '^TestTwoCoreReplicas$' -v ./internal/integration
+go test -race -count=1 -run '^TestDeliveryFailurePersistsAcrossReopen$' -v ./internal/storage/sqlstore
+```
+
+- 两个回环 HTTP 实例共享发行者、密钥材料和数据库，各自创建连接池、服务和协议处理器。分别竞争授权码和刷新令牌，各要求一次成功和一次明确的 invalid_grant。竞争刷新前后各发起 16 次内省，两个实例均须看到一致的授权状态。关闭其中一个连接池验证 503，重建后核对有效和已撤销令牌。
+- 首个消息处理实例保存失败分类和下次投递时间后关闭连接池。新实例不得提前领取。只提前合成消息与调度记录的到期时间，验证重领后的尝试次数、旧回执拒绝、当前回执成功、重复回执拒绝和不再派发。没有向外部邮件服务投递。

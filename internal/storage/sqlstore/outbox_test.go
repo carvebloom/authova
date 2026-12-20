@@ -434,6 +434,9 @@ func TestDeliveryFailurePersistsAcrossReopen(t *testing.T) {
 			if e = s.FinishMessageWithFailure(ctx, items[0].ID, items[0].Attempts, 0, now+60, f); e != nil {
 				t.Fatal(e)
 			}
+			if e = s.Close(); e != nil {
+				t.Fatal("close first worker pool", e)
+			}
 			vault, _ := secure.NewVault(bytes.Repeat([]byte{9}, 32))
 			reopened, e := Open(ctx, dialect, dsn, "https://identity.example", vault, 2)
 			if e != nil {
@@ -462,6 +465,7 @@ func TestDeliveryFailurePersistsAcrossReopen(t *testing.T) {
 			if e = reopened.FinishMessageWithFailure(ctx, items[0].ID, items[0].Attempts, 0, now, f); !errors.Is(e, domain.ErrInvalid) {
 				t.Fatal("unbounded classification accepted")
 			}
+			checkRetryAfterReopen(t, reopened, items[0].ID, items[0].Attempts)
 		})
 	}
 }
@@ -480,5 +484,42 @@ func TestOutboxMySQLIdentifierCase(t *testing.T) {
 		if err := s.db.QueryRowContext(ctx, "SELECT id FROM apps WHERE app_key=?", key).Scan(&id); err != nil || id != key {
 			t.Fatal("protocol key comparison collapsed case")
 		}
+	}
+}
+
+// Advance only the synthetic retry and dispatch deadlines, leaving the
+// persisted attempt untouched so a late acknowledgment must lose its lease.
+func checkRetryAfterReopen(t *testing.T, s *Store, id string, previous int) {
+	t.Helper()
+	ctx := t.Context()
+	req := ports.DeliveryLeaseRequest{Limit: 1, AppLimit: 1}
+	if jobs, err := s.LeaseMessages(ctx, req); err != nil || len(jobs) != 0 {
+		t.Fatal("retry before persisted deadline", err)
+	}
+	due := time.Now().Unix() - 1
+	if _, err := s.db.ExecContext(ctx, "UPDATE outbox SET available_at=? WHERE id=?", due, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, "UPDATE outbox_dispatch SET next_dispatch_at_us=? WHERE app_id='diagnostic'", due*1000000); err != nil {
+		t.Fatal(err)
+	}
+	jobs, err := s.LeaseMessages(ctx, req)
+	if err != nil || len(jobs) != 1 || jobs[0].ID != id || jobs[0].Attempts != previous+1 {
+		t.Fatal("retry lease mismatch", err)
+	}
+	ack := func(attempt int) error {
+		return s.FinishMessageWithFailure(ctx, id, attempt, 1, due, ports.DeliveryFailure{Phase: "ack", Code: "accepted", DeliveryState: "accepted"})
+	}
+	if err = ack(previous); !errors.Is(err, domain.ErrLeaseLost) {
+		t.Fatal("late acknowledgment accepted", err)
+	}
+	if err = ack(jobs[0].Attempts); err != nil {
+		t.Fatal("current acknowledgment rejected", err)
+	}
+	if err = ack(jobs[0].Attempts); !errors.Is(err, domain.ErrLeaseLost) {
+		t.Fatal("duplicate acknowledgment accepted", err)
+	}
+	if jobs, err = s.LeaseMessages(ctx, req); err != nil || len(jobs) != 0 {
+		t.Fatal("completed message reissued", err)
 	}
 }
