@@ -36,6 +36,7 @@ var errSessionMissing = errors.New("authentication required")
 
 type bff struct {
 	staticFS    fs.FS
+	epochFile   string
 	maxInflight int64
 	inflight    atomic.Int64
 	api         *sdk.Client
@@ -114,7 +115,7 @@ func run() error {
 	if listen == "" {
 		listen = ":8090"
 	}
-	handler := &bff{api: api, cache: cache, key: key, origin: origin, staticFS: assetRoot.FS(), development: dev}
+	handler := &bff{epochFile: os.Getenv("AUTHOVA_VALKEY_EPOCH_FILE"), api: api, cache: cache, key: key, origin: origin, staticFS: assetRoot.FS(), development: dev}
 	server := &http.Server{Addr: listen, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()

@@ -14,6 +14,9 @@ func serveHTTP(ctx context.Context, server *http.Server, b *bff) error {
 }
 
 func (b *bff) ready(ctx context.Context) error {
+	if _, err := b.sessionDomain(); err != nil {
+		return err
+	}
 	if err := b.cache.Do(ctx, b.cache.B().Ping().Build()).Error(); err != nil {
 		return err
 	}

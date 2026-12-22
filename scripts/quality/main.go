@@ -89,6 +89,7 @@ func check(layer, path string, bodies map[string]string) error {
 
 // Internal imports must follow the dependency direction even in subpackages.
 var layers = map[string]string{
+	"cmd/authova-router":            "",
 	"cmd/authova-bench":             "application config diagnostic domain endpoint ports secure storage/sqlstore",
 	"cmd/authova-load":              "application config diagnostic domain ports secure storage/sqlstore",
 	"cmd/demo-rp":                   "",

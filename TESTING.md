@@ -412,3 +412,10 @@ python3 -B -m unittest discover -s scripts/tests -p test_rollout.py
 AUTHOVA_TEST_DIRECTORY_SCALE=10000000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
   go test -count=1 -v -timeout=90m -run '^TestSyntheticDirectoryProjection$' ./internal/integration
 ```
+
+### 自动故障转移（显式隔离测试）
+
+`make check` 覆盖 cmd/authova-router 选主、失去多数、会话代次与连接隔离的组件用例，以及 Console 的跨代密文拒绝。
+`make test-auto-failover` 单独运行 scripts/automatic-failover.py，需要本地 Docker、Go、OpenSSL 和预载的 mysql:8.4.11、valkey/valkey:9.1-alpine、alpine:3.23。仅在允许创建隔离容器的机器串行运行。
+脚本生成一次性证书与合成凭据，先跑三个独立空 tmpfs 的 MySQL 单主复制组，清理后跑两节点 Valkey 和三个 Sentinel。无宿主端口、无既有卷、无外部网络。主节点退出后经固定回环入口核新主及前后写入，再移除一个投票节点（Sentinel 移除两个），核代理仍运行、幸存节点可达、客户端失去入口。耗时从断主命令返回起算，到首次成功读回为止。失败保留退出状态，finally 仅清理本次容器、匿名卷和网络。
+此项不覆盖跨机分区、客户端业务重试或旧节点重新入组。详见 [自动切换部署](deploy/cluster.md#自动故障转移)。

@@ -111,3 +111,9 @@ benchmark:
 .PHONY: test-scale
 test-scale:
 	AUTHOVA_TEST_DIRECTORY_SCALE=100000 AUTHOVA_TEST_DIRECTORY_LOAD=120s go test -count=1 -v -timeout=10m -parallel=3 -run '^(TestLoginAndRefreshIsolation|TestDashboardBatch|TestSyntheticDirectoryProjection)$$' ./internal/integration -args -login-samples=50 -login-workers=3
+
+.PHONY: build-router test-auto-failover
+build-router:
+	go build -trimpath -o bin/authova-router ./cmd/authova-router
+test-auto-failover:
+	python3 -B scripts/automatic-failover.py
