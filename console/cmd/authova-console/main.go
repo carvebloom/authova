@@ -114,11 +114,12 @@ func run() error {
 	if listen == "" {
 		listen = ":8090"
 	}
-	server := &http.Server{Addr: listen, Handler: &bff{api: api, cache: cache, key: key, origin: origin, staticFS: assetRoot.FS(), development: dev}, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second}
+	handler := &bff{api: api, cache: cache, key: key, origin: origin, staticFS: assetRoot.FS(), development: dev}
+	server := &http.Server{Addr: listen, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 	slog.Info("console listening", "address", listen)
-	return serveHTTP(ctx, server)
+	return serveHTTP(ctx, server, handler)
 }
 
 func decodeJSON(r *http.Request, target any) error {

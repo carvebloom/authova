@@ -50,6 +50,13 @@ func run() error {
 	if len(os.Args) == 2 && os.Args[1] == "ci-oidc-proof" {
 		return ciOIDCProof(os.Stdin, os.Stdout)
 	}
+	if len(os.Args) == 2 && os.Args[1] == "schema-contract" {
+		contract, err := sqlstore.BinaryContract()
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(contract)
+	}
 	command := "serve"
 	if len(os.Args) > 1 {
 		command = os.Args[1]
@@ -105,6 +112,11 @@ func run() error {
 		}
 		_, err := fmt.Fprintln(os.Stdout, `{"schema":"authova-operation-check/v1","result":"PASS"}`)
 		return err
+	}
+	if command == "cluster-check" {
+		probe, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		return clusterCheck(probe, store, c, os.Args[2:], os.Stdout)
 	}
 	if command == "schema-check" {
 		_, e = fmt.Fprintln(os.Stdout, "{\"schema\":\"authova-runtime-schema/v1\",\"result\":\"PASS\"}")
@@ -236,15 +248,16 @@ func runRuntime(ctx context.Context, command string, c config.Config, store *sql
 		if c.WorkerMetricsListen != "" {
 			metricsServer := &http.Server{Addr: c.WorkerMetricsListen, Handler: metrics.Handler(), ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second}
 			return supervise(ctx, worker.Run, func(ctx context.Context) error {
-				return runtimehttp.Serve(ctx, metricsServer)
+				return runtimehttp.ServeReady(ctx, metricsServer, store.CheckSchemaVersion)
 			})
 		}
 		return worker.Run(ctx)
 	}
 	if command != "serve" && command != "all" {
-		return errors.New("command must be serve, all, worker, migrate, bootstrap, recover-operator-password, recover-operator, quarantine-agents, quarantine-identities, recover-user, release-recovered-app, cleanup, rewrap, schema-check, check-operations, or version")
+		return errors.New("command must be serve, all, worker, migrate, bootstrap, recover-operator-password, recover-operator, quarantine-agents, quarantine-identities, recover-user, release-recovered-app, cleanup, rewrap, schema-check, schema-contract, cluster-check, check-operations, or version")
 	}
 	var limiter transport.Limiter
+	ready := store.CheckSchemaVersion
 	if c.Valkey.Address != "" {
 		v, e := transport.NewValkeyLimiter(c.Valkey)
 		if e != nil {
@@ -252,6 +265,12 @@ func runRuntime(ctx context.Context, command string, c config.Config, store *sql
 		}
 		defer v.Close()
 		limiter = v
+		ready = func(ctx context.Context) error {
+			if err := store.CheckSchemaVersion(ctx); err != nil {
+				return err
+			}
+			return v.Health(ctx)
+		}
 	} else if c.Development {
 		limiter = transport.NewLocalLimiter()
 	} else {
@@ -285,10 +304,10 @@ func runRuntime(ctx context.Context, command string, c config.Config, store *sql
 		// and finish all application wiring before starting either job.
 		stopMaintenance := startMaintenance(ctx, service, schedule)
 		defer stopMaintenance()
-		return supervise(ctx, worker.Run, func(ctx context.Context) error { return runtimehttp.Serve(ctx, server) })
+		return supervise(ctx, worker.Run, func(ctx context.Context) error { return runtimehttp.ServeReady(ctx, server, ready) })
 	}
 	slog.Info("Authova listening", "address", c.Listen, "mode", c.Mode, "version", version)
-	return runtimehttp.Serve(ctx, server)
+	return runtimehttp.ServeReady(ctx, server, ready)
 }
 
 // Each process component is supervised; cancellation never silently loses its peer.

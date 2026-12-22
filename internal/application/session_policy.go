@@ -48,7 +48,7 @@ func (s SessionsService) Settings(t settingsTx, actor domain.Operator, c *Sessio
 		if err = t.UpdateAppConfig(a); err != nil {
 			return SessionSettings{}, err
 		}
-		if err = t.Audit(audit(a.ID, actor.ID, "app.session_policy_update", a.ID, c.Reason)); err != nil {
+		if err = t.Audit(audit(s.deps, a.ID, actor.ID, "app.session_policy_update", a.ID, c.Reason)); err != nil {
 			return SessionSettings{}, err
 		}
 	}
@@ -70,14 +70,14 @@ func (s SessionsService) Logout(ctx context.Context, scope domain.Scope, handle,
 			if e = t.RevokeSessions(u.ID); e != nil {
 				return e
 			}
-			return t.Audit(audit(scope.ID(), u.ID, "session.logout_all", u.ID))
+			return t.Audit(audit(s.deps, scope.ID(), u.ID, "session.logout_all", u.ID))
 		case "", "current":
 			session.Ended = s.deps.Now().UTC()
 			session.Status = "revoked"
 			if e = t.PutSession(session); e != nil {
 				return e
 			}
-			return t.Audit(audit(scope.ID(), u.ID, "session.logout", session.ID))
+			return t.Audit(audit(s.deps, scope.ID(), u.ID, "session.logout", session.ID))
 		default:
 			return domain.ErrInvalid
 		}

@@ -6,6 +6,7 @@ import { useAsync } from '../../shared/hooks/useAsync'
 import { Button } from '../../shared/components/Button'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { Loading } from '../../shared/components/States'
+import { UserProjects } from './UserProjects'
 import { formatTime } from '../../shared/utils/format'
 import { SecurityTimeline } from './SecurityTimeline'
 import { endpoint } from '../../api/accountTypes'
@@ -31,15 +32,16 @@ export function UserHistory({
     accountDetail(app.id, id, signal),
   )
   const [tab, setTab] = useState('安全')
-  if (data.error) return <ErrorNotice error={data.error} onRetry={data.reload} />
-  if (!data.data || data.refreshing) return <Loading />
+  if (data.error && !data.data) return <ErrorNotice error={data.error} onRetry={data.reload} />
+  if (!data.data) return <Loading />
   const d = data.data
   return (
     <section className="panel ops">
+      {data.error && <ErrorNotice error={data.error} onRetry={data.reload} />}
       <div className="ops-controls">
         <strong>{d.active_count} 个有效会话</strong>
         <span className="form-help">有效会话数不代表在线设备数</span>
-        <Button size="sm" onClick={data.reload}>
+        <Button size="sm" loading={data.refreshing} onClick={data.reload}>
           刷新概况
         </Button>
       </div>
@@ -68,35 +70,38 @@ export function UserHistory({
       </div>
       {tab === '安全' && (
         <>
-          <p>
-            {statusLabel(d)} · MFA {d.mfa ? '已开启' : '未开启'} ·{' '}
-            {d.flag ? '已标记风险' : '未标记风险'} {d.reset ? '· 等待重置密码' : ''}
-          </p>
-          <p>最近登录（90 天内） · {d.last ? formatTime(d.last) : '无可用记录'}</p>
-          <p className={d.failures >= 5 ? 'ops-warning' : ''}>
-            今日已记录密码失败 {d.failures} 次 {d.failures >= 5 ? ' · 请复核异常登录' : ''}
-          </p>
+          <dl className="security-summary">
+            <div>
+              <dt>账号状态</dt>
+              <dd>{statusLabel(d)}</dd>
+            </div>
+            <div>
+              <dt>多因素认证</dt>
+              <dd>{d.mfa ? '已开启' : '未开启'}</dd>
+            </div>
+            <div>
+              <dt>风险标记</dt>
+              <dd>{d.flag ? '已标记风险' : '未标记风险'}</dd>
+            </div>
+            <div>
+              <dt>密码</dt>
+              <dd>{d.reset ? '等待重置密码' : d.password ? '已设置' : '未设置'}</dd>
+            </div>
+            <div>
+              <dt>最近登录（90 天内）</dt>
+              <dd>{d.last ? formatTime(d.last) : '无可用记录'}</dd>
+            </div>
+            <div>
+              <dt>今日密码失败</dt>
+              <dd className={d.failures >= 5 ? 'ops-warning' : ''}>
+                {d.failures} 次 {d.failures >= 5 ? ' · 请复核异常登录' : ''}
+              </dd>
+            </div>
+          </dl>
         </>
       )}
       {tab === '组织与项目' ? (
-        <>
-          {d.member ? (
-            <p>
-              {d.member.organization} · {d.member.role} · {d.member.status}
-            </p>
-          ) : (
-            <p>未加入组织</p>
-          )}
-          {d.projects?.map((p) => (
-            <div className="ops-line" key={p.id}>
-              <span>
-                {p.name} · {p.id}
-              </span>
-              {p.status === 'active' ? '已开放' : '已撤销'}
-            </div>
-          ))}
-          {d.more_projects && '仅展示前 100 条项目授权'}
-        </>
+        <UserProjects key={app.id + ':' + id} app={app.id} user={id} />
       ) : (
         tab !== '安全' && (
           <>
@@ -115,13 +120,21 @@ export function UserHistory({
           </>
         )
       )}
-      <Actions
-        access={access}
-        rows={[d]}
-        refresh={async () => {
-          await Promise.all([data.reload(), changed()])
-        }}
-      />
+      {access.data?.actions.length ? (
+        <details className="account-commands">
+          <summary>账号管理</summary>
+          <fieldset disabled={!!data.error || data.refreshing} className="operation-fields">
+            <Actions
+              access={access}
+              rows={[d]}
+              refresh={async () => {
+                if (!(await data.reload())) return false
+                return changed()
+              }}
+            />
+          </fieldset>
+        </details>
+      ) : null}
     </section>
   )
 }

@@ -178,7 +178,7 @@ func (s AgentsService) CreateAgent(ctx context.Context, token string, scope doma
 		if e = t.PutAgent(out.Agent); e != nil {
 			return e
 		}
-		if e = t.Audit(audit(scope.ID(), o.ID, "agent.create", out.Agent.ID)); e != nil {
+		if e = t.Audit(audit(s.deps, scope.ID(), o.ID, "agent.create", out.Agent.ID)); e != nil {
 			return e
 		}
 		raw, e = json.Marshal(out)
@@ -228,5 +228,5 @@ func (s AgentsService) UpdateAgent(t agentUpdateTx, o domain.Operator, id string
 	if e = t.PutAgent(a); e != nil {
 		return a, e
 	}
-	return a, t.Audit(audit(a.AppID, o.ID, "agent.update", a.ID, in.Reason))
+	return a, t.Audit(audit(s.deps, a.AppID, o.ID, "agent.update", a.ID, in.Reason))
 }

@@ -353,11 +353,16 @@ func TestOutboxWorkerAppIsolation(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			started := make(chan string, 16)
+			release := make(chan struct{})
 			worker := delivery.Worker{Queue: s, Email: outboxTestSender(func(ctx context.Context, m domain.Message) error {
 				started <- m.AppID
 				if m.AppID == "slow" {
-					<-ctx.Done()
-					return ctx.Err()
+					select {
+					case <-release:
+						return ctx.Err()
+					case <-ctx.Done():
+						return ctx.Err()
+					}
 				}
 				return nil
 			})}
@@ -365,8 +370,16 @@ func TestOutboxWorkerAppIsolation(t *testing.T) {
 			go func() { done <- worker.Run(ctx) }()
 			t.Cleanup(func() {
 				cancel()
+				close(release)
 				select {
-				case <-done:
+				case err := <-done:
+					if err != nil {
+						t.Error(err)
+					}
+					var sent int
+					if e := s.db.QueryRow("SELECT COUNT(*) FROM outbox WHERE app_id='slow' AND completed=1").Scan(&sent); e != nil || sent != 2 {
+						t.Error("drained sends missing final acknowledgement", sent, e)
+					}
 				case <-time.After(3 * time.Second):
 					t.Error("worker did not drain")
 				}

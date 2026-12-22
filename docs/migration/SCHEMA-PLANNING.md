@@ -16,7 +16,7 @@ physical App-bound identity, without changing runtime repository transactions.
   fixes quoting of JSON/string expression defaults; generation is reproducible.
 - `internal/schemaplan/model/mysql.json` owns physical primary and foreign
   keys, delete/update actions, index aliases, checks and the generated signing-key
-  column. The model has 38 product tables and 47 foreign keys at v7.
+  column. The model has 38 product tables and 48 foreign keys at v8.
   Six SQL-only tables are explicitly allowed in `DesiredFromTables`.
   See [the table inventory](../implementation/FLOWS-AND-DATABASE.md).
 - The planner preserves external tables and migration metadata by identity.

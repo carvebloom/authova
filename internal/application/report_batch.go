@@ -8,7 +8,7 @@ import (
 	"github.com/carvebloom/authova/internal/ports"
 )
 
-const maxReportApps = 20
+const maxReportApps = ports.MaxDashboardApps
 
 func validateBatch(ids []string, days int) error {
 	if len(ids) == 0 || len(ids) > maxReportApps || !validReportPeriod(days) {
@@ -34,7 +34,15 @@ func (s ReportingService) DashboardBatch(ctx context.Context, token string, acto
 	if err := validateBatch(ids, days); err != nil {
 		return nil, err
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	now := s.deps.Now()
+	if reader, ok := s.manager.(dashboardBatchManager); ok {
+		if rows, handled, err := reader.readDashboardBatch(ctx, token, actor, ids, now, days); handled {
+			return rows, err
+		}
+	}
 	out := make(map[string]Report, len(ids))
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {

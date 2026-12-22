@@ -87,6 +87,7 @@ export type ClientKind = 'public' | 'confidential'
 export type ClientGrantType = components['schemas']['ClientCreate']['grant_types'][number]
 
 export interface Client {
+  organization_id?: string
   config_version: number
   id: string
   client_id: string

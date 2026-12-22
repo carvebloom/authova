@@ -987,6 +987,7 @@ type Client struct {
 	Id                            string             `json:"id"`
 	Kind                          ClientKind         `json:"kind"`
 	Name                          string             `json:"name"`
+	OrganizationId                *string            `json:"organization_id,omitempty"`
 	PreviousSecretExpiresAt       int                `json:"previous_secret_expires_at"`
 	RedirectUris                  []string           `json:"redirect_uris"`
 	Status                        ClientStatus       `json:"status"`
@@ -1297,9 +1298,10 @@ type OrganizationClientAdmission struct {
 
 // OrganizationCreate defines model for OrganizationCreate.
 type OrganizationCreate struct {
-	Name   string `json:"name"`
-	Reason string `json:"reason"`
-	Slug   string `json:"slug"`
+	Name           string              `json:"name"`
+	Reason         string              `json:"reason"`
+	ShareRealmWith *openapi_types.UUID `json:"share_realm_with,omitempty"`
+	Slug           string              `json:"slug"`
 }
 
 // OrganizationMember defines model for OrganizationMember.
@@ -1316,8 +1318,10 @@ type OrganizationMember struct {
 
 // OrganizationMemberPage defines model for OrganizationMemberPage.
 type OrganizationMemberPage struct {
-	Items      []OrganizationMember `json:"items"`
-	NextCursor *string              `json:"next_cursor"`
+	AdmissionClientId *string                        `json:"admission_client_id,omitempty"`
+	Admissions        *[]OrganizationClientAdmission `json:"admissions,omitempty"`
+	Items             []OrganizationMember           `json:"items"`
+	NextCursor        *string                        `json:"next_cursor"`
 }
 
 // OrganizationMemberPatch defines model for OrganizationMemberPatch.
@@ -1567,8 +1571,9 @@ type CreateOrganizationParams struct {
 
 // ListOrganizationMembersParams defines parameters for ListOrganizationMembers.
 type ListOrganizationMembersParams struct {
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor   *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit    *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	ClientId *string `form:"client_id,omitempty" json:"client_id,omitempty"`
 }
 
 // CreateAppJSONRequestBody defines body for CreateApp for application/json ContentType.
@@ -6811,6 +6816,18 @@ func NewListOrganizationMembersRequest(server string, organizationId string, par
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ClientId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "client_id", *params.ClientId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

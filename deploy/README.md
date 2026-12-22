@@ -22,15 +22,15 @@ docker compose -f deploy/compose.production.yaml config --quiet
 docker compose -f deploy/compose.production.yaml up -d
 ```
 
-读 `/healthz` 只验证 HTTP 进程；`/readyz` 验证数据库连通性，不能代表邮件/Valkey/所有业务依赖正常。监控 worker 错误、outbox 延迟、数据库/Valkey和接口失败率。清理操作、停机升级、撤销窗口、恢复步骤见 `docs/implementation/OPERATIONS.md`。
+启动、存活、接流分别使用 `/startupz`、`/healthz`、`/readyz`。接流检查按角色验证数据库结构状态、Valkey 或 Core 可达性。独立监控投递错误和队列延迟。多副本配置、停机顺序与回退门见[集群部署](cluster.md)。
 
 ## 升级/回滚
 
-当前 MySQL schema 为 v7。已有 v6 库使用专用迁移账号运行
-`authova migrate --expect-from=6 --expect-to=7`。更早版本需按各版本制品逐步升级。
+当前 MySQL schema 为 v8。已有 v7 库使用专用迁移账号运行
+`authova migrate --expect-from=7 --expect-to=8`。更早版本需按各版本制品逐步升级。
 按[运维说明](../docs/operations.md#mysql-版本和容量验证)先停写、备份并验证独立恢复。
 切换全部 Core、Worker、清理任务和 Console，核实授权码、令牌刷新、内省和管理授权后再恢复流量。
-禁止混跑 v6 和 v7 写入者。保留原数据库和密钥备份，版本与 dirty 标记不得人工修改。
+禁止混跑 v7 和 v8 写入者。保留原数据库和密钥备份，版本与 dirty 标记不得人工修改。
 新写入开始后只允许使用兼容新结构的回退制品，或另行验证保留新数据的恢复方案。
 
-此部署包通过 Compose 结构和容器运行验证。客户 TLS/HA/灾备 RPO/RTO、目标画像持续容量、供应商短信与独立安全评审尚无完成证明；本地小时压力与两库千万全量恢复已有逐项证据，详见实施报告。
+此部署包通过 Compose 结构和容器运行验证。客户 TLS/HA/灾备 RPO/RTO、目标画像持续容量、供应商短信与独立安全评审尚无完成证明；历史容量和恢复报告仅适用于当时版本，不能用于验收当前 MySQL 版本。

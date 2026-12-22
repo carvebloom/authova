@@ -8,7 +8,10 @@ import (
 	"encoding/gob"
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
+
+	"github.com/go-sql-driver/mysql"
 
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
@@ -19,21 +22,27 @@ import (
 func TestCapacityRestore(t *testing.T) {
 	planPath := os.Getenv("AUTHOVA_CAPACITY_RESTORE_PLAN")
 	if planPath == "" {
-		t.Skip("requires actual 12M restored databases and private plan")
+		t.Skip("requires a 12M MySQL restore and private plan")
 	}
 	data, err := os.ReadFile(planPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var plan []struct{ Driver, Source, Target, Fixture string }
-	if json.Unmarshal(data, &plan) != nil || len(plan) != 2 {
-		t.Fatal("two completed backend restores required")
+	if json.Unmarshal(data, &plan) != nil || len(plan) != 1 || plan[0].Driver != "mysql" {
+		t.Fatal("one completed MySQL restore required")
+	}
+	if !distinctCapacitySchemas(plan[0].Source, plan[0].Target) {
+		t.Fatal("require independent MySQL source and restore schemas")
 	}
 	master, err := os.ReadFile(os.Getenv("AUTHOVA_MASTER_KEY_FILE"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	vault, _ := secure.NewVault(master)
+	vault, err := secure.NewVault(master)
+	if err != nil {
+		t.Fatal("invalid fixture key")
+	}
 	ctx := context.Background()
 	for _, item := range plan {
 		t.Run(item.Driver, func(t *testing.T) {
@@ -43,7 +52,7 @@ func TestCapacityRestore(t *testing.T) {
 				Actual int64      `json:"actual_users"`
 			}
 			data, err := os.ReadFile(item.Fixture)
-			if err != nil || json.Unmarshal(data, &fixture) != nil {
+			if err != nil || json.Unmarshal(data, &fixture) != nil || len(fixture.Users) == 0 {
 				t.Fatal("private capacity fixture unavailable")
 			}
 			scope, err := domain.AppScope(fixture.App.ID)
@@ -62,6 +71,10 @@ func TestCapacityRestore(t *testing.T) {
 			defer restored.Close()
 			if err = restored.CheckRuntime(ctx); err != nil {
 				t.Fatal(err)
+			}
+			originalCount, err := source.UserCount(ctx, scope)
+			if err != nil || originalCount != fixture.Actual {
+				t.Fatal("source cardinality mismatch")
 			}
 			count, err := restored.UserCount(ctx, scope)
 			if err != nil || count != fixture.Actual || count < 12000000 {
@@ -125,9 +138,7 @@ func TestCapacityRestore(t *testing.T) {
 // production repository method solely for an offline cardinality assertion.
 func restoredIdentifierCount(t *testing.T, driver, dsn string, scope domain.Scope) int64 {
 	t.Helper()
-	name := driver
-
-	db, err := sql.Open(name, dsn)
+	db, err := sql.Open(driver, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,4 +158,25 @@ func restoredIdentifierCount(t *testing.T, driver, dsn string, scope domain.Scop
 		t.Fatal(err)
 	}
 	return count
+}
+
+func distinctCapacitySchemas(source, target string) bool {
+	a, err := mysql.ParseDSN(source)
+	if err != nil || a.DBName == "" {
+		return false
+	}
+	b, err := mysql.ParseDSN(target)
+	return err == nil && b.DBName != "" && !strings.EqualFold(a.DBName, b.DBName)
+}
+
+func TestCapacityRestoreSchemaBoundary(t *testing.T) {
+	const source = "tcp(localhost:3306)/authova_capacity"
+	for _, target := range []string{source, "tcp(127.0.0.1:3306)/AUTHOVA_CAPACITY?parseTime=true", "/", "bad"} {
+		if distinctCapacitySchemas(source, target) {
+			t.Fatal("accepted invalid restore target")
+		}
+	}
+	if !distinctCapacitySchemas(source, "tcp(localhost:3306)/authova_review_mysql_abc") {
+		t.Fatal("distinct restore refused")
+	}
 }

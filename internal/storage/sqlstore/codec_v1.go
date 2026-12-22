@@ -172,7 +172,26 @@ func encodePayload(kind string, value any) ([]byte, error) {
 		if kind != "client" {
 			return nil, errors.New("payload kind mismatch")
 		}
-		snapshot = clientV1(v)
+		// The organization binding lives only in the indexed column. Keep the v1 Gob format unchanged.
+		snapshot = clientV1{
+			System:                 v.System,
+			ID:                     v.ID,
+			AppID:                  v.AppID,
+			ClientID:               v.ClientID,
+			Name:                   v.Name,
+			Kind:                   v.Kind,
+			Status:                 v.Status,
+			RedirectURIs:           v.RedirectURIs,
+			Scopes:                 v.Scopes,
+			Audiences:              v.Audiences,
+			IntrospectionAudiences: v.IntrospectionAudiences,
+			Grants:                 v.Grants,
+			SecretDigest:           v.SecretDigest,
+			PreviousSecretDigest:   v.PreviousSecretDigest,
+			PreviousSecretExpires:  v.PreviousSecretExpires,
+			Version:                v.Version,
+			CreatedAt:              v.CreatedAt,
+		}
 	case domain.User:
 		if kind != "user" {
 			return nil, errors.New("payload kind mismatch")
@@ -278,7 +297,25 @@ func decodePayload(kind string, data []byte, target any) error {
 		if err := decode("client", &snapshot); err != nil {
 			return err
 		}
-		*v = domain.Client(snapshot)
+		*v = domain.Client{
+			System:                 snapshot.System,
+			ID:                     snapshot.ID,
+			AppID:                  snapshot.AppID,
+			ClientID:               snapshot.ClientID,
+			Name:                   snapshot.Name,
+			Kind:                   snapshot.Kind,
+			Status:                 snapshot.Status,
+			RedirectURIs:           snapshot.RedirectURIs,
+			Scopes:                 snapshot.Scopes,
+			Audiences:              snapshot.Audiences,
+			IntrospectionAudiences: snapshot.IntrospectionAudiences,
+			Grants:                 snapshot.Grants,
+			SecretDigest:           snapshot.SecretDigest,
+			PreviousSecretDigest:   snapshot.PreviousSecretDigest,
+			PreviousSecretExpires:  snapshot.PreviousSecretExpires,
+			Version:                snapshot.Version,
+			CreatedAt:              snapshot.CreatedAt,
+		}
 	case *domain.User:
 		var snapshot userV1
 		if err := decode("user", &snapshot); err != nil {

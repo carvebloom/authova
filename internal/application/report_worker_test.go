@@ -74,7 +74,7 @@ func TestReportResumesInTimestampTieAndChecksRole(t *testing.T) {
 		w.LastTime = 100
 		w.From = 100
 		w.To = 200
-		if e := saveJob(f, scope.ID(), "", "", "", &w); e != nil {
+		if e := saveJob(&s, f, scope.ID(), "", "", "", &w); e != nil {
 			t.Fatal(e)
 		}
 		if e := s.Reporting().ProcessReports(context.Background(), scope); e != nil {
@@ -159,7 +159,7 @@ func TestSmallReportBatchPreservesLookahead(t *testing.T) {
 	worker.batchRows = 100
 	w := newJob(domain.Operator{ID: ID()}, domain.WorkExport, domain.Queued, time.Now())
 	w.From, w.LastTime, w.To = 100, 100, 200
-	if err := saveJob(f, scope.ID(), "", "", "", &w); err != nil {
+	if err := saveJob(&service, f, scope.ID(), "", "", "", &w); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"000100", "000200"} {

@@ -66,10 +66,13 @@ func (s AuthenticationService) LoadLogin(ctx context.Context, scope domain.Scope
 			}
 		}
 		if !client.System {
-			if o, err := t.Organization(); err == nil {
+			org := client.OrganizationID
+			if org != "" {
+				o, err := t.ViewOrganization(org).Organization()
+				if err != nil {
+					return err
+				}
 				result.Team = o.Status == "active"
-			} else if !errors.Is(err, domain.ErrNotFound) {
-				return err
 			}
 		}
 		result.SystemClient = client.System

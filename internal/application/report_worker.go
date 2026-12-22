@@ -11,13 +11,24 @@ import (
 	"github.com/carvebloom/authova/internal/ports"
 )
 
+type reportStoreCapability interface {
+	ReportBatch(context.Context, domain.Scope, func(ports.ReportWorkerTx) error) error
+}
+
+func (s ReportingService) withReportTx(ctx context.Context, scope domain.Scope, fn func(ports.ReportWorkerTx) error) error {
+	if store, ok := s.store.(reportStoreCapability); ok {
+		return store.ReportBatch(ctx, scope, fn)
+	}
+	return s.store.App(ctx, scope, true, func(t ports.AppTx) error { return fn(t) })
+}
+
 // Report rows are observed in batches, not a long-lived snapshot. The
 // checkpoint and aggregate advance in the same locked MySQL transaction.
 func (s ReportingService) ProcessReports(ctx context.Context, scope domain.Scope) error {
 	return s.processReports(ctx, scope, &ports.Work{})
 }
 func (s ReportingService) processReports(ctx context.Context, scope domain.Scope, selected *ports.Work) error {
-	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
+	return s.withReportTx(ctx, scope, func(t ports.ReportWorkerTx) error {
 		return s.advanceReport(t, scope, selected)
 	})
 }
@@ -47,7 +58,7 @@ func (s ReportingService) advanceReport(t ports.ReportBatchTx, scope domain.Scop
 	}
 	if err = s.policy.makerAllowed(t, scope.ID(), w, "work"); errors.Is(err, domain.ErrForbidden) {
 		w.State = domain.Canceled
-		return saveJob(t, scope.ID(), "report-worker", "cancel", "manager access revoked", &w)
+		return saveJob(s.deps, t, scope.ID(), "report-worker", "cancel", "manager access revoked", &w)
 	} else if err != nil {
 		return err
 	}
@@ -58,10 +69,10 @@ func (s ReportingService) advanceReport(t ports.ReportBatchTx, scope domain.Scop
 	}
 	w.accumulate(rows[:min(batch, len(rows))])
 	if len(rows) > batch {
-		return saveJob(t, scope.ID(), "", "", "", &w)
+		return saveJob(s.deps, t, scope.ID(), "", "", "", &w)
 	}
 	w.State = domain.Completed
-	return saveJob(t, scope.ID(), "report-worker", "complete", "aggregate ready", &w)
+	return saveJob(s.deps, t, scope.ID(), "report-worker", "complete", "aggregate ready", &w)
 }
 
 // ReportSchedule applies only to the background worker. The receiver is a
@@ -178,7 +189,7 @@ func (s ReportingService) runBatch(ctx context.Context, scope domain.Scope) erro
 	// No replay here. Only the scheduling timestamp may move, under the original revision.
 	guard, stop := context.WithTimeout(ctx, 2*time.Second)
 	defer stop()
-	if e := s.store.App(guard, scope, true, func(t ports.AppTx) error {
+	if e := s.withReportTx(guard, scope, func(t ports.ReportWorkerTx) error {
 		return t.DeferWork(selected.ID, selected.Revision, s.deps.Now().Add(30*time.Second).UnixMicro())
 	}); e != nil && !errors.Is(e, domain.ErrConflict) {
 		slog.Warn("reports.defer_failed")

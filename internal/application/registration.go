@@ -89,7 +89,7 @@ func (s AuthenticationService) Register(ctx context.Context, scope domain.Scope,
 		if e = t.PutFlow(f); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), u.ID, "user.register", u.ID))
+		return t.Audit(audit(s.deps, scope.ID(), u.ID, "user.register", u.ID))
 	})
 }
 func (s AuthenticationService) ResetPassword(ctx context.Context, scope domain.Scope, flow, password string) error {
@@ -134,7 +134,7 @@ func (s AuthenticationService) ResetPassword(ctx context.Context, scope domain.S
 		if e = t.PutFlow(f); e != nil {
 			return e
 		}
-		if e = t.Audit(audit(scope.ID(), u.ID, "user.password_reset", u.ID)); e != nil {
+		if e = t.Audit(audit(s.deps, scope.ID(), u.ID, "user.password_reset", u.ID)); e != nil {
 			return e
 		}
 		return t.Enqueue(domain.Message{ID: ID(), AppID: scope.ID(), Kind: f.VerifiedKind, Destination: func() string {

@@ -55,6 +55,26 @@ func (_u *OAuthClientUpdate) SetNillableClientID(v *string) *OAuthClientUpdate {
 	return _u
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (_u *OAuthClientUpdate) SetOrganizationID(v string) *OAuthClientUpdate {
+	_u.mutation.SetOrganizationID(v)
+	return _u
+}
+
+// SetNillableOrganizationID sets the "organization_id" field if the given value is not nil.
+func (_u *OAuthClientUpdate) SetNillableOrganizationID(v *string) *OAuthClientUpdate {
+	if v != nil {
+		_u.SetOrganizationID(*v)
+	}
+	return _u
+}
+
+// ClearOrganizationID clears the value of the "organization_id" field.
+func (_u *OAuthClientUpdate) ClearOrganizationID() *OAuthClientUpdate {
+	_u.mutation.ClearOrganizationID()
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *OAuthClientUpdate) SetStatus(v string) *OAuthClientUpdate {
 	_u.mutation.SetStatus(v)
@@ -154,6 +174,11 @@ func (_u *OAuthClientUpdate) check() error {
 			return &ValidationError{Name: "client_id", err: fmt.Errorf(`ent: validator failed for field "OAuthClient.client_id": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.OrganizationID(); ok {
+		if err := oauthclient.OrganizationIDValidator(v); err != nil {
+			return &ValidationError{Name: "organization_id", err: fmt.Errorf(`ent: validator failed for field "OAuthClient.organization_id": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := oauthclient.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "OAuthClient.status": %w`, err)}
@@ -179,6 +204,12 @@ func (_u *OAuthClientUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if value, ok := _u.mutation.ClientID(); ok {
 		_spec.SetField(oauthclient.FieldClientID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.OrganizationID(); ok {
+		_spec.SetField(oauthclient.FieldOrganizationID, field.TypeString, value)
+	}
+	if _u.mutation.OrganizationIDCleared() {
+		_spec.ClearField(oauthclient.FieldOrganizationID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(oauthclient.FieldStatus, field.TypeString, value)
@@ -240,6 +271,26 @@ func (_u *OAuthClientUpdateOne) SetNillableClientID(v *string) *OAuthClientUpdat
 	if v != nil {
 		_u.SetClientID(*v)
 	}
+	return _u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (_u *OAuthClientUpdateOne) SetOrganizationID(v string) *OAuthClientUpdateOne {
+	_u.mutation.SetOrganizationID(v)
+	return _u
+}
+
+// SetNillableOrganizationID sets the "organization_id" field if the given value is not nil.
+func (_u *OAuthClientUpdateOne) SetNillableOrganizationID(v *string) *OAuthClientUpdateOne {
+	if v != nil {
+		_u.SetOrganizationID(*v)
+	}
+	return _u
+}
+
+// ClearOrganizationID clears the value of the "organization_id" field.
+func (_u *OAuthClientUpdateOne) ClearOrganizationID() *OAuthClientUpdateOne {
+	_u.mutation.ClearOrganizationID()
 	return _u
 }
 
@@ -355,6 +406,11 @@ func (_u *OAuthClientUpdateOne) check() error {
 			return &ValidationError{Name: "client_id", err: fmt.Errorf(`ent: validator failed for field "OAuthClient.client_id": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.OrganizationID(); ok {
+		if err := oauthclient.OrganizationIDValidator(v); err != nil {
+			return &ValidationError{Name: "organization_id", err: fmt.Errorf(`ent: validator failed for field "OAuthClient.organization_id": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := oauthclient.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "OAuthClient.status": %w`, err)}
@@ -397,6 +453,12 @@ func (_u *OAuthClientUpdateOne) sqlSave(ctx context.Context) (_node *OAuthClient
 	}
 	if value, ok := _u.mutation.ClientID(); ok {
 		_spec.SetField(oauthclient.FieldClientID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.OrganizationID(); ok {
+		_spec.SetField(oauthclient.FieldOrganizationID, field.TypeString, value)
+	}
+	if _u.mutation.OrganizationIDCleared() {
+		_spec.ClearField(oauthclient.FieldOrganizationID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(oauthclient.FieldStatus, field.TypeString, value)

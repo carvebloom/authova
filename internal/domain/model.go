@@ -74,6 +74,8 @@ type SigningKey struct {
 	RevokedAt       int64
 }
 type Client struct {
+	// OrganizationID is projected from the client binding, never from a request or credential payload.
+	OrganizationID         string    `json:"organization_id,omitempty"`
 	System                 bool      `json:"system"`
 	ID                     string    `json:"id"`
 	AppID                  string    `json:"app_id"`

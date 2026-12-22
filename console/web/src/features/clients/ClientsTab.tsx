@@ -1,3 +1,6 @@
+import { DirectorySearch } from '../../shared/components/DirectorySearch'
+import { matchesSearch } from '../../shared/utils/search'
+import { CopyButton } from '../../shared/components/CopyButton'
 import { useState } from 'react'
 import { useProtection } from '../../app/protectionState'
 import * as api from '../../api/endpoints'
@@ -24,6 +27,10 @@ export function ClientsTab() {
   const { app, canMutate } = useAppCapabilities()
   const list = usePagedList(`clients:${app.id}`, (cursor) =>
     api.listClients(app.id, { cursor, limit: 20 }),
+  )
+  const [query, setQuery] = useState('')
+  const visible = list.items.filter((c) =>
+    matchesSearch(query, c.name, c.client_id, c.organization_id),
   )
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<Client | null>(null)
@@ -118,6 +125,18 @@ export function ClientsTab() {
       ) : (
         <>
           {list.error ? <ErrorNotice error={list.error} onRetry={list.reload} /> : null}
+          <DirectorySearch
+            label="搜索客户端"
+            hint="名称、Client ID 或组织 ID"
+            value={query}
+            change={setQuery}
+            shown={visible.length}
+            total={list.items.length}
+            more={!!list.nextCursor}
+          />
+          {!visible.length && (
+            <p>已加载的客户端中没有匹配项。{list.nextCursor ? '可继续加载后核对。' : ''}</p>
+          )}
           <div className="table-scroll">
             <table className="table">
               <thead>
@@ -131,13 +150,17 @@ export function ClientsTab() {
                 </tr>
               </thead>
               <tbody>
-                {list.items.map((client) => (
+                {visible.map((client) => (
                   <tr key={client.id}>
                     <td data-label="Client ID" className="mono" title={client.client_id}>
-                      {shortenId(client.client_id)}
+                      {shortenId(client.client_id)}{' '}
+                      <CopyButton value={client.client_id} label="复制 ID" />
                     </td>
                     <td data-label="名称">
                       {client.name}
+                      {client.organization_id && (
+                        <p className="cell-sub">绑定组织 · {client.organization_id}</p>
+                      )}
                       {client.system ? (
                         <span
                           className="badge badge-muted sys-badge"

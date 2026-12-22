@@ -47,7 +47,7 @@ func (s SelfCareService) SelfPassword(ctx context.Context, scope domain.Scope, h
 		if e = t.RevokeSessions(locked.ID); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), locked.ID, "user.password_change", locked.ID))
+		return t.Audit(audit(s.deps, scope.ID(), locked.ID, "user.password_change", locked.ID))
 	})
 }
 func (s SelfCareService) BindVerifiedIdentifier(ctx context.Context, scope domain.Scope, flow string) error {
@@ -92,7 +92,7 @@ func (s SelfCareService) BindVerifiedIdentifier(ctx context.Context, scope domai
 		if e = t.PutFlow(f); e != nil {
 			return e
 		}
-		if e = t.Audit(audit(scope.ID(), user.ID, "user.identifier_change", user.ID)); e != nil {
+		if e = t.Audit(audit(s.deps, scope.ID(), user.ID, "user.identifier_change", user.ID)); e != nil {
 			return e
 		}
 		if old != "" {
@@ -157,7 +157,7 @@ func (s SelfCareService) EraseSelf(ctx context.Context, scope domain.Scope, hand
 		if e = t.SetAdminRole(u.ID, ""); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), u.ID, "user.erase", u.ID))
+		return t.Audit(audit(s.deps, scope.ID(), u.ID, "user.erase", u.ID))
 	})
 }
 
@@ -203,6 +203,6 @@ func (s SelfCareService) UnlinkExternal(ctx context.Context, scope domain.Scope,
 		if e = t.RevokeSessions(u.ID); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), u.ID, "user.external_unlink", connection))
+		return t.Audit(audit(s.deps, scope.ID(), u.ID, "user.external_unlink", connection))
 	})
 }

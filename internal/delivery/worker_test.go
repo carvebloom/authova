@@ -119,11 +119,16 @@ func TestWorkerExpiration(t *testing.T) {
 func TestWorkerCancellationDrainsInFlight(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	q := &recordedQueue{outcomes: map[string]int{}}
+	release := make(chan struct{})
 	started := make(chan struct{}, 4)
 	w := Worker{Queue: q, Email: senderFunc(func(ctx context.Context, _ domain.Message) error {
 		started <- struct{}{}
-		<-ctx.Done()
-		return ctx.Err()
+		select {
+		case <-release:
+			return ctx.Err()
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	})}
 	items := make([]domain.Message, 20)
 	for i := range items {
@@ -142,6 +147,20 @@ func TestWorkerCancellationDrainsInFlight(t *testing.T) {
 	cancel()
 	select {
 	case <-done:
+		t.Fatal("abandoned admitted sends")
+	case <-time.After(30 * time.Millisecond):
+	}
+	close(release)
+	select {
+	case <-done:
+		if len(q.pending) != 16 || len(q.outcomes) != 4 {
+			t.Fatal("leased more work during shutdown")
+		}
+		for _, outcome := range q.outcomes {
+			if outcome != 1 {
+				t.Fatal("successful send lost during shutdown")
+			}
+		}
 	case <-time.After(time.Second):
 		t.Fatal("worker did not drain cancellation")
 	}
@@ -200,6 +219,7 @@ func TestWorkerSlowAppDoesNotBlockPeer(t *testing.T) {
 		t.Fatal("global concurrency exceeded")
 	}
 	cancel()
+	close(release)
 	select {
 	case err := <-done:
 		if err != nil {

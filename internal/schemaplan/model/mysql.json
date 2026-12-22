@@ -531,12 +531,42 @@
           "id"
         ],
         "table": "apps"
+      },
+      {
+        "columns": [
+          "app_id",
+          "organization_id"
+        ],
+        "name": "fk_client_org",
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "references": [
+          "app_id",
+          "id"
+        ],
+        "table": "organizations"
       }
     ],
     "indexes": [
       {
         "name": "uk_clients_app_id_client_id",
         "ent_index": "clients_app_id_client_id_key"
+      },
+      {
+        "columns": [
+          "app_id",
+          "organization_id",
+          "client_id"
+        ],
+        "descending": [
+          false,
+          false,
+          false
+        ],
+        "ent_index": "uk_client_org",
+        "name": "uk_client_org",
+        "predicate": "",
+        "unique": true
       }
     ],
     "primary_key": [
@@ -1350,13 +1380,15 @@
       {
         "columns": [
           "app_id",
+          "organization_id",
           "client_id"
         ],
-        "name": "org_admissions_client_fkey",
+        "name": "fk_admission_client_org",
         "on_delete": "NO ACTION",
         "on_update": "NO ACTION",
         "references": [
           "app_id",
+          "organization_id",
           "client_id"
         ],
         "table": "clients"
@@ -1392,6 +1424,22 @@
         ],
         "ent_index": "org_admissions_org_member",
         "name": "org_admissions_org_member",
+        "predicate": "",
+        "unique": false
+      },
+      {
+        "columns": [
+          "app_id",
+          "organization_id",
+          "client_id"
+        ],
+        "descending": [
+          false,
+          false,
+          false
+        ],
+        "ent_index": "idx_admission_client_org",
+        "name": "idx_admission_client_org",
         "predicate": "",
         "unique": false
       }
@@ -1442,14 +1490,16 @@
       {
         "columns": [
           "app_id",
-          "user_id"
+          "user_id",
+          "organization_id"
         ],
         "descending": [
           false,
+          false,
           false
         ],
-        "ent_index": "org_members_user_key",
-        "name": "org_members_user_key",
+        "ent_index": "uk_member_realm_user_org",
+        "name": "uk_member_realm_user_org",
         "predicate": "",
         "unique": true
       },
@@ -1585,18 +1635,6 @@
       }
     ],
     "indexes": [
-      {
-        "columns": [
-          "app_id"
-        ],
-        "descending": [
-          false
-        ],
-        "ent_index": "organizations_app_id_key",
-        "name": "organizations_app_id_key",
-        "predicate": "",
-        "unique": true
-      },
       {
         "columns": [
           "slug"

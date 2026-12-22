@@ -25,7 +25,7 @@ DATABASE = frozenset({"internal/integration", "internal/storage/sqlstore"})
 # These cases need an explicitly owned Valkey fixture, not the component profile.
 EXTERNAL = {
     "console/cmd/authova-console": {
-        "TestSessionDependencyAndCSRF", "TestPublicRefreshIsSerializedAndNeverReplayed",
+        "TestConsoleSessionAcrossReplicas", "TestSessionDependencyAndCSRF", "TestPublicRefreshIsSerializedAndNeverReplayed",
         "TestRefreshCannotResurrectLogout", "TestConsoleValkeyTLSOutageRecovery",
         "TestBFFAdmissionDuringBlockedCore", "TestMeErrorsUseSameSafeProjectionAndHeaderCorrelation",
         "TestRejectedWriteCannotRehydrateOnPageReload", "TestDelayedRejectionPreservesNewCredentialGeneration",
@@ -47,7 +47,7 @@ CONTRACT_CASES = frozenset({"TestPinnedContractCombination", "TestPinnedContract
 INTEGRATION_CASES = frozenset({
     "TestDatabases", "TestProductionTLS", "TestReadOnlyAgentQueries", "TestEntBoundTransactions",
     "TestAgentConcurrentRefreshReplay", "TestAgentRecoveryQuarantine", "TestCredentialWriteConcurrency",
-    "TestIdentityRecoveryLifecycle", "TestOrganizationDirectoryAndOIDCLifecycle",
+    "TestIdentityRecoveryLifecycle", "TestOrganizationDirectoryAndOIDCLifecycle", "TestSharedRealmIsolation",
     "TestTeamInvitationAndSDK", "TestOperatorMFARecovery", "TestAccountOperations",
 })
 PASSWORD_STORAGE_CASES = frozenset({"TestPlatformPasswordStorage", "TestPlatformPasswordReproofStorage"})

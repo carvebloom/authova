@@ -448,3 +448,16 @@ main {
   min-width: 76px;
   font-size: 12px;
 }
+
+.security-heading {
+  margin: 26px 0 8px;
+  font-size: 15px;
+  color: var(--text);
+}
+.erase-account summary { color: var(--bad); }
+.erase-account button { background: var(--bad); border-color: var(--bad); color: var(--surface); }
+input[autocomplete="one-time-code"] { font-variant-numeric: tabular-nums; letter-spacing: .15em; }
+@media (max-width:560px) {
+  main input, main select, main button { font-size:16px; min-height:44px; }
+  main summary { padding-block:8px; }
+}

@@ -67,7 +67,7 @@ func (s PlatformService) SetOperatorPassword(ctx context.Context, token, id, cur
 		if err = t.RevokeOperatorSessions(id); err != nil {
 			return err
 		}
-		return t.Audit(audit("", actor.ID, "platform.operator_password_change", id, reason))
+		return t.Audit(audit(s.deps, "", actor.ID, "platform.operator_password_change", id, reason))
 	})
 }
 
@@ -100,7 +100,7 @@ func (s PlatformService) CreateOperator(ctx context.Context, token, email, passw
 		if e = t.PutOperator(operator); e != nil {
 			return e
 		}
-		return t.Audit(audit("", actor.ID, "platform.operator_create", operator.ID))
+		return t.Audit(audit(s.deps, "", actor.ID, "platform.operator_create", operator.ID))
 	})
 	return
 }
@@ -148,7 +148,7 @@ func (s PlatformService) SetOperator(ctx context.Context, token, id, role, statu
 		if e = t.RevokeOperatorSessions(id); e != nil {
 			return e
 		}
-		return t.Audit(audit("", actor.ID, "platform.operator_update", id, reasons...))
+		return t.Audit(audit(s.deps, "", actor.ID, "platform.operator_update", id, reasons...))
 	})
 }
 

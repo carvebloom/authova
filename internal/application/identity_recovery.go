@@ -9,7 +9,7 @@ import (
 	"github.com/carvebloom/authova/internal/ports"
 )
 
-const recoveryPage = 100
+const recoveryPage = ports.MaxRecoveryPage
 
 type IdentityQuarantineReport struct {
 	OrganizationMembers    int                   `json:"organization_members_disabled"`
@@ -70,7 +70,7 @@ func (s RecoveryService) QuarantineRecoveredIdentities(ctx context.Context, reas
 					if e = t.PutOperator(o); e != nil {
 						return e
 					}
-					if e = t.Audit(audit("", "local-recovery", "platform.operator_quarantine", o.ID, reason)); e != nil {
+					if e = t.Audit(audit(s.deps, "", "local-recovery", "platform.operator_quarantine", o.ID, reason)); e != nil {
 						return e
 					}
 					changed++
@@ -145,21 +145,24 @@ func (s RecoveryService) quarantineRecoveredApp(ctx context.Context, scope domai
 		if e = t.UpdateAppConfig(a); e != nil {
 			return e
 		}
-		o, e := t.Organization()
-		if e != nil && !errors.Is(e, domain.ErrNotFound) {
+		orgs, e := t.RealmOrganizations()
+		if e != nil {
 			return e
 		}
-		if e == nil && o.Status != "disabled" {
+		for _, o := range orgs {
+			if o.Status == "disabled" {
+				continue
+			}
 			o.Status = "disabled"
 			o.Version++
 			if e = t.UpdateOrganization(o); e != nil {
 				return e
 			}
-			if e = t.Audit(audit(scope.ID(), "local-recovery", "organization.recovery_fence", o.ID, reason)); e != nil {
+			if e = t.Audit(audit(s.deps, scope.ID(), "local-recovery", "organization.recovery_fence", o.ID, reason)); e != nil {
 				return e
 			}
 		}
-		return t.Audit(audit(scope.ID(), "local-recovery", "app.recovery_fence", a.ID, reason))
+		return t.Audit(audit(s.deps, scope.ID(), "local-recovery", "app.recovery_fence", a.ID, reason))
 	})
 	if err != nil || complete {
 		return err
@@ -211,22 +214,18 @@ func (s RecoveryService) quarantineRecoveredApp(ctx context.Context, scope domai
 		if e = t.PutIdempotency(recoveryMarker(a), "local-recovery", []byte("complete"), s.deps.Now().AddDate(100, 0, 0).Unix()); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), "local-recovery", "app.recovery_quarantined", a.ID, reason))
+		return t.Audit(audit(s.deps, scope.ID(), "local-recovery", "app.recovery_quarantined", a.ID, reason))
 	})
 }
 
 func (s RecoveryService) quarantineUsers(ctx context.Context, scope domain.Scope, reason string, total *int) error {
-	return s.recoveryPages(ctx, scope, total, func(t ports.AppTx, after string, page *domain.RecoveryBatch) error {
-		users, e := t.Users(after, recoveryPage)
+	return s.recoveryPages(ctx, scope, total, func(t ports.RecoveryPageTx, after string, page *domain.RecoveryBatch) error {
+		users, e := t.RecoveryUsers(after, recoveryPage)
 		if e != nil {
 			return e
 		}
 		page.Scanned = len(users)
-		for _, item := range users {
-			u, e := t.User(item.ID, true)
-			if e != nil {
-				return e
-			}
+		for _, u := range users {
 			if u.Status != "deleted" && u.Status != domain.Quarantined {
 				u.Status = domain.Quarantined
 				u.Epoch++
@@ -236,7 +235,7 @@ func (s RecoveryService) quarantineUsers(ctx context.Context, scope domain.Scope
 				if e = t.SetAdminRole(u.ID, ""); e != nil {
 					return e
 				}
-				if e = t.Audit(audit(scope.ID(), "local-recovery", "user.recovery_fence", u.ID, reason)); e != nil {
+				if e = t.Audit(audit(s.deps, scope.ID(), "local-recovery", "user.recovery_fence", u.ID, reason)); e != nil {
 					return e
 				}
 				page.Changed++
@@ -248,17 +247,13 @@ func (s RecoveryService) quarantineUsers(ctx context.Context, scope domain.Scope
 }
 
 func (s RecoveryService) quarantineClients(ctx context.Context, scope domain.Scope, reason string, total *int) error {
-	return s.recoveryPages(ctx, scope, total, func(t ports.AppTx, after string, page *domain.RecoveryBatch) error {
-		clients, e := t.Clients(after, recoveryPage)
+	return s.recoveryPages(ctx, scope, total, func(t ports.RecoveryPageTx, after string, page *domain.RecoveryBatch) error {
+		clients, e := t.RecoveryClients(after, recoveryPage)
 		if e != nil {
 			return e
 		}
 		page.Scanned = len(clients)
-		for _, item := range clients {
-			c, e := t.LockClient(item.ClientID)
-			if e != nil {
-				return e
-			}
+		for _, c := range clients {
 			// Fixed management clients have no secret or client-credentials grant;
 			// their human subjects and roles are separately fenced above.
 			if !c.System && (c.Status != "disabled" || c.SecretDigest != "" || c.PreviousSecretDigest != "" || c.PreviousSecretExpires != 0) {
@@ -270,7 +265,7 @@ func (s RecoveryService) quarantineClients(ctx context.Context, scope domain.Sco
 				if e = t.PutClient(c); e != nil {
 					return e
 				}
-				if e = t.Audit(audit(scope.ID(), "local-recovery", "client.recovery_fence", c.ClientID, reason)); e != nil {
+				if e = t.Audit(audit(s.deps, scope.ID(), "local-recovery", "client.recovery_fence", c.ClientID, reason)); e != nil {
 					return e
 				}
 				page.Changed++
@@ -293,7 +288,7 @@ func (s RecoveryService) quarantineFacts(ctx context.Context, scope domain.Scope
 		{domain.RecoveryOrganizationAdmissions, &report.OrganizationAdmissions},
 	}
 	for _, step := range steps {
-		err := s.recoveryPages(ctx, scope, step.total, func(t ports.AppTx, after string, page *domain.RecoveryBatch) error {
+		err := s.recoveryPages(ctx, scope, step.total, func(t ports.RecoveryPageTx, after string, page *domain.RecoveryBatch) error {
 			batch, err := t.RecoveryBatch(step.kind, after, recoveryPage)
 			if err != nil {
 				return err
@@ -309,7 +304,7 @@ func (s RecoveryService) quarantineFacts(ctx context.Context, scope domain.Scope
 }
 
 func (s RecoveryService) quarantineKeys(ctx context.Context, scope domain.Scope, total *int) error {
-	return s.recoveryPages(ctx, scope, total, func(t ports.AppTx, after string, page *domain.RecoveryBatch) error {
+	return s.recoveryPages(ctx, scope, total, func(t ports.RecoveryPageTx, after string, page *domain.RecoveryBatch) error {
 		keys, e := t.RecoveryKeys(after, recoveryPage)
 		if e != nil {
 			return e
@@ -333,11 +328,11 @@ func (s RecoveryService) quarantineKeys(ctx context.Context, scope domain.Scope,
 
 // Each page commits separately. Advance the cursor and the public count only
 // after a confirmed commit; never retry an ambiguous result here.
-func (s RecoveryService) recoveryPages(ctx context.Context, scope domain.Scope, total *int, apply func(ports.AppTx, string, *domain.RecoveryBatch) error) error {
+func (s RecoveryService) recoveryPages(ctx context.Context, scope domain.Scope, total *int, apply func(ports.RecoveryPageTx, string, *domain.RecoveryBatch) error) error {
 	for after := ""; ; {
 		var page domain.RecoveryBatch
 		err := s.store.App(ctx, scope, true, func(t ports.AppTx) error {
-			if err := apply(t, after, &page); err != nil {
+			if err := apply(struct{ ports.RecoveryPageTx }{t}, after, &page); err != nil {
 				return err
 			}
 			if page.Scanned > 0 && (page.After == "" || page.After == after) {

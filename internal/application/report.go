@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
+	"github.com/carvebloom/authova/internal/ports"
 )
 
 type SummaryReader interface {
@@ -21,6 +22,13 @@ type dayStats struct {
 	Verified int    `json:"verified"`
 	Failed   int    `json:"failed"`
 }
+
+// ReportEvent excludes actors, targets, reasons and all other audit details.
+type ReportEvent struct {
+	CreatedAt int64  `json:"created_at"`
+	Action    string `json:"action"`
+}
+
 type Report struct {
 	Days     []dayStats     `json:"days"`
 	Total    int            `json:"total"`
@@ -35,7 +43,7 @@ type Report struct {
 	MAU      int            `json:"mau"`
 	Channels map[string]int `json:"channels"`
 	Alerts   int            `json:"alerts"`
-	Recent   []string       `json:"recent"`
+	Recent   []ReportEvent  `json:"recent"`
 }
 
 var ReportingZone = time.FixedZone("UTC+8", 8*3600)
@@ -49,20 +57,40 @@ func validReportPeriod(days int) bool {
 	return days == 7 || days == 30 || days == 90
 }
 
-func Dashboard(t SummaryReader, now time.Time, days int) (Report, error) {
-	out := Report{Channels: map[string]int{}, Recent: []string{}}
-	if !validReportPeriod(days) {
-		return out, domain.ErrInvalid
-	}
+func dashboardWindow(now time.Time, days int) ports.DashboardWindow {
 	today := DayStart(now)
-	first := today.AddDate(0, 0, 1-days)
-	for i := 0; i < days; i++ {
-		out.Days = append(out.Days, dayStats{Date: first.AddDate(0, 0, i).Format(time.DateOnly)})
+	return ports.DashboardWindow{
+		From: today.AddDate(0, 0, 1-max(days, 30)).Unix(), To: today.Unix(),
+		Since: today.AddDate(0, 0, 1-days).Unix(), At: now.Unix(),
 	}
-	counters, e := t.Counters(today.AddDate(0, 0, 1-max(days, 30)).Unix(), today.Unix())
-	if e != nil {
-		return out, e
+}
+
+func Dashboard(t SummaryReader, now time.Time, days int) (Report, error) {
+	if !validReportPeriod(days) {
+		return Report{}, domain.ErrInvalid
 	}
+	w := dashboardWindow(now, days)
+	counters, err := t.Counters(w.From, w.To)
+	if err != nil {
+		return Report{}, err
+	}
+	sessions, err := t.LiveSessionCount(w.At)
+	if err != nil {
+		return Report{}, err
+	}
+	events, err := t.RecentAudits(w.Since, ports.MaxDashboardEvents)
+	if err != nil {
+		return Report{}, err
+	}
+	return renderDashboard(ports.DashboardSummary{Counters: counters, Sessions: sessions, Recent: events}, w, days), nil
+}
+
+// Both query strategies share the same time window and presentation rules.
+func renderDashboard(summary ports.DashboardSummary, w ports.DashboardWindow, days int) Report {
+	out := Report{Channels: make(map[string]int, 4), Recent: make([]ReportEvent, 0, len(summary.Recent)), Sessions: summary.Sessions, Days: make([]dayStats, days)}
+	today := time.Unix(w.To, 0).In(ReportingZone)
+	first := time.Unix(w.Since, 0).In(ReportingZone)
+	counters := summary.Counters
 	totals := counters[0]
 	out.Total, out.Active, out.Disabled = totals["total"], totals["active"], totals["disabled"]
 	out.MFA, out.Flagged, out.Appeals = totals["mfa"], totals["flagged"], totals["appeals"]
@@ -70,8 +98,10 @@ func Dashboard(t SummaryReader, now time.Time, days int) (Report, error) {
 		out.Channels[ch] = totals[ch]
 	}
 	for i := range out.Days {
-		d := counters[first.AddDate(0, 0, i).Unix()]
+		date := first.AddDate(0, 0, i)
+		d := counters[date.Unix()]
 		row := &out.Days[i]
+		row.Date = date.Format(time.DateOnly)
 		row.New, row.Active, row.Logins, row.Verified, row.Failed = d["new"], d["unique"], d["logins"], d["verified"], d["failed"]
 	}
 	for i := 0; i < 30; i++ {
@@ -83,16 +113,8 @@ func Dashboard(t SummaryReader, now time.Time, days int) (Report, error) {
 	}
 	out.DAU = out.Days[days-1].Active
 	out.Alerts = counters[today.Unix()]["alerts"]
-	out.Sessions, e = t.LiveSessionCount(now.Unix())
-	if e != nil {
-		return out, e
+	for _, a := range summary.Recent {
+		out.Recent = append(out.Recent, ReportEvent{CreatedAt: a.CreatedAt.Unix(), Action: a.Action})
 	}
-	events, e := t.RecentAudits(first.Unix(), 6)
-	if e != nil {
-		return out, e
-	}
-	for _, a := range events {
-		out.Recent = append(out.Recent, a.CreatedAt.In(ReportingZone).Format("2006-01-02 15:04")+" "+a.Action)
-	}
-	return out, nil
+	return out
 }

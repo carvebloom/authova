@@ -8,7 +8,7 @@ import (
 )
 
 type directoryReader interface {
-	Directory(ports.DirectoryFilter) ([]domain.User, error)
+	Directory(ports.DirectoryFilter) ([]ports.DirectoryEntry, error)
 }
 
 // ListAccounts reads one extra row to establish continuation. Always use
@@ -25,7 +25,7 @@ func ListAccounts(t directoryReader, filter ports.DirectoryFilter) (AccountPage,
 	}
 	page := AccountPage{Items: make([]AccountRow, 0, min(limit, len(users)))}
 	for _, u := range users[:min(limit, len(users))] {
-		page.Items = append(page.Items, AccountSummary(u))
+		page.Items = append(page.Items, AccountRow{ID: u.ID, Name: u.DisplayName, Epoch: u.Epoch, Revision: u.ReviewVersion, Created: u.CreatedAt, Status: u.Status, Until: u.BanUntil, Flag: u.Risk, Appeal: u.Appeal, Reset: u.ResetRequired, MFA: u.MFA, Password: u.Password})
 	}
 	if len(users) > limit {
 		last := users[limit-1]

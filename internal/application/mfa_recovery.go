@@ -22,7 +22,7 @@ func (s AuthenticationService) NewRecoveryCodes(t recoveryCodeTx, app, userID st
 	if e = t.PutUser(user); e != nil {
 		return nil, e
 	}
-	return codes, t.Audit(audit(app, userID, "user.recovery_codes_generate", userID))
+	return codes, t.Audit(audit(s.deps, app, userID, "user.recovery_codes_generate", userID))
 }
 func (s AuthenticationService) RecoveryMFA(ctx context.Context, scope domain.Scope, flow, code string) error {
 	return s.store.App(ctx, scope, true, func(t ports.AppTx) error {
@@ -62,6 +62,6 @@ func (s AuthenticationService) RecoveryMFA(ctx context.Context, scope domain.Sco
 		if e = t.PutFlow(f); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), user.ID, "user.mfa_recovery", user.ID))
+		return t.Audit(audit(s.deps, scope.ID(), user.ID, "user.mfa_recovery", user.ID))
 	})
 }

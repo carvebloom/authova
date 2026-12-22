@@ -78,7 +78,7 @@ const authorityJoins = ` LEFT JOIN clients issued ON issued.app_id=x.app_id AND 
  LEFT JOIN refresh_families f ON f.app_id=x.app_id AND f.id=x.family_id
  LEFT JOIN agents ag ON ag.app_id=x.app_id AND ag.client_id=x.client_id
  LEFT JOIN agent_tokens ab ON ab.app_id=x.app_id AND ab.token_id=x.id
- LEFT JOIN organizations og ON og.app_id=x.app_id`
+`
 
 const tokenLiveness = `x.revoked=0 AND x.expires_at>? AND a.status='active' AND issued.status='active'
  AND (x.user_id IS NULL OR (u.status='active' AND s.status='active' AND s.expires_at>? AND s.session_epoch=u.session_epoch AND s.user_id=u.id))
@@ -96,15 +96,16 @@ const agentLiveness = `(ag.id IS NULL OR (ag.status='active' AND ab.agent_id=ag.
  AND ((x.user_id IS NOT NULL AND gg.user_id=x.user_id AND ab.user_id=x.user_id AND ab.mode='delegated')
  OR (x.user_id IS NULL AND gg.user_id IS NULL AND ab.user_id='' AND ab.mode='autonomous')))))`
 
-const organizationLiveness = `(og.id IS NULL OR issued.client_id=CONCAT('avm_',a.app_key) OR
- (og.status='active' AND EXISTS (
+const organizationLiveness = `(NOT EXISTS (SELECT 1 FROM organizations realm WHERE realm.app_id=x.app_id) OR issued.client_id=CONCAT('avm_',a.app_key) OR
+ EXISTS (
  SELECT 1 FROM organization_tokens ot
+ JOIN organizations og ON og.app_id=ot.app_id AND og.id=ot.organization_id
  JOIN organization_members om ON om.app_id=ot.app_id AND om.organization_id=ot.organization_id AND om.id=ot.member_id
  JOIN organization_client_admissions oa ON oa.app_id=ot.app_id AND oa.id=ot.admission_id
- WHERE ot.app_id=x.app_id AND ot.token_id=x.id AND og.id=ot.organization_id
+ WHERE ot.app_id=x.app_id AND ot.token_id=x.id AND issued.organization_id=og.id AND og.status='active'
  AND om.status='active' AND oa.status='active'
  AND om.user_id=x.user_id AND oa.member_id=om.id AND oa.organization_id=og.id AND oa.client_id=x.client_id
- AND ot.organization_version=og.config_version AND ot.member_version=om.config_version AND ot.admission_version=oa.config_version)))`
+ AND ot.organization_version=og.config_version AND ot.member_version=om.config_version AND ot.admission_version=oa.config_version))`
 
 // tokenMFA is shared by full-token and projection readers. Proof bytes must come
 // from the same primary statement as liveness; do not add a second snapshot read.

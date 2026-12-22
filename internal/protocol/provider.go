@@ -135,9 +135,14 @@ func (p *Provider) ServeApp(w http.ResponseWriter, r *http.Request, app domain.A
 		req(ctx).Introspection = reader
 		err = serve(ctx)
 	} else {
-		err = p.service.Store.App(r.Context(), scope, write, func(t ports.AppTx) error {
+		run := func(t ports.AppTx) error {
 			return serve(WithTransaction(r.Context(), t, app, caller, cookie))
-		})
+		}
+		if issuer, ok := p.service.Store.(ports.TokenExchanger); ok && relative == "/oauth/token" {
+			err = issuer.TokenExchange(r.Context(), scope, run)
+		} else {
+			err = p.service.Store.App(r.Context(), scope, write, run)
+		}
 	}
 	if err != nil {
 		if errors.Is(err, domain.ErrRateLimit) {

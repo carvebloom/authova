@@ -1,7 +1,7 @@
 package application
 
 import (
-	"errors"
+	"regexp"
 	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
@@ -12,8 +12,6 @@ type AccountReader interface {
 	DeviceSessions(string, string, int) ([]domain.Session, error)
 	ActiveForUser(string, int64, int64) (int, error)
 	UserSignals(string, int64) (int64, int, error)
-	OrganizationMember(string) (domain.OrganizationMember, error)
-	MemberProjects(string, int) ([]ports.MemberProject, error)
 }
 
 type AccountRow struct {
@@ -36,22 +34,21 @@ type AccountPage struct {
 	Next  string       `json:"next"`
 }
 type Membership struct {
-	Organization string `json:"organization"`
-	Role         string `json:"role"`
-	Status       string `json:"status"`
+	Name               string `json:"name"`
+	OrganizationStatus string `json:"organization_status"`
+	Organization       string `json:"organization"`
+	Role               string `json:"role"`
+	Status             string `json:"status"`
 }
 type AccountDetail struct {
 	AccountRow
-	AppealText     string                `json:"appeal_text"`
-	ActiveCount    int                   `json:"active_count"`
-	Burst          bool                  `json:"burst"`
-	ChangedDevice  bool                  `json:"changed_device"`
-	ChangedNetwork bool                  `json:"changed_network"`
-	Last           *time.Time            `json:"last,omitempty"`
-	Failures       int                   `json:"failures"`
-	Member         *Membership           `json:"member,omitempty"`
-	Projects       []ports.MemberProject `json:"projects,omitempty"`
-	MoreProjects   bool                  `json:"more_projects"`
+	AppealText     string     `json:"appeal_text"`
+	ActiveCount    int        `json:"active_count"`
+	Burst          bool       `json:"burst"`
+	ChangedDevice  bool       `json:"changed_device"`
+	ChangedNetwork bool       `json:"changed_network"`
+	Last           *time.Time `json:"last,omitempty"`
+	Failures       int        `json:"failures"`
 }
 
 func AccountSummary(u domain.User) AccountRow {
@@ -88,19 +85,58 @@ func UserRecord(t AccountReader, u domain.User, now time.Time) (AccountDetail, e
 		out.Last = &v
 	}
 	out.Failures = failures
-	m, err := t.OrganizationMember(u.ID)
-	if errors.Is(err, domain.ErrNotFound) {
-		return out, nil
+	return out, nil
+}
+
+type ProjectReader interface {
+	UserMemberships(string) ([]domain.OrganizationMember, error)
+	RealmOrganizations() ([]domain.Organization, error)
+	UserProjects(string, string, int) ([]ports.MemberProject, error)
+}
+
+type ProjectPage struct {
+	User        string                `json:"user"`
+	Memberships []Membership          `json:"memberships"`
+	Items       []ports.MemberProject `json:"items"`
+	Next        string                `json:"next"`
+}
+
+var projectCursor = regexp.MustCompile(`^avc_[0-9a-f]{26}$`)
+
+// Each client is bound to one organization. Its immutable ID is a unique
+// cursor even when the user belongs to several directories in the same realm.
+func UserProjectPage(t ProjectReader, user, after string, limit int) (ProjectPage, error) {
+	out := ProjectPage{User: user, Memberships: []Membership{}, Items: []ports.MemberProject{}}
+	if !canonicalID(user) || limit < 1 || limit > 100 || after != "" && !projectCursor.MatchString(after) {
+		return out, domain.ErrInvalid
 	}
+	members, err := t.UserMemberships(user)
+	if err != nil || len(members) == 0 {
+		return out, err
+	}
+	orgs, err := t.RealmOrganizations()
 	if err != nil {
 		return out, err
 	}
-	out.Member = &Membership{Organization: m.OrganizationID, Status: m.Status, Role: m.Role}
-	projects, err := t.MemberProjects(m.ID, 101)
+	byID := make(map[string]domain.Organization, len(orgs))
+	for _, o := range orgs {
+		byID[o.ID] = o
+	}
+	for _, m := range members {
+		o, ok := byID[m.OrganizationID]
+		if !ok || m.UserID != user || m.AppID != o.IdentityAppID {
+			return out, domain.ErrUnavailable
+		}
+		out.Memberships = append(out.Memberships, Membership{Organization: o.ID, Name: o.Name, OrganizationStatus: o.Status, Role: m.Role, Status: m.Status})
+	}
+	projects, err := t.UserProjects(user, after, limit+1)
 	if err != nil {
 		return out, err
 	}
-	out.MoreProjects = len(projects) > 100
-	out.Projects = projects[:min(100, len(projects))]
+	if len(projects) > limit {
+		out.Next = projects[limit-1].ID
+		projects = projects[:limit]
+	}
+	out.Items = projects
 	return out, nil
 }

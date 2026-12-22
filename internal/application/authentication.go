@@ -38,7 +38,9 @@ func (s AuthenticationService) PasswordLogin(ctx context.Context, scope domain.S
 	if e2 := s.deps.CheckPassword(ctx, password, u.PasswordHash); e2 != nil {
 		if errors.Is(e2, domain.ErrUnauthenticated) {
 			// Never persist the submitted identifier or credentials. Audit failure cannot allow a login.
-			if err := s.store.App(ctx, scope, true, func(tx ports.AppTx) error { return tx.Audit(audit(scope.ID(), u.ID, "login.password_failed", u.ID)) }); err != nil {
+			if err := s.store.App(ctx, scope, true, func(tx ports.AppTx) error {
+				return tx.Audit(audit(s.deps, scope.ID(), u.ID, "login.password_failed", u.ID))
+			}); err != nil {
 				slog.WarnContext(ctx, "password failure audit not recorded", "event", "audit.write_failed")
 			}
 		}
@@ -92,9 +94,9 @@ func (s AuthenticationService) PasswordLogin(ctx context.Context, scope domain.S
 		if e = t.PutFlow(f); e != nil {
 			return e
 		}
-		if e = t.Audit(audit(scope.ID(), u.ID, "user.authenticate", u.ID)); e != nil {
+		if e = t.Audit(audit(s.deps, scope.ID(), u.ID, "user.authenticate", u.ID)); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), u.ID, "login.password_ok", u.ID))
+		return t.Audit(audit(s.deps, scope.ID(), u.ID, "login.password_ok", u.ID))
 	})
 }

@@ -68,3 +68,7 @@ func (l *ValkeyLimiter) Allow(ctx context.Context, key string, max int, duration
 	}
 	return n <= int64(max), nil
 }
+
+func (l *ValkeyLimiter) Health(ctx context.Context) error {
+	return l.client.Do(ctx, l.client.B().Ping().Build()).Error()
+}

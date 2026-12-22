@@ -62,6 +62,30 @@ describe('组织管理', () => {
     expect(writes[0]?.headers['Idempotency-Key']).toBeTruthy()
     expect(writes[1]).toEqual(writes[0])
   })
+  it('新组织默认独立，只有显式选中的启用组织会共享身份域', async () => {
+    const user = userEvent.setup()
+    const existing = { ...org, id: 'source', name: '研发', status: 'active' }
+    const { calls } = stubFetch((c) =>
+      c.method === 'GET'
+        ? jsonResponse({ items: [existing, { ...org, id: 'pending' }], next_cursor: null })
+        : jsonResponse({ organization: { ...org, name: '平台', slug: 'platform' }, app }, 201),
+    )
+    show()
+    await screen.findByText('研发')
+    await user.click(screen.getByText('创建组织'))
+    const picker = screen.getByRole('combobox', { name: /身份域/ })
+    expect(picker).toHaveValue('')
+    expect(screen.queryByRole('option', { name: /共享 团队/ })).toBeNull()
+    await user.selectOptions(picker, 'source')
+    await user.type(screen.getByLabelText('组织名称'), '平台')
+    await user.type(screen.getByLabelText('组织标识'), 'platform')
+    await user.type(screen.getByLabelText('操作原因'), '共用账号')
+    await user.click(screen.getByText('创建'))
+    await screen.findByText(/继续设置/)
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+      share_realm_with: 'source',
+    })
+  })
   it('组织与身份域不符时不拉取成员', async () => {
     const { calls } = stubFetch(() => jsonResponse({ organization: org, app: { id: 'other' } }))
     show('/organizations/org')
@@ -141,6 +165,14 @@ describe('组织管理', () => {
           items: [
             {
               app_id: app.id,
+              client_id: 'sibling',
+              organization_id: 'another',
+              name: '其他组织',
+              grant_types: ['authorization_code'],
+              status: 'active',
+            },
+            {
+              app_id: app.id,
               client_id: 'browser',
               name: 'Browser',
               grant_types: ['authorization_code'],
@@ -155,6 +187,7 @@ describe('组织管理', () => {
     show('/organizations/org')
     await user.click(await screen.findByText('项目准入'))
     await user.selectOptions(await screen.findByRole('combobox'), 'browser')
+    expect(screen.queryByRole('option', { name: /其他组织/ })).toBeNull()
     await screen.findByText('准入记录与当前成员或客户端不一致。')
     expect(calls.every((c) => c.method === 'GET')).toBe(true)
     expect(screen.queryByText('开放准入')).toBeNull()
@@ -292,6 +325,18 @@ it('项目总览逐人区分已开放、撤销、缺省和读取失败，核对�
   }
   const { calls } = stubFetch((c) => {
     const id = c.url.match(/members\/(\w)\/clients\/work/)?.[1]
+    if (c.url.includes('client_id=work'))
+      return jsonResponse({
+        items: members.map((m) => (m.id === 'd' ? { ...m, config_version: 2 } : m)),
+        next_cursor: null,
+        admission_client_id: 'work',
+        admissions: ['a', 'b'].map((id) => ({
+          ...members[0],
+          member_id: id,
+          status: id === 'a' ? 'active' : 'revoked',
+          client_id: 'work',
+        })),
+      })
     if (id === 'd') return errorResponse(503)
     if (id === 'c') return jsonResponse({ code: 'not_found' }, 404)
     if (id)
@@ -309,6 +354,8 @@ it('项目总览逐人区分已开放、撤销、缺省和读取失败，核对�
   await user.click(await screen.findByText('项目总览'))
   await user.selectOptions(await screen.findByLabelText('按项目核对登录权限'), 'work')
   await screen.findByText('本页已开放 1 · 未核实 1')
+  expect(calls.filter((c) => c.url.includes('client_id=work'))).toHaveLength(1)
+  expect(calls.filter((c) => c.url.includes('/clients/work'))).toHaveLength(0)
   for (const label of ['已开放', '已撤销', '未配置', '未核实'])
     expect(screen.getByText(label)).toBeVisible()
   await user.click(screen.getAllByText('查看准入')[0]!)

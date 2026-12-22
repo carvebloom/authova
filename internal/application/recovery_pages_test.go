@@ -48,7 +48,7 @@ func TestRecoveryPagesStopAtLastConfirmedCommit(t *testing.T) {
 				t.Fatal(err)
 			}
 			count := 4
-			err = (&Service{Store: store}).Recovery().recoveryPages(t.Context(), scope, &count, func(_ ports.AppTx, after string, page *domain.RecoveryBatch) error {
+			err = (&Service{Store: store}).Recovery().recoveryPages(t.Context(), scope, &count, func(_ ports.RecoveryPageTx, after string, page *domain.RecoveryBatch) error {
 				switch store.attempts {
 				case 1:
 					if after != "" {

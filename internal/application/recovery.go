@@ -64,7 +64,7 @@ func (s RecoveryService) recoverOperator(ctx context.Context, email, password, s
 		if approval != nil {
 			reason = approval.Reason
 		}
-		return t.Audit(audit("", "local-recovery", "platform.operator_recovered", operator.ID, reason))
+		return t.Audit(audit(s.deps, "", "local-recovery", "platform.operator_recovered", operator.ID, reason))
 	})
 }
 
@@ -99,6 +99,6 @@ func (s RecoveryService) RecoverOperatorPassword(ctx context.Context, id, email,
 		if e = t.RevokeOperatorSessions(operator.ID); e != nil {
 			return e
 		}
-		return t.Audit(audit("", "local-recovery", "platform.operator_password_recovered", operator.ID, reason))
+		return t.Audit(audit(s.deps, "", "local-recovery", "platform.operator_password_recovered", operator.ID, reason))
 	})
 }

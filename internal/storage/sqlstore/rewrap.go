@@ -63,6 +63,46 @@ type RewrapResult struct {
 	Next         []string       `json:"next"`
 }
 
+type rewrapRow struct {
+	keys          []string
+	data, profile []byte
+}
+
+func (spec rewrapTable) readBatch(t *tx, app string, after []string, limit int, verify bool) ([]rewrapRow, error) {
+	where, args := spec.pageFilter(app, after, limit)
+	columns := ",payload"
+	if spec.kind == "user" {
+		columns += ",directory_payload"
+	}
+	rows, e := t.rows("SELECT "+strings.Join(spec.keys, ",")+columns+" FROM "+spec.name+" WHERE "+where+" ORDER BY "+strings.Join(spec.keys, ",")+" LIMIT ?"+t.lock(!verify), args...)
+	if e != nil {
+		return nil, e
+	}
+	batch := []rewrapRow{}
+	for rows.Next() {
+		item := rewrapRow{keys: make([]string, len(spec.keys))}
+		dest := []any{}
+		for i := range item.keys {
+			dest = append(dest, &item.keys[i])
+		}
+		dest = append(dest, &item.data)
+		if spec.kind == "user" {
+			dest = append(dest, &item.profile)
+		}
+		if e = rows.Scan(dest...); e != nil {
+			rows.Close()
+			return nil, classify(e, "rewrap_scan")
+		}
+		batch = append(batch, item)
+	}
+	e = rows.Err()
+	rows.Close()
+	if e != nil {
+		return nil, classify(e, "rewrap_scan")
+	}
+	return batch, nil
+}
+
 // RewrapPage authenticates every scanned payload, upgrades its codec and
 // re-encrypts under the active key. Run with writers stopped, retain backups and
 // old keys. Each bounded page is atomic. After commit-unknown do not advance a
@@ -75,33 +115,9 @@ func (s *Store) RewrapPage(ctx context.Context, app, table string, after []strin
 	}
 	result.KeyCounts = map[string]int{}
 	err = s.transaction(ctx, app, !verify, func(t *tx) error {
-		where, args := spec.pageFilter(app, after, limit)
-		rows, e := t.rows("SELECT "+strings.Join(spec.keys, ",")+",payload FROM "+spec.name+" WHERE "+where+" ORDER BY "+strings.Join(spec.keys, ",")+" LIMIT ?"+t.lock(!verify), args...)
+		batch, e := spec.readBatch(t, app, after, limit, verify)
 		if e != nil {
 			return e
-		}
-		type row struct {
-			keys []string
-			data []byte
-		}
-		batch := []row{}
-		for rows.Next() {
-			item := row{keys: make([]string, len(spec.keys))}
-			dest := []any{}
-			for i := range item.keys {
-				dest = append(dest, &item.keys[i])
-			}
-			dest = append(dest, &item.data)
-			if e = rows.Scan(dest...); e != nil {
-				rows.Close()
-				return classify(e, "rewrap_scan")
-			}
-			batch = append(batch, item)
-		}
-		e = rows.Err()
-		rows.Close()
-		if e != nil {
-			return classify(e, "rewrap_scan")
 		}
 		for _, item := range batch {
 			purpose := app + ":" + spec.kind
@@ -149,6 +165,18 @@ func (s *Store) RewrapPage(ctx context.Context, app, table string, after []strin
 				}
 			}
 			needs := id != s.vault.ActiveKeyID() || !reflect.DeepEqual(plain, upgraded)
+			var user domain.User
+			if spec.kind == "user" {
+				summary, err := t.readDirectory(item.keys[0], item.profile)
+				if err != nil || decodePayload("user", plain, &user) != nil || user.ID != item.keys[0] || user.AppID != app || profileOf(user) != summary {
+					return errors.New("rewrap directory mismatch")
+				}
+				profileKey, err := secure.CiphertextKeyID(item.profile)
+				if err != nil {
+					return errors.New("invalid directory ciphertext")
+				}
+				needs = needs || profileKey != s.vault.ActiveKeyID()
+			}
 			result.Scanned++
 			result.Next = append([]string{}, item.keys...)
 			if !needs {
@@ -162,29 +190,8 @@ func (s *Store) RewrapPage(ctx context.Context, app, table string, after []strin
 			if e != nil {
 				return e
 			}
-			values := []any{encrypted}
-			conditions := []string{}
-			if !spec.platform {
-				conditions = append(conditions, "app_id=?")
-				values = append(values, app)
-			}
-			for i, key := range spec.keys {
-				conditions = append(conditions, key+"=?")
-				values = append(values, item.keys[i])
-			}
-			// CAS also defends against accidental concurrent writers on a broken maintenance procedure.
-			conditions = append(conditions, "payload=?")
-			values = append(values, item.data)
-			changed, e := t.sql.ExecContext(ctx, "UPDATE "+spec.name+" SET payload=? WHERE "+strings.Join(conditions, " AND "), values...)
-			if e != nil {
-				return classify(e, "rewrap_update")
-			}
-			n, e := changed.RowsAffected()
-			if e != nil {
-				return classify(e, "rewrap_count")
-			}
-			if n != 1 {
-				return domain.ErrConflict
+			if e = spec.replacePayload(t, item, encrypted, user); e != nil {
+				return e
 			}
 			result.Updated++
 		}
@@ -192,6 +199,48 @@ func (s *Store) RewrapPage(ctx context.Context, app, table string, after []strin
 	})
 	return
 }
+
+func (spec rewrapTable) replacePayload(t *tx, item rewrapRow, encrypted []byte, user domain.User) error {
+	set := "payload=?"
+	values := []any{encrypted}
+	if spec.kind == "user" {
+		summary, err := t.sealDirectory(user)
+		if err != nil {
+			return err
+		}
+		set += ",directory_payload=?"
+		values = append(values, summary)
+	}
+	conditions := []string{}
+	if !spec.platform {
+		conditions = append(conditions, "app_id=?")
+		values = append(values, t.app)
+	}
+	for i, key := range spec.keys {
+		conditions = append(conditions, key+"=?")
+		values = append(values, item.keys[i])
+	}
+	// CAS also defends against accidental concurrent writers on a broken maintenance procedure.
+	conditions = append(conditions, "payload=?")
+	values = append(values, item.data)
+	if spec.kind == "user" {
+		conditions = append(conditions, "directory_payload=?")
+		values = append(values, item.profile)
+	}
+	changed, e := t.sql.ExecContext(t.ctx, "UPDATE "+spec.name+" SET "+set+" WHERE "+strings.Join(conditions, " AND "), values...)
+	if e != nil {
+		return classify(e, "rewrap_update")
+	}
+	n, e := changed.RowsAffected()
+	if e != nil {
+		return classify(e, "rewrap_count")
+	}
+	if n != 1 {
+		return domain.ErrConflict
+	}
+	return nil
+}
+
 func upgradePayload(kind string, plain []byte) ([]byte, error) {
 	var target any
 	switch kind {

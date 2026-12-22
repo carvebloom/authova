@@ -78,7 +78,7 @@ func (s RecoveryService) RecoverQuarantinedUser(ctx context.Context, scope domai
 		if e = t.SetAdminRole(u.ID, role); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), "local-recovery", "user.recovery_approved", u.ID, reason))
+		return t.Audit(audit(s.deps, scope.ID(), "local-recovery", "user.recovery_approved", u.ID, reason))
 	})
 }
 
@@ -108,6 +108,6 @@ func (s RecoveryService) ReleaseRecoveredApp(ctx context.Context, scope domain.S
 		if e = t.UpdateAppConfig(a); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), "local-recovery", "app.recovery_released", a.ID, reason))
+		return t.Audit(audit(s.deps, scope.ID(), "local-recovery", "app.recovery_released", a.ID, reason))
 	})
 }

@@ -42,6 +42,13 @@ type WorkFilter struct {
 	Platform, ReviewsOnly bool
 }
 
+// ReportWorkerTx only exposes queue progress and the projections needed
+// for reports. Directory, membership and user mutations require a full writer.
+type ReportWorkerTx interface {
+	ReportBatchTx
+	DeferWork(id string, revision, untilMicros int64) error
+}
+
 // ReportBatchTx limits a worker to one application and one checkpoint.
 // Callers keep authority checks, projection reads and persistence in the same transaction.
 type ReportBatchTx interface {

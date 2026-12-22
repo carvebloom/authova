@@ -60,9 +60,9 @@ async function mount(page: Page, authenticated: boolean) {
               channels: { email: 921, phone: 343 },
               alerts: 3,
               recent: [
-                "2026-12-16 08:30 user.disable",
-                "2026-12-16 08:03 user.register",
-                "2026-12-16 07:30 session.create",
+                { created_at: 1797381000, action: "user.disable" },
+                { created_at: 1797379380, action: "user.register" },
+                { created_at: 1797377400, action: "session.create" },
               ],
               days: Array.from({ length: count }, (_, i) => ({
                 date: new Date(Date.UTC(2026, 11, 17 - count + i))
@@ -149,9 +149,22 @@ async function mount(page: Page, authenticated: boolean) {
             },
           },
         });
-      if (authenticated && pathname === "/bff/organizations/team/members")
+      if (authenticated && pathname === "/bff/organizations/team/members") {
+        const client = new URL(req.url()).searchParams.get("client_id");
+        const grant = {
+          id: "grant",
+          member_id: "member-one",
+          organization_id: "team",
+          app_id: "one",
+          client_id: "avc_example_team_workspace",
+          status: "active",
+          config_version: 1,
+        };
         return route.fulfill({
           json: {
+            ...(client === grant.client_id
+              ? { admission_client_id: client, admissions: [grant] }
+              : {}),
             items: [
               {
                 id: "member-one",
@@ -167,22 +180,7 @@ async function mount(page: Page, authenticated: boolean) {
             next_cursor: null,
           },
         });
-      if (
-        authenticated &&
-        pathname ===
-          "/bff/organizations/team/members/demo-workspace-001/clients/avc_example_team_workspace"
-      )
-        return route.fulfill({
-          json: {
-            id: "grant",
-            member_id: "member-one",
-            organization_id: "team",
-            app_id: "one",
-            client_id: "avc_example_team_workspace",
-            status: "active",
-            config_version: 1,
-          },
-        });
+      }
       if (authenticated && pathname === "/bff/apps/one/users")
         return route.fulfill({
           json: {
@@ -344,7 +342,7 @@ for (const width of [375, 1280])
       await page.setViewportSize({ width, height: 850 });
       const unexpected = await mount(page, true);
       await page.goto(origin + "/#/dashboard");
-      await expect(page.getByText("1264")).toBeVisible();
+      await expect(page.getByText("1,264")).toBeVisible();
       const fits = () =>
         page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
       expect(await fits()).toBe(true);
@@ -365,6 +363,22 @@ for (const width of [375, 1280])
         /密码验证失败/,
       );
       expect(await fits()).toBe(true);
+      const bars = page.locator(".ops-chart button");
+      await expect(page.locator('.ops-chart button[tabindex="0"]')).toHaveCount(
+        1,
+      );
+      await bars.last().press("Home");
+      await expect(bars.first()).toBeFocused();
+      await expect(bars.first()).toBeInViewport();
+      await page.keyboard.press("ArrowRight");
+      await expect(bars.nth(1)).toBeFocused();
+      await page.keyboard.press("End");
+      await expect(bars.last()).toBeFocused();
+      await expect(bars.last()).toBeInViewport();
+      await page.getByRole("button", { name: /首日/ }).click();
+      await expect(bars.first()).toBeInViewport();
+      await page.getByRole("button", { name: /末日/ }).click();
+      await expect(bars.last()).toBeInViewport();
       const file = page.waitForEvent("download");
       await page.getByText("导出每日 CSV").click();
       const csv = await file;
@@ -377,7 +391,8 @@ for (const width of [375, 1280])
       expect(lines[90]).toBe("2026-12-16,48,167,274,9");
       await csv.delete();
       await page.goto(origin + "/#/apps/one/users");
-      await page.getByText("筛选与批量管理").click();
+      await expect(page.getByLabel("搜索用户")).toBeVisible();
+      await page.getByRole("button", { name: "用户目录" }).click();
       const summary = page.waitForEvent("download");
       await page.getByText("导出筛选汇总 CSV").click();
       const directory = await summary;
@@ -556,3 +571,122 @@ test("mobile job reconciliation discards stale versions without repeating a writ
   ]);
   expect(unexpected).toEqual([]);
 });
+
+for (const width of [320, 375, 768, 1280]) {
+  test(
+    "account selection and failed reconciliation at " + width + "px",
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 800 });
+      await page.emulateMedia({
+        colorScheme: width === 768 ? "dark" : "light",
+        reducedMotion: "reduce",
+      });
+      const unexpected = await mount(page, true);
+      let posts = 0;
+      let failedRead = false;
+      const items = Array.from({ length: 50 }, (_, i) => ({
+        id: "01928374-5678-7000-a000-" + String(i).padStart(12, "0"),
+        name: "示例成员 " + (i + 1),
+        status: "active",
+        epoch: 1,
+        revision: 2,
+        created: "2026-12-02T08:00:00Z",
+        mfa: i % 2 === 0,
+      }));
+      await page.route("**/operations*", (route) => {
+        const req = route.request();
+        if (req.method() === "POST") {
+          posts++;
+          return route.fulfill({ status: 503, json: { code: "unavailable" } });
+        }
+        if (new URL(req.url()).searchParams.get("view") !== "users")
+          return route.fallback();
+        if (posts && !failedRead) {
+          failedRead = true;
+          return route.fulfill({ status: 503, json: { code: "unavailable" } });
+        }
+        return route.fulfill({ json: { items, next: "" } });
+      });
+      await page.goto(origin + "/#/apps/one/users");
+      const button = (name: string) =>
+        page.getByRole("button", { name, exact: true });
+      const tab = button("用户目录");
+      await tab.hover();
+      await expect
+        .poll(() =>
+          tab.evaluate((el) => {
+            const luminance = (rgb: string) => {
+              const channels = rgb
+                .match(/[0-9]+/g)!
+                .slice(0, 3)
+                .map((value) => {
+                  const n = Number(value) / 255;
+                  return n <= 0.04045
+                    ? n / 12.92
+                    : ((n + 0.055) / 1.055) ** 2.4;
+                });
+              return (
+                channels[0]! * 0.2126 +
+                channels[1]! * 0.7152 +
+                channels[2]! * 0.0722
+              );
+            };
+            const css = getComputedStyle(el),
+              a = luminance(css.color),
+              b = luminance(css.backgroundColor);
+            return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+          }),
+        )
+        .toBeGreaterThanOrEqual(4.5);
+      const nav = page.getByRole("navigation", { name: "应用内导航" });
+      await expect(nav.getByText("审计日志")).toBeInViewport();
+      expect(await nav.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+        true,
+      );
+      const first = page.getByLabel("选择 " + items[0]!.id);
+      const last = page.getByLabel("选择 " + items[49]!.id);
+      await first.check();
+      const pictures = process.env.AUTHOVA_CONSOLE_SCREENSHOTS;
+      if (pictures)
+        await page.screenshot({
+          path: resolve(pictures, "users-" + width + ".png"),
+          animations: "disabled",
+        });
+      await button("封禁").click();
+      const period = page.getByLabel("封禁期限");
+      await period.selectOption("permanent");
+      await expect(button("永久封禁 1 个账号")).toBeVisible();
+      await button("取消").click();
+      await first.uncheck();
+      await last.check();
+      await expect(button("封禁")).toBeInViewport();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      if (pictures)
+        await page.screenshot({
+          path: resolve(pictures, "selection-" + width + ".png"),
+          animations: "disabled",
+        });
+      await button("封禁").click();
+      await expect(period).toHaveValue("24");
+      await expect(page.getByRole("dialog")).toContainText(items[49]!.id);
+      await page.getByLabel("操作原因").fill("仅模拟核对失败");
+      await button("确认封禁 1 个账号").click();
+      await expect(period).toBeDisabled();
+      const retry = button("重新加载最新状态");
+      await retry.click();
+      await expect(page.getByRole("dialog")).toContainText("未能读取最新状态");
+      await expect(period).toBeDisabled();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await retry.click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(last).not.toBeChecked();
+      expect(posts).toBe(1);
+      expect(unexpected).toEqual([]);
+    },
+  );
+}

@@ -83,6 +83,8 @@
   font-size: 12px;
 }
 .ops-chart {
+  overflow-x: auto;
+  min-width: 0;
   display: flex;
   align-items: flex-end;
   gap: 2px;
@@ -95,9 +97,13 @@
     transparent 24.5% 25%
   );
 }
+.ops-chart button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .ops-chart button {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 24px;
+  min-width: 24px;
   cursor: pointer;
   height: 100%;
   padding: 0;
@@ -107,7 +113,7 @@
   border: 0;
   background: none;
 }
-.ops-chart i {
+.ops-chart i:not([hidden]) {
   display: block;
   width: 75%;
   min-height: 2px;
@@ -149,6 +155,8 @@
     padding: 14px;
   }
   .ops-chart {
+    overflow-x: auto;
+    min-width: 0;
     gap: 1px;
   }
   .ops .page-head {
@@ -270,4 +278,288 @@
 .ops .work-review details[open] {
   max-height: 220px;
   overflow: auto;
+}
+
+.user-modes {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.user-modes [aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.member-group {
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--border);
+}
+
+/* Keyboard and pointer users should see the same selected mode. */
+.user-modes .btn[aria-pressed='true']:hover:not(:disabled) {
+  color: var(--on-accent);
+  background: var(--accent-hover);
+}
+.operation-fields,
+.selection-bar {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.operation-fields {
+  display: grid;
+  gap: 12px;
+}
+.operation-fields .ops-targets {
+  margin: 0;
+}
+.operation-fields .input {
+  width: 100%;
+  min-width: 0;
+}
+.operation-fields label {
+  display: grid;
+  gap: 6px;
+}
+.directory-panel {
+  gap: 12px;
+}
+.directory-panel .account-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  margin-block: -6px;
+  scroll-margin-block: 165px;
+}
+.account-line.selected {
+  background: var(--accent-soft);
+  border-radius: 8px;
+}
+.account-line .registered {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.selection-bar {
+  padding-block: 10px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.selection-bar.has-selection {
+  position: sticky;
+  top: calc(var(--topbar-h) + 6px);
+  z-index: 5;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 9%);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 10px;
+  max-height: 36dvh;
+  overflow: auto;
+}
+.selected-users summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.selected-users[open] {
+  flex-basis: 100%;
+}
+.selected-users[open] div {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.selected-users .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  height: auto;
+}
+.account-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-search .input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.dashboard .page-head .ops-controls {
+  flex: 0 1 auto;
+}
+.dashboard .page-head select[aria-label='统计应用'] {
+  width: min(100%, 280px);
+}
+.ops-metrics .panel {
+  display: grid;
+  align-content: space-between;
+  gap: 6px;
+  padding: 14px;
+}
+.ops-metrics strong {
+  margin: 0;
+}
+.ops-metrics .table-link,
+.ops-metrics small {
+  font-size: 12px;
+}
+.chart-frame {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  padding-top: 6px;
+}
+.chart-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 190px;
+  color: var(--text-3);
+  font: 11px var(--font-mono);
+}
+.chart-scale span {
+  line-height: 1px;
+  text-align: right;
+}
+.chart-frame .ops-chart {
+  height: 216px;
+  border: none;
+  background: none;
+  align-items: start;
+  scroll-snap-type: x proximity;
+}
+.chart-frame .ops-chart button {
+  position: relative;
+  height: 190px;
+  flex-basis: 36px;
+  scroll-snap-align: center;
+  background: repeating-linear-gradient(to top, var(--border) 0 1px, transparent 1px 25%);
+}
+.bar-date {
+  position: absolute;
+  top: 196px;
+  color: var(--text-3);
+  font-size: 11px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ops-chart button[aria-pressed='true'] .bar-date {
+  color: var(--accent);
+  font-weight: 700;
+}
+@media (min-width: 1000px) {
+  .selection-bar.has-selection {
+    top: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .app-tabs {
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 4px;
+    margin-bottom: 14px;
+  }
+  .app-tabs .tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    font-size: 13px;
+    padding-inline: 8px;
+    border-radius: 6px;
+    border: none;
+    margin: 0;
+  }
+  .app-tabs .tab-active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .app-tabs .icon {
+    display: none;
+  }
+  .app-context-nav .crumbs {
+    display: none;
+  }
+  .app-head {
+    margin-block: 8px;
+  }
+  .directory-panel .account-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .selection-bar.has-selection {
+    gap: 6px;
+    padding: 8px;
+  }
+  .account-search .input {
+    flex-basis: 100%;
+  }
+  .directory-panel .ops-controls .input {
+    font-size: 16px;
+  }
+  .dashboard .page-head .ops-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .dashboard .page-head .ops-controls input,
+  .dashboard .page-head select[aria-label='统计应用'] {
+    width: 100%;
+    grid-column: 1/-1;
+  }
+  .dashboard .page-head select {
+    width: 100%;
+  }
+  .ops-axis {
+    gap: 4px;
+  }
+  .ops-axis .btn {
+    padding-inline: 6px;
+  }
+}
+.security-summary {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 12px;
+}
+.security-summary div {
+  padding: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.security-summary dt {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.security-summary dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+.account-commands {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.account-commands summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+.dashboard .page-head > .ops-controls {
+  margin-left: auto;
+}
+.ops-metrics .table-link {
+  color: var(--accent);
+}
+@media (max-width: 760px) {
+  .dashboard .page-head > .ops-controls {
+    margin-left: 0;
+  }
+  .trend-picker {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .directory-panel .selection-bar.has-selection {
+    max-height: 32dvh;
+  }
 }

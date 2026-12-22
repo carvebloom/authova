@@ -1,6 +1,6 @@
 # 登录流程与数据库映射
 
-当前 MySQL schema v7 的结构以 `internal/migrations/sql/mysql` 和迁移执行器为准。下列流程图保留首版用例示例，运行资格以具体测试回执为准。
+当前 MySQL schema v8 的结构以 `internal/migrations/sql/mysql` 和迁移执行器为准。下列流程图保留首版用例示例，运行资格以具体测试回执为准。
 
 ## 运行关系
 
@@ -22,7 +22,7 @@ flowchart LR
   Console --> Valkey
 ```
 
-三个仓库是源码/发布边界。Core 的 UI、协议和 application 在同一运行时；worker 可独立扩容。Console 没有 DB 凭据，替换它只需遵守管理 API。更换数据库是实现和数据迁移工作，不能承诺改一个 DSN 即完成迁移。
+Core、Console 和 Contracts 在同一仓库中维护。Core 的 UI、协议和 application 在同一运行时；worker 可独立扩容。Console 没有 DB 凭据，替换它只需遵守管理 API。更换数据库是实现和数据迁移工作，不能承诺改一个 DSN 即完成迁移。
 
 ## Code + PKCE 登录
 
@@ -96,6 +96,16 @@ Client 不匹配不能撤销别的 family。内省从一个主库新快照读取
 MySQL 使用 binary collation、应用范围条件和复合外键。平台 bootstrap、operator 与公开应用路由单独处理。令牌内省与完整令牌读取共用有效性条件，Agent、组织附加检查在同一条 SQL 内按主库事实执行。复用预编译语句不会缓存授权结论。
 
 敏感字段采用按 App/用途绑定的 AES-GCM；索引使用用途分离 HMAC。内部持久化 gob 与公开 JSON DTO 分开，字段 `json:"-"` 不会把私有持久化字段丢掉。变更 gob 字段/类型需要兼容迁移；它不是第三方读库协议。
+
+## 读取成本与事务边界
+
+- 用户目录按时间和 ID 组合游标翻页，使用专用的 `directory_payload`。旧管理列表保留 ID 游标及脱敏联系方式，按标识符精确查询沿用登录的规范化规则。项目授权游标只在当前应用、用户内有效。
+- 平台管理通道每批最多 20 个应用。MySQL 在同一个可重复读快照中读取应用、计数、有效会话数和每应用最近 6 条审计。快照提交后另开只读事务复核管理会话、操作者与角色。权限变化或取消请求时丢弃结果。应用级请求仍走原有资源限额。跨批没有全局快照保证。
+- 后台报告按批持有组织目录共享锁，可和授权码兑换并行。组织变更仍需排他锁。任务领取、进度与统计写入保持同一事务，提交仍校验任务版本。
+- 批量停用用户或要求重设密码时，首次触发 Owner 检查才查询受影响组织的有效 Owner 数量。停用会依次扣减本次事务的剩余人数，重设密码不改变计数。涉及最后一名有效 Owner 时整批回滚。
+- 离线身份恢复需要预先停止入口及其他写入方。用户、客户端、登录流程及会话按应用与 ID 顺序读取，每页上限 100，页内锁定到事务结束。管理会话按平台作用域独立处理。加密记录按行解码校验并重新封存。刷新令牌族、组织成员和客户端准入只批量更新已锁定的 ID，已处理的行不重复递增版本。只有提交成功才更新计数和游标。失败时保留应用隔离状态，提交结果未知时禁止自动重放。
+
+回归入口为 `TestIdentityRecoveryLifecycle`、`TestDashboardBatch`、`TestSyntheticDirectoryProjection`、`TestSharedRealmIsolation` 和 `TestOrganizationOwnerBatchMySQL`。在独立 MySQL 测试库设置 `AUTHOVA_TEST_DIRECTORY_SCALE=100000` 可验证 10 万条合成用户目录和 500 个应用的两条报表路径。报表断言逐项结果与事务次数，耗时只作观察。
 
 ## API 与替换契约
 

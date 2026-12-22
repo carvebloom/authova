@@ -69,7 +69,7 @@ func (s AccountsService) ChangeRule(t ruleChangeTx, a domain.Operator, app strin
 	if err = t.SaveRule(c.Rule); err != nil {
 		return err
 	}
-	return t.Audit(audit(app, a.ID, "policy."+c.Profile, c.Principal, c.Reason))
+	return t.Audit(audit(s.deps, app, a.ID, "policy."+c.Profile, c.Principal, c.Reason))
 }
 
 func canonicalID(id string) bool {
@@ -156,7 +156,7 @@ func (s AccountsService) SubmitUsers(t submissionTx, a domain.Operator, app stri
 	}
 	w := newJob(a, domain.WorkReview, domain.Pending, s.deps.Now())
 	w.Command = &c
-	return w.ID, saveJob(t, app, a.ID, "submit", c.Reason, &w)
+	return w.ID, saveJob(s.deps, t, app, a.ID, "submit", c.Reason, &w)
 }
 
 // The static shape is also checked when loading a stored approval. An expired

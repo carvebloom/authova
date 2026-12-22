@@ -60,21 +60,6 @@ type loginPage struct {
 
 func (loginPage) AssetVersion() string { return loginAssetVersion }
 
-func normalizeQuery(kind, q string) (string, error) {
-	v, e := secure.Normalize(kind, q)
-	if e != nil {
-		return "", domain.ErrInvalid
-	}
-	return v, nil
-}
-func maskUser(u *domain.User) {
-	if u.Email != "" {
-		u.Email = secure.Mask(u.Email)
-	}
-	if u.Phone != "" {
-		u.Phone = secure.Mask(u.Phone)
-	}
-}
 func (s *Server) cookie(w http.ResponseWriter, name, value, path string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: path, HttpOnly: true, Secure: !s.Service.Insecure, SameSite: http.SameSiteLaxMode, MaxAge: maxAge})
 }

@@ -941,6 +941,7 @@ export interface components {
             /** @enum {string} */
             kind: "public" | "confidential";
             name: string;
+            organization_id?: string;
             previous_secret_expires_at: number;
             redirect_uris: string[];
             /** @enum {string} */
@@ -1151,6 +1152,8 @@ export interface components {
         OrganizationCreate: {
             name: string;
             reason: string;
+            /** Format: uuid */
+            share_realm_with?: string;
             slug: string;
         };
         OrganizationMember: {
@@ -1164,6 +1167,8 @@ export interface components {
             user_id: string;
         };
         OrganizationMemberPage: {
+            admission_client_id?: string;
+            admissions?: components["schemas"]["OrganizationClientAdmission"][];
             items: components["schemas"]["OrganizationMember"][];
             next_cursor: string | null;
         };
@@ -5581,6 +5586,7 @@ export interface operations {
             query?: {
                 cursor?: string;
                 limit?: number;
+                client_id?: string;
             };
             header?: never;
             path: {

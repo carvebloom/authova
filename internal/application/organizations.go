@@ -17,7 +17,14 @@ type OrganizationResult struct {
 	App          domain.App          `json:"app"`
 }
 
-func (s OrganizationsService) CreateOrganization(ctx context.Context, token, name, slug, key, reason string) (result OrganizationResult, err error) {
+type CreateOrganizationInput struct {
+	Name, Slug             string
+	IdempotencyKey, Reason string
+	ShareRealmWith         string
+}
+
+func (s OrganizationsService) CreateOrganization(ctx context.Context, token string, input CreateOrganizationInput) (result OrganizationResult, err error) {
+	name, slug, key, reason, shareWith := input.Name, input.Slug, input.IdempotencyKey, input.Reason, input.ShareRealmWith
 	actor, e := s.platform.Operator(ctx, token, true)
 	if e != nil {
 		return result, e
@@ -25,12 +32,16 @@ func (s OrganizationsService) CreateOrganization(ctx context.Context, token, nam
 	if actor.AppID != "" || actor.Role != "owner" || strings.Count(token, ".") == 2 {
 		return result, domain.ErrForbidden
 	}
-	if strings.TrimSpace(name) == "" || len(name) > 200 || !slugPattern.MatchString(slug) || len(key) < 8 || len(key) > 128 || !ValidReason(reason) {
+	if (shareWith != "" && !canonicalID(shareWith)) || strings.TrimSpace(name) == "" || len(name) > 200 || !slugPattern.MatchString(slug) || len(key) < 8 || len(key) > 128 || !ValidReason(reason) {
 		return result, domain.ErrInvalid
 	}
 	// Namespace idempotency independently from existing App creation operations.
 	key = s.vault.Digest("organization-create-key", key)
-	fp := s.vault.Digest("organization-create", mustJSON([]string{name, slug, reason}))
+	fields := []string{name, slug, reason}
+	if shareWith != "" {
+		fields = append(fields, shareWith)
+	}
+	fp := s.vault.Digest("organization-create", mustJSON(fields))
 	err = s.store.Platform(ctx, true, func(p ports.PlatformTx) error {
 		current, e := s.platform.RequireWriter(p, token, actor.ID)
 		if e != nil {
@@ -47,19 +58,28 @@ func (s OrganizationsService) CreateOrganization(ctx context.Context, token, nam
 			return e
 		}
 		o := domain.Organization{ID: ID(), Slug: slug, Name: strings.TrimSpace(name), IdentityAppID: ID(), Status: "pending_bootstrap", Version: 1}
-		a := domain.App{ID: o.IdentityAppID, Key: strings.ReplaceAll(ID(), "-", ""), Slug: "org-" + strings.ReplaceAll(o.ID, "-", ""), Name: o.Name, Status: "active", Version: 1, CreatedAt: s.deps.Now().UTC()}
-		a.Issuer = s.baseURL + "/a/" + a.Key
-		k, e := s.signing.NewSigningKey(a.ID)
-		if e != nil {
-			return e
-		}
-		if e = p.ProvisionApp(a, k, s.deps.ManagementClient(a), audit("", actor.ID, "organization.realm_create", a.ID, reason)); e != nil {
-			return e
+		var a domain.App
+		if shareWith != "" {
+			a, e = sharedRealm(p, shareWith)
+			if e != nil {
+				return e
+			}
+			o.IdentityAppID = a.ID
+		} else {
+			a = domain.App{ID: o.IdentityAppID, Key: strings.ReplaceAll(ID(), "-", ""), Slug: "org-" + strings.ReplaceAll(o.ID, "-", ""), Name: o.Name, Status: "active", Version: 1, CreatedAt: s.deps.Now().UTC()}
+			a.Issuer = s.baseURL + "/a/" + a.Key
+			k, e := s.signing.NewSigningKey(a.ID)
+			if e != nil {
+				return e
+			}
+			if e = p.ProvisionApp(a, k, s.deps.ManagementClient(a), audit(s.deps, "", actor.ID, "organization.realm_create", a.ID, reason)); e != nil {
+				return e
+			}
 		}
 		if e = p.CreateOrganization(o); e != nil {
 			return e
 		}
-		if e = p.Audit(audit("", actor.ID, "organization.create", o.ID, reason)); e != nil {
+		if e = p.Audit(audit(s.deps, "", actor.ID, "organization.create", o.ID, reason)); e != nil {
 			return e
 		}
 		result = OrganizationResult{o, a}
@@ -101,6 +121,7 @@ func (s OrganizationsService) ManageOrganization(ctx context.Context, token, id 
 		if current.AppID != "" || current.Role != "owner" {
 			return domain.ErrForbidden
 		}
+		t = t.InOrganization(id)
 		now, e := t.Organization()
 		if e != nil {
 			return e
@@ -132,7 +153,7 @@ func (s OrganizationsService) ChangeOrganization(t organizationChangeTx, actor d
 	if e := t.UpdateOrganization(o); e != nil {
 		return o, e
 	}
-	return o, t.Audit(audit(o.IdentityAppID, actor.ID, "organization.update", o.ID, reason))
+	return o, t.Audit(audit(s.deps, o.IdentityAppID, actor.ID, "organization.update", o.ID, reason))
 }
 func (s OrganizationsService) SetOrganizationMember(t membershipTx, actor domain.Operator, o domain.Organization, user, role, status string, version int64, reason string) (domain.OrganizationMember, error) {
 	return s.setMember(t, actor.ID, o, user, role, status, version, reason)
@@ -177,7 +198,7 @@ func (s OrganizationsService) setMember(t membershipTx, actor string, o domain.O
 	if e = t.PutOrganizationMember(out, version); e != nil {
 		return out, e
 	}
-	return out, t.Audit(audit(o.IdentityAppID, actor, "organization.member_update", out.ID, reason))
+	return out, t.Audit(audit(s.deps, o.IdentityAppID, actor, "organization.member_update", out.ID, reason))
 }
 func (s OrganizationsService) SetOrganizationAdmission(t admissionTx, actor domain.Operator, o domain.Organization, user, client, status string, version int64, reason string) (domain.OrganizationClientAdmission, error) {
 	return s.setAdmission(t, actor.ID, o, user, client, status, version, reason)
@@ -198,9 +219,26 @@ func (s OrganizationsService) setAdmission(t admissionTx, actor string, o domain
 	if c.System || !slices.Contains(c.Grants, "authorization_code") {
 		return out, domain.ErrForbidden
 	}
+	if c.OrganizationID != "" && c.OrganizationID != o.ID {
+		return out, domain.ErrConflict
+	}
+	// Inactive targets may still need a withdrawal. Never create a dormant
+	// grant that would take effect on a later, unrelated reactivation.
+	if status == "active" {
+		if o.Status != "active" || m.Status != "active" || c.Status != "active" {
+			return out, domain.ErrConflict
+		}
+		u, err := t.User(user, false)
+		if err != nil {
+			return out, err
+		}
+		if u.Status != "active" {
+			return out, domain.ErrConflict
+		}
+	}
 	old, e := t.OrganizationAdmission(m.ID, client)
 	if errors.Is(e, domain.ErrNotFound) {
-		if version != 0 {
+		if version != 0 || status != "active" {
 			return out, domain.ErrConflict
 		}
 		old = domain.OrganizationClientAdmission{ID: ID(), OrganizationID: o.ID, AppID: o.IdentityAppID, MemberID: m.ID, ClientID: client}
@@ -216,17 +254,30 @@ func (s OrganizationsService) setAdmission(t admissionTx, actor string, o domain
 	if e = t.PutOrganizationAdmission(out, version); e != nil {
 		return out, e
 	}
-	return out, t.Audit(audit(o.IdentityAppID, actor, "organization.admission_update", out.ID, reason))
+	return out, t.Audit(audit(s.deps, o.IdentityAppID, actor, "organization.admission_update", out.ID, reason))
 }
 
-// OrganizationProof is internal, never accepted from an RP or request body.
-// Nil means the App has no organization, not an organization admission allow.
+// OrganizationProof returns nil for standalone apps and the reserved system
+// client. Neither case grants directory or team-management privileges.
 func OrganizationProof(t orgProofReader, user, client string) (*domain.OrganizationAdmission, error) {
-	o, e := t.Organization()
-	if errors.Is(e, domain.ErrNotFound) {
-		return nil, nil
+	access, err := resolveOrganization(t, user, client)
+	if err != nil || access == nil {
+		return nil, err
 	}
-	if e != nil {
+	return &access.proof, nil
+}
+
+// Keep local role and consistency versions off the signed admission. Decisions
+// must use the same rows that passed the membership and project checks.
+type organizationAccess struct {
+	proof                domain.OrganizationAdmission
+	role                 string
+	epoch, clientVersion int64
+}
+
+func resolveOrganization(t orgProofReader, user, client string) (*organizationAccess, error) {
+	bound, e := t.HasOrganizations()
+	if e != nil || !bound {
 		return nil, e
 	}
 	a, e := t.App()
@@ -252,14 +303,23 @@ func OrganizationProof(t orgProofReader, user, client string) (*domain.Organizat
 		return nil, e
 	}
 
-	m, e := t.OrganizationMember(user)
+	orgID := c.OrganizationID
+	if orgID == "" {
+		return nil, domain.ErrForbidden
+	}
+	scoped := t.ViewOrganization(orgID)
+	o, e := scoped.Organization()
+	if e != nil {
+		return nil, e
+	}
+	m, e := scoped.OrganizationMember(user)
 	if errors.Is(e, domain.ErrNotFound) {
 		return nil, domain.ErrForbidden
 	}
 	if e != nil {
 		return nil, e
 	}
-	g, e := t.OrganizationAdmission(m.ID, client)
+	g, e := scoped.OrganizationAdmission(m.ID, client)
 	if errors.Is(e, domain.ErrNotFound) {
 		return nil, domain.ErrForbidden
 	}
@@ -270,31 +330,32 @@ func OrganizationProof(t orgProofReader, user, client string) (*domain.Organizat
 	if e != nil {
 		return nil, e
 	}
-	return &proof, nil
+	return &organizationAccess{proof: proof, role: m.Role, epoch: u.Epoch, clientVersion: c.Version}, nil
 }
 
 func ProtectOrganizationOwner(t ownerGuard, user string) error {
-	o, e := t.Organization()
-	if errors.Is(e, domain.ErrNotFound) {
-		return nil
+	if protected, ok := t.(interface{ protectOrganizationOwner(string) error }); ok {
+		return protected.protectOrganizationOwner(user)
 	}
-	if e != nil {
-		return e
+	members, err := t.UserMemberships(user)
+	if err != nil {
+		return err
 	}
-	if o.Status != "active" {
-		return nil
-	}
-	m, e := t.OrganizationMember(user)
-	if errors.Is(e, domain.ErrNotFound) {
-		return nil
-	}
-	if e != nil {
-		return e
-	}
-	if m.Role == "owner" && m.Status == "active" {
-		n, e := t.OrganizationOwnerCount()
-		if e != nil {
-			return e
+	for _, m := range members {
+		if m.Role != "owner" || m.Status != "active" {
+			continue
+		}
+		scoped := t.ViewOrganization(m.OrganizationID)
+		o, err := scoped.Organization()
+		if err != nil {
+			return err
+		}
+		if o.Status != "active" {
+			continue
+		}
+		n, err := scoped.OrganizationOwnerCount()
+		if err != nil {
+			return err
 		}
 		if n <= 1 {
 			return domain.ErrConflict
@@ -311,4 +372,37 @@ func (s OrganizationsService) ListOrganizations(ctx context.Context, cursor stri
 		return e
 	})
 	return domain.PageFromRows(rows, limit, func(o domain.Organization) string { return o.ID }), err
+}
+
+type realmSource interface {
+	Organization(string, bool) (domain.Organization, error)
+	App(string, bool) (domain.App, error)
+	RealmSize(string) (int, error)
+}
+
+func sharedRealm(p realmSource, shareWith string) (domain.App, error) {
+	// Never attach an organization to a legacy standalone App. Require the
+	// explicit ID of an active directory, and serialize sibling creation.
+	parent, err := p.Organization(shareWith, true)
+	if err != nil {
+		return domain.App{}, err
+	}
+	if parent.Status != "active" {
+		return domain.App{}, domain.ErrConflict
+	}
+	a, err := p.App(parent.IdentityAppID, true)
+	if err != nil {
+		return domain.App{}, err
+	}
+	if a.Status != "active" || a.ID != parent.IdentityAppID {
+		return domain.App{}, domain.ErrConflict
+	}
+	count, err := p.RealmSize(a.ID)
+	if err != nil {
+		return domain.App{}, err
+	}
+	if count < 1 || count >= ports.MaxRealmOrganizations {
+		return domain.App{}, domain.ErrConflict
+	}
+	return a, nil
 }

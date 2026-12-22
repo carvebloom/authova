@@ -1,3 +1,6 @@
+import { DirectorySearch } from '../../shared/components/DirectorySearch'
+import { matchesSearch } from '../../shared/utils/search'
+import { ConnectionTable } from './ConnectionTable'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useProtection } from '../../app/protectionState'
@@ -8,7 +11,6 @@ import { Button, IconButton } from '../../shared/components/Button'
 import { Dialog } from '../../shared/components/Dialog'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { EmptyState, Loading } from '../../shared/components/States'
-import { StatusBadge } from '../../shared/components/StatusBadge'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { formatTime } from '../../shared/utils/format'
 import { providerLabel } from '../../shared/utils/providers'
@@ -38,7 +40,11 @@ export function ConnectionsTab() {
   const [pendingEdit, setPendingEdit] = useState<PendingMutation | null>(null)
   useProtection(createBusy || editBusy || pendingCreate !== null || pendingEdit !== null)
 
+  const [query, setQuery] = useState('')
   const connections = list.data?.items ?? []
+  const visible = connections.filter((c) =>
+    matchesSearch(query, c.name, c.client_id, c.issuer, providerLabel(c.provider_type)),
+  )
   // 刷新失败时 useAsync 保留旧数据：旧快照不得作为「当前生效」依据，仅标注为可能过期
   const listStale = list.error !== null && list.data !== null
   const listFresh =
@@ -183,6 +189,17 @@ export function ConnectionsTab() {
       ) : null}
 
       {staleNotice}
+      {connections.length > 0 && (
+        <DirectorySearch
+          label="搜索连接"
+          hint="名称、类型、Issuer 或 Client ID"
+          value={query}
+          change={setQuery}
+          shown={visible.length}
+          total={connections.length}
+          more={false}
+        />
+      )}
 
       {list.loading ? (
         <Loading />
@@ -209,70 +226,27 @@ export function ConnectionsTab() {
             ) : undefined
           }
         />
+      ) : !visible.length ? (
+        <EmptyState title="没有匹配的连接" hint="更改关键词或清除筛选。" />
       ) : (
-        <div
-          className="table-scroll"
-          role="region"
-          aria-label="登录连接列表，可横向滚动"
-          tabIndex={0}
-        >
-          <table className="table table-connections">
-            <thead>
-              <tr>
-                <th scope="col">名称</th>
-                <th scope="col">类型</th>
-                <th scope="col">Issuer</th>
-                <th scope="col">Client ID</th>
-                <th scope="col">状态</th>
-                {canMutate ? (
-                  <th scope="col">
-                    <span className="visually-hidden">操作</span>
-                  </th>
-                ) : null}
-              </tr>
-            </thead>
-            <tbody>
-              {connections.map((conn) => (
-                <tr key={conn.id}>
-                  <td data-label="名称">{conn.name}</td>
-                  <td data-label="类型">{providerLabel(conn.provider_type)}</td>
-                  <td data-label="Issuer" className="mono" title={conn.issuer}>
-                    {conn.issuer}
-                  </td>
-                  <td data-label="Client ID" className="mono" title={conn.client_id}>
-                    {conn.client_id}
-                  </td>
-                  <td data-label="状态">
-                    <StatusBadge status={conn.status} />
-                    {conn.status === 'active' && effectiveKnown ? (
-                      <p className="cell-sub">
-                        {appSuspended
-                          ? '未生效：应用已暂停'
-                          : federationGate
-                            ? '登录页可见'
-                            : '未生效：第三方登录总开关已关闭'}
-                      </p>
-                    ) : null}
-                  </td>
-                  {canMutate ? (
-                    <td data-label="操作" className="table-actions">
-                      <Button
-                        size="sm"
-                        disabled={editBusy || (pendingEdit !== null && pendingEdit.id !== conn.id)}
-                        onClick={() => {
-                          setNotice(null)
-                          setEditing(conn)
-                        }}
-                      >
-                        编辑
-                      </Button>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ConnectionTable
+          connections={visible}
+          availability={
+            !effectiveKnown
+              ? null
+              : appSuspended
+                ? '未生效：应用已暂停'
+                : federationGate
+                  ? '登录页可见'
+                  : '未生效：第三方登录总开关已关闭'
+          }
+          canMutate={canMutate}
+          isEditBlocked={(conn) => editBusy || (pendingEdit !== null && pendingEdit.id !== conn.id)}
+          onEdit={(conn) => {
+            setNotice(null)
+            setEditing(conn)
+          }}
+        />
       )}
 
       <Dialog

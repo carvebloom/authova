@@ -16,7 +16,7 @@ import (
 )
 
 func (s ClientsService) CreateClient(ctx context.Context, token string, scope domain.Scope, c domain.Client, key string) (result domain.Client, secret string, err error) {
-	if c.System || c.SecretDigest != "" || c.PreviousSecretDigest != "" || c.PreviousSecretExpires != 0 || !validClient(c, s.insecure) {
+	if c.OrganizationID != "" || c.System || c.SecretDigest != "" || c.PreviousSecretDigest != "" || c.PreviousSecretExpires != 0 || !validClient(c, s.insecure) {
 		return domain.Client{}, "", domain.ErrInvalid
 	}
 	if c.RedirectURIs == nil {
@@ -59,7 +59,7 @@ func (s ClientsService) CreateClient(ctx context.Context, token string, scope do
 		if e := t.PutClient(c); e != nil {
 			return e
 		}
-		if e := t.Audit(audit(scope.ID(), o.ID, "client.create", c.ClientID)); e != nil {
+		if e := t.Audit(audit(s.deps, scope.ID(), o.ID, "client.create", c.ClientID)); e != nil {
 			return e
 		}
 		result = c
@@ -168,7 +168,7 @@ func (s ClientsService) RotateClientSecret(t clientEditor, actor domain.Operator
 	if e = t.PutClient(c); e != nil {
 		return c, "", e
 	}
-	if e = t.Audit(audit(app, actor.ID, "client.secret_rotate", id, reason)); e != nil {
+	if e = t.Audit(audit(s.deps, app, actor.ID, "client.secret_rotate", id, reason)); e != nil {
 		return c, "", e
 	}
 	return c, secret, nil
@@ -197,5 +197,5 @@ func (s ClientsService) RevokePreviousClientSecret(t clientEditor, actor domain.
 	if e = t.PutClient(c); e != nil {
 		return c, e
 	}
-	return c, t.Audit(audit(app, actor.ID, "client.previous_secret_revoke", id, reason))
+	return c, t.Audit(audit(s.deps, app, actor.ID, "client.previous_secret_revoke", id, reason))
 }

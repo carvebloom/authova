@@ -103,7 +103,7 @@ func (s SessionsService) complete(ctx context.Context, scope domain.Scope, flow 
 				return err
 			}
 			if n > 0 {
-				if err = t.Audit(audit(scope.ID(), u.ID, "session.limit", u.ID)); err != nil {
+				if err = t.Audit(audit(s.deps, scope.ID(), u.ID, "session.limit", u.ID)); err != nil {
 					return err
 				}
 			}
@@ -123,7 +123,7 @@ func (s SessionsService) complete(ctx context.Context, scope domain.Scope, flow 
 		if e = t.PutFlow(f); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), u.ID, "session.create", session.ID))
+		return t.Audit(audit(s.deps, scope.ID(), u.ID, "session.create", session.ID))
 	})
 	return
 }

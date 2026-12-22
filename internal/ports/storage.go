@@ -23,6 +23,12 @@ type Store interface {
 	Platform(context.Context, bool, func(PlatformTx) error) error
 }
 
+// TokenExchanger is an optional issuance-only transaction. It must exclude
+// directory mutations until commit while allowing unrelated exchanges.
+type TokenExchanger interface {
+	TokenExchange(context.Context, domain.Scope, func(AppTx) error) error
+}
+
 // IntrospectionReader is an optional primary-snapshot capability. The result
 // includes current resource credentials, token liveness and required session
 // MFA. Implementations must enforce the bound App and never cache an allow
@@ -38,13 +44,29 @@ type PoolStats struct {
 	WaitSeconds                float64
 }
 
+// RecoveryPageTx limits the offline quarantine loop to one bounded page.
+// RecoveryUsers and RecoveryClients lock their result rows in ID order
+// until the enclosing App write transaction completes.
+type RecoveryPageTx interface {
+	RecoveryUsers(string, int) ([]domain.User, error)
+	RecoveryClients(string, int) ([]domain.Client, error)
+	PutUser(domain.User) error
+	SetAdminRole(string, string) error
+	PutClient(domain.Client) error
+	PutKey(domain.SigningKey) error
+	Audit(domain.Audit) error
+	RecoveryKeys(string, int) ([]domain.SigningKey, error)
+	RecoveryBatch(domain.RecoveryFact, string, int) (domain.RecoveryBatch, error)
+}
+
+const MaxRecoveryPage = 100
+
 // All AppTx methods use the bound App; identifiers cannot select another App.
 // Transactions and repositories must not escape the callback.
 type AppTx interface {
 	GovernanceTx
 	OrganizationTx
-	RecoveryKeys(string, int) ([]domain.SigningKey, error)
-	RecoveryBatch(domain.RecoveryFact, string, int) (domain.RecoveryBatch, error)
+	RecoveryPageTx
 	AgentTx
 	PasskeyTx
 	ManagementTx
@@ -90,6 +112,13 @@ type ClientTx interface {
 	PutClient(domain.Client) error
 }
 
+// DirectoryEntry has no authentication secrets or contact identifiers.
+type DirectoryEntry struct {
+	ID, AppID, DisplayName, Status             string
+	Epoch, ReviewVersion, BanUntil             int64
+	CreatedAt                                  time.Time
+	Risk, Appeal, ResetRequired, MFA, Password bool
+}
 type DirectoryFilter struct {
 	Filter, ID       string
 	From, To, Before int64
@@ -107,7 +136,7 @@ type UserTx interface {
 	User(string, bool) (domain.User, error)
 	FindUser(string, string) (domain.User, error)
 	Users(string, int) ([]domain.User, error)
-	Directory(DirectoryFilter) ([]domain.User, error)
+	Directory(DirectoryFilter) ([]DirectoryEntry, error)
 	ExpiringBans(int64, string, int64, int) ([]ExpiringBan, error)
 	UserEvents(user, kind string, since, before int64, id string, limit int) ([]domain.Audit, error)
 	UserSignals(id string, today int64) (int64, int, error)

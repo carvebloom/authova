@@ -75,6 +75,8 @@ func (s *Server) operations(w http.ResponseWriter, r *http.Request, call *manage
 				}
 				output, e = application.UserHistory(t, u.ID, q.Get("kind"), days, before, id, now)
 			}
+		case "projects":
+			output, e = application.UserProjectPage(t, q.Get("user"), q.Get("cursor"), 25)
 		case "detail":
 			u, err := t.User(q.Get("user"), false)
 			if err != nil {

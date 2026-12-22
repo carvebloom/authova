@@ -9,9 +9,20 @@ import (
 type OrganizationMember struct{ ent.Schema }
 
 func (OrganizationMember) Fields() []ent.Field {
-	return []ent.Field{field.String("id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}), field.String("app_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}), field.String("organization_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}), field.String("user_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}), field.String("role").MaxLen(16).SchemaType(map[string]string{"mysql": "varchar(16)"}), field.String("status").MaxLen(16).SchemaType(map[string]string{"mysql": "varchar(16)"}), field.Int64("config_version").SchemaType(map[string]string{"mysql": "bigint"})}
+	return []ent.Field{
+		field.String("id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}),
+		field.String("app_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}),
+		field.String("organization_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}),
+		field.String("user_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}),
+		field.String("role").MaxLen(16).SchemaType(map[string]string{"mysql": "varchar(16)"}),
+		field.String("status").MaxLen(16).SchemaType(map[string]string{"mysql": "varchar(16)"}),
+		field.Int64("config_version").SchemaType(map[string]string{"mysql": "bigint"}),
+	}
 }
 
 func (OrganizationMember) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("app_id", "user_id").Unique().StorageKey("org_members_user_key"), index.Fields("app_id", "organization_id", "id").Unique().StorageKey("org_members_org_id_key")}
+	return []ent.Index{
+		index.Fields("app_id", "user_id", "organization_id").Unique().StorageKey("uk_member_realm_user_org"),
+		index.Fields("app_id", "organization_id", "id").Unique().StorageKey("org_members_org_id_key"),
+	}
 }

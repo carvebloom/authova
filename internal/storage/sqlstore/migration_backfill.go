@@ -8,13 +8,38 @@ import (
 	"github.com/carvebloom/authova/internal/domain"
 )
 
-// Historical migrations run against their original pre-v6 tables.
+// Check every account before any v8 DDL. Stream one row at a time on the
+// migration connection. Do not retain identifiers or plaintext in errors.
+func (s *Store) verifyDirectorySource(ctx context.Context, c *sql.Conn) error {
+	rows, err := c.QueryContext(ctx, "SELECT app_id,id,payload FROM users ORDER BY app_id,id")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var app, id string
+		var data []byte
+		if err = rows.Scan(&app, &id, &data); err != nil {
+			return err
+		}
+		t := &tx{store: s, app: app}
+		var account domain.User
+		if app == "" || id == "" || t.open("user", data, &account) != nil || account.ID != id || account.AppID != app {
+			return errors.New("v8 preflight: unreadable or mismatched user payload")
+		}
+	}
+	return rows.Err()
+}
+
+// Historical migrations run against their original tables.
 // Run only under the migration lock with all writers stopped. No key material
 // or plaintext is persisted in the derived tables. A failed batch leaves the
 // schema dirty; restore the pre-upgrade backup rather than replaying deltas.
 func (s *Store) backfillOperations(ctx context.Context, c *sql.Conn, migration string) error {
 	kinds := []string{"user", "audit"}
 	switch migration {
+	case "008_realm_directory.sql":
+		kinds = []string{"user"}
 	case "004_governance.sql":
 		kinds = []string{"audit"}
 	case "005_work_queue.sql":
@@ -93,6 +118,13 @@ func (t *tx) backfillLegacyRow(migration, kind, id string, payload []byte) error
 		}
 		if u.ID != id || u.AppID != t.app {
 			return domain.ErrUnavailable
+		}
+		if migration == "008_realm_directory.sql" {
+			profile, err := t.sealDirectory(u)
+			if err != nil {
+				return err
+			}
+			return t.exec("UPDATE users SET directory_payload=? WHERE app_id=? AND id=?", profile, t.app, id)
 		}
 		if err := t.exec("INSERT INTO ops_accounts(app_id,user_id,status,created_at,mfa,risk,appeal,ban_until,last_login) VALUES(?,?,?,?,?,?,?,?,0)", t.app, id, u.Status, u.CreatedAt.Unix(), u.TOTPSecret != "", u.Risk, u.Appeal != "", u.BanUntil); err != nil {
 			return err

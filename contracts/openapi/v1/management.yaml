@@ -932,6 +932,9 @@
           "name": {
             "type": "string"
           },
+          "organization_id": {
+            "type": "string"
+          },
           "previous_secret_expires_at": {
             "type": "integer"
           },
@@ -1892,6 +1895,10 @@
             "minLength": 1,
             "type": "string"
           },
+          "share_realm_with": {
+            "format": "uuid",
+            "type": "string"
+          },
           "slug": {
             "pattern": "^[a-z][a-z0-9-]{1,62}$",
             "type": "string"
@@ -1946,6 +1953,15 @@
       "OrganizationMemberPage": {
         "additionalProperties": false,
         "properties": {
+          "admission_client_id": {
+            "type": "string"
+          },
+          "admissions": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationClientAdmission"
+            },
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/OrganizationMember"
@@ -8166,6 +8182,14 @@
             "required": false,
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "client_id",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],

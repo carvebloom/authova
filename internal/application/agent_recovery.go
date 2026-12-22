@@ -138,7 +138,7 @@ func (s RecoveryService) quarantineAgent(ctx context.Context, scope domain.Scope
 							if e = tx.PutAgentGrant(g); e != nil {
 								return e
 							}
-							if e = tx.Audit(agentGrantAudit(g, "local-recovery", "agent.grant.revoke", reason)); e != nil {
+							if e = tx.Audit(agentGrantAudit(s.deps, g, "local-recovery", "agent.grant.revoke", reason)); e != nil {
 								return e
 							}
 							changed++
@@ -158,7 +158,7 @@ func (s RecoveryService) quarantineAgent(ctx context.Context, scope domain.Scope
 							if e = tx.PutAgentInstallation(i); e != nil {
 								return e
 							}
-							if e = tx.Audit(audit(i.AppID, "local-recovery", "agent.installation.update", i.ID, reason)); e != nil {
+							if e = tx.Audit(audit(s.deps, i.AppID, "local-recovery", "agent.installation.update", i.ID, reason)); e != nil {
 								return e
 							}
 							changed++
@@ -216,7 +216,7 @@ func (s RecoveryService) fenceRecoveredAgent(tx agentRecoveryTx, id, reason stri
 			Reason string `json:"reason"`
 			AgentQuarantineReport
 		}{reason, done})
-		if err = tx.Audit(audit(a.AppID, "local-recovery", "agent.recovery.fence", id, string(raw))); err != nil {
+		if err = tx.Audit(audit(s.deps, a.AppID, "local-recovery", "agent.recovery.fence", id, string(raw))); err != nil {
 			return done, err
 		}
 	}

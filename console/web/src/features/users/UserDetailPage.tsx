@@ -105,8 +105,8 @@ function UserDetail({ appId, userId }: { appId: string; userId: string }) {
           {access.data.actions.length === 0
             ? '当前仅可读取账号。'
             : access.data.review
-              ? '已开启双人复核。请在「安全与历史」提交申请，由另一位所有者在「复核与报表」审批。'
-              : '当前管理员权限受限，请在「安全与历史」查看可用操作。'}
+              ? '已开启双人复核。请在「安全与历史 → 账号管理」提交申请，由另一位所有者在「复核与报表」审批。'
+              : '当前管理员权限受限，请在「安全与历史 → 账号管理」查看可用操作。'}
         </div>
       )}
       {quarantined ? (
@@ -249,9 +249,14 @@ function UserDetail({ appId, userId }: { appId: string; userId: string }) {
 
       <ReasonDialog
         open={disableOpen}
-        title="禁用用户"
-        description="禁用后该用户无法登录，现有会话和刷新令牌将失效；离线访问令牌在过期前仍可能被业务服务接受。"
-        confirmLabel="确认禁用"
+        title="永久禁用用户"
+        summary={
+          <div className="ops-targets">
+            <bdi>{u.display_name}</bdi> · {u.id}
+          </div>
+        }
+        description="此操作不会自动到期。如需限时封禁，请使用「安全与历史」中的封禁操作。禁用后该用户无法登录，现有会话和刷新令牌将失效；离线访问令牌在过期前仍可能被业务服务接受。"
+        confirmLabel="确认永久禁用"
         danger
         onClose={() => setDisableOpen(false)}
         onReconcile={refreshIdentity}

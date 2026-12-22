@@ -1,5 +1,5 @@
 import { useCursorHistory } from '../../shared/hooks/useCursorHistory'
-import type { Reload } from './accountLabels'
+
 import { useOperationAccess } from './useOperationAccess'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -15,12 +15,13 @@ import { endpoint } from '../../api/accountTypes'
 import { Actions } from './AccountActions'
 import { statusLabel } from './accountStatus'
 
-export function UserDirectory({ changed }: { changed: Reload }) {
+export function UserDirectory({ initialStatus = '' }: { initialStatus?: string }) {
   const { app, canMutate } = useAppCapabilities()
   const access = useOperationAccess(app.id, canMutate)
   const { directory } = useAppContext()
-  const initial = directory?.value
-  const [status, setStatus] = useState(initial?.status ?? '')
+  const initial =
+    initialStatus && directory?.value?.status !== initialStatus ? null : directory?.value
+  const [status, setStatus] = useState(initial?.status ?? initialStatus)
   const [from, setFrom] = useState(initial?.from ?? '')
   const [to, setTo] = useState(initial?.to ?? '')
   const [limit, setLimit] = useState(initial?.limit ?? 50)
@@ -52,7 +53,7 @@ export function UserDirectory({ changed }: { changed: Reload }) {
   const eligible = rows.filter((u) => ['active', 'disabled'].includes(u.status))
   const chosen = rows.filter((u) => selected.includes(u.id))
   return (
-    <section className="panel ops">
+    <section className="panel ops directory-panel">
       <div className="ops-controls directory-filters">
         <label>
           账号状态
@@ -143,7 +144,7 @@ export function UserDirectory({ changed }: { changed: Reload }) {
         </Button>
       </div>
       <p className="form-help">
-        按注册时间从新到旧排列，日期按 UTC+8 筛选。每批最多 50 人，翻页或更改条件会清空选择。
+        按注册时间从新到旧排列，日期按 UTC+8 筛选。每批最多 50 人，翻页、搜索或更改条件会清空选择。
       </p>
       {rows.length > 0 && !state.refreshing && !state.error && (
         <DirectoryExport
@@ -155,36 +156,60 @@ export function UserDirectory({ changed }: { changed: Reload }) {
         />
       )}
       {notice && <p role="status">{notice}</p>}
+      {canMutate && state.data && (
+        <fieldset
+          disabled={!!state.error || state.refreshing}
+          className={'ops-controls selection-bar' + (chosen.length ? ' has-selection' : '')}
+        >
+          <Button
+            size="sm"
+            disabled={!eligible.length}
+            onClick={() => pick(selected.length ? [] : eligible.slice(0, 50).map((u) => u.id))}
+          >
+            {selected.length ? '清空选择' : eligible.length > 50 ? '选择前 50 人' : '选择本页'}
+          </Button>
+          <span role="status">已选 {chosen.length} 人</span>
+          {chosen.length > 0 && (
+            <details className="selected-users">
+              <summary>核对名单</summary>
+              <div>
+                {chosen.map((u) => (
+                  <Button
+                    key={u.id}
+                    size="sm"
+                    onClick={() => pick(selected.filter((id) => id !== u.id))}
+                    aria-label={'移除 ' + u.id}
+                  >
+                    {u.name || '未命名'} · {u.id} ×
+                  </Button>
+                ))}
+              </div>
+            </details>
+          )}
+          <Actions
+            access={access}
+            rows={chosen}
+            refresh={async () => {
+              const loaded = await state.reload()
+              if (loaded) pick([])
+              note(loaded ? '本页已重新读取，请核对最新状态。' : '读取失败，请刷新后核对。')
+              return loaded
+            }}
+          />
+        </fieldset>
+      )}
       {state.loading || state.refreshing ? (
         <Loading />
       ) : state.error ? (
         <ErrorNotice error={state.error} onRetry={state.reload} />
       ) : (
         <>
-          {canMutate && (
-            <div className="ops-controls">
-              <Button
-                size="sm"
-                disabled={!eligible.length}
-                onClick={() => pick(selected.length ? [] : eligible.slice(0, 50).map((u) => u.id))}
-              >
-                {selected.length ? '清空选择' : eligible.length > 50 ? '选择前 50 人' : '选择本页'}
-              </Button>
-              已选 {chosen.length} 人
-              <Actions
-                access={access}
-                rows={chosen}
-                refresh={async () => {
-                  pick([])
-                  const [loaded] = await Promise.all([state.reload(), changed()])
-                  note(loaded ? '本页已重新读取，请核对最新状态。' : '读取失败，请刷新后核对。')
-                }}
-              />
-            </div>
-          )}
           {!rows.length && <p>没有符合条件的账号</p>}
           {rows.map((u) => (
-            <div className="ops-line" key={u.id}>
+            <div
+              className={'ops-line account-line' + (selected.includes(u.id) ? ' selected' : '')}
+              key={u.id}
+            >
               <div className="ops-controls directory-identity">
                 {canMutate && ['active', 'disabled'].includes(u.status) && (
                   <input
@@ -210,7 +235,7 @@ export function UserDirectory({ changed }: { changed: Reload }) {
                   <small>{u.id}</small>
                 </Link>
               </div>
-              <span>{formatTime(u.created)}</span>
+              <span className="registered">注册于 {formatTime(u.created)}</span>
               <span>
                 {statusLabel(u)} · {u.mfa ? '已绑定 MFA' : '未绑定 MFA'}{' '}
                 {u.appeal ? '· 待复核' : ''} {u.flag ? '· 风险' : ''}

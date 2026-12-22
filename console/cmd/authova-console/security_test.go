@@ -257,3 +257,27 @@ func TestLoginJSONIsStrict(t *testing.T) {
 		}
 	}
 }
+
+func TestConsoleSessionAcrossReplicas(t *testing.T) {
+	first, _ := fixtureBFF(t, http.NotFoundHandler())
+	peer, _ := fixtureBFF(t, http.NotFoundHandler())
+	id, request := fixtureSession(t, first, session{Token: "fixture", CSRF: "fixture", Expires: time.Now().Add(time.Hour)})
+	check := func(b *bff) {
+		t.Helper()
+		s, got, err := b.load(request)
+		if err != nil || got != id || s.Token != "fixture" {
+			t.Fatal("session not shared")
+		}
+	}
+	check(peer)
+	replacement, _ := fixtureBFF(t, http.NotFoundHandler())
+	check(replacement)
+	if err := peer.cache.Do(t.Context(), peer.cache.B().Del().Key("authova:console:"+id).Build()).Error(); err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range []*bff{first, peer, replacement} {
+		if _, _, err := b.load(request); err != errSessionMissing {
+			t.Fatal("deleted session remained live")
+		}
+	}
+}

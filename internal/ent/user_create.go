@@ -52,6 +52,12 @@ func (_c *UserCreate) SetPayload(v []byte) *UserCreate {
 	return _c
 }
 
+// SetDirectoryPayload sets the "directory_payload" field.
+func (_c *UserCreate) SetDirectoryPayload(v []byte) *UserCreate {
+	_c.mutation.SetDirectoryPayload(v)
+	return _c
+}
+
 // SetMfa sets the "mfa" field.
 func (_c *UserCreate) SetMfa(v int8) *UserCreate {
 	_c.mutation.SetMfa(v)
@@ -238,6 +244,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 		_spec.SetField(user.FieldPayload, field.TypeBytes, value)
 		_node.Payload = value
 	}
+	if value, ok := _c.mutation.DirectoryPayload(); ok {
+		_spec.SetField(user.FieldDirectoryPayload, field.TypeBytes, value)
+		_node.DirectoryPayload = value
+	}
 	if value, ok := _c.mutation.Mfa(); ok {
 		_spec.SetField(user.FieldMfa, field.TypeInt8, value)
 		_node.Mfa = value
@@ -379,6 +389,24 @@ func (u *UserUpsert) SetPayload(v []byte) *UserUpsert {
 // UpdatePayload sets the "payload" field to the value that was provided on create.
 func (u *UserUpsert) UpdatePayload() *UserUpsert {
 	u.SetExcluded(user.FieldPayload)
+	return u
+}
+
+// SetDirectoryPayload sets the "directory_payload" field.
+func (u *UserUpsert) SetDirectoryPayload(v []byte) *UserUpsert {
+	u.Set(user.FieldDirectoryPayload, v)
+	return u
+}
+
+// UpdateDirectoryPayload sets the "directory_payload" field to the value that was provided on create.
+func (u *UserUpsert) UpdateDirectoryPayload() *UserUpsert {
+	u.SetExcluded(user.FieldDirectoryPayload)
+	return u
+}
+
+// ClearDirectoryPayload clears the value of the "directory_payload" field.
+func (u *UserUpsert) ClearDirectoryPayload() *UserUpsert {
+	u.SetNull(user.FieldDirectoryPayload)
 	return u
 }
 
@@ -601,6 +629,27 @@ func (u *UserUpsertOne) SetPayload(v []byte) *UserUpsertOne {
 func (u *UserUpsertOne) UpdatePayload() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdatePayload()
+	})
+}
+
+// SetDirectoryPayload sets the "directory_payload" field.
+func (u *UserUpsertOne) SetDirectoryPayload(v []byte) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetDirectoryPayload(v)
+	})
+}
+
+// UpdateDirectoryPayload sets the "directory_payload" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateDirectoryPayload() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateDirectoryPayload()
+	})
+}
+
+// ClearDirectoryPayload clears the value of the "directory_payload" field.
+func (u *UserUpsertOne) ClearDirectoryPayload() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearDirectoryPayload()
 	})
 }
 
@@ -1004,6 +1053,27 @@ func (u *UserUpsertBulk) SetPayload(v []byte) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdatePayload() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdatePayload()
+	})
+}
+
+// SetDirectoryPayload sets the "directory_payload" field.
+func (u *UserUpsertBulk) SetDirectoryPayload(v []byte) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetDirectoryPayload(v)
+	})
+}
+
+// UpdateDirectoryPayload sets the "directory_payload" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateDirectoryPayload() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateDirectoryPayload()
+	})
+}
+
+// ClearDirectoryPayload clears the value of the "directory_payload" field.
+func (u *UserUpsertBulk) ClearDirectoryPayload() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearDirectoryPayload()
 	})
 }
 

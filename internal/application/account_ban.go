@@ -17,11 +17,11 @@ func (s AccountsService) DisableUser(t userChange, actor, app, id string, reason
 	if e != nil {
 		return e
 	}
-	return disableLocked(t, actor, app, u, 0, reasons...)
+	return disableLocked(s.deps, t, actor, app, u, 0, reasons...)
 }
 
 // The caller holds both owner and user locks and has protected organization ownership.
-func disableLocked(t lockedUserChange, actor, app string, u domain.User, until int64, reasons ...string) error {
+func disableLocked(source clock, t lockedUserChange, actor, app string, u domain.User, until int64, reasons ...string) error {
 	id := u.ID
 	if u.Status != "active" {
 		return domain.ErrConflict
@@ -48,7 +48,7 @@ func disableLocked(t lockedUserChange, actor, app string, u domain.User, until i
 	if e = t.RevokeSessions(id); e != nil {
 		return e
 	}
-	return t.Audit(audit(app, actor, "user.disable", id, reasons...))
+	return t.Audit(audit(source, app, actor, "user.disable", id, reasons...))
 }
 
 func (s AccountsService) EnableUser(t userChange, actor, app, id string, epoch int64, reason string) (domain.User, error) {
@@ -62,11 +62,11 @@ func (s AccountsService) EnableUser(t userChange, actor, app, id string, epoch i
 	if e != nil {
 		return u, e
 	}
-	return enableLocked(t, actor, app, u, epoch, reason)
+	return enableLocked(s.deps, t, actor, app, u, epoch, reason)
 }
 
 // Use the already locked version, including the one checked by the expiry job.
-func enableLocked(t lockedUserChange, actor, app string, u domain.User, epoch int64, reason string) (domain.User, error) {
+func enableLocked(source clock, t lockedUserChange, actor, app string, u domain.User, epoch int64, reason string) (domain.User, error) {
 	if err := u.ChangeBan(false, 0, epoch); err != nil {
 		return u, err
 	}
@@ -76,5 +76,5 @@ func enableLocked(t lockedUserChange, actor, app string, u domain.User, epoch in
 	if err := t.RevokeSessions(u.ID); err != nil {
 		return u, err
 	}
-	return u, t.Audit(audit(app, actor, "user.enable", u.ID, reason))
+	return u, t.Audit(audit(source, app, actor, "user.enable", u.ID, reason))
 }

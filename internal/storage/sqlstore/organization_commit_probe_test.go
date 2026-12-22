@@ -58,7 +58,7 @@ type organizationProbeFailureTx struct {
 func (t *organizationProbeFailureTx) Commit() error   { t.probe.commits++; return t.Tx.Commit() }
 func (t *organizationProbeFailureTx) Rollback() error { t.probe.rollbacks++; return t.Tx.Rollback() }
 
-const organizationCommitProbeSQL = "SELECT `organizations`.`id`, `organizations`.`app_id`, `organizations`.`slug`, `organizations`.`name`, `organizations`.`status`, `organizations`.`config_version` FROM `organizations` WHERE `organizations`.`app_id` = ? LIMIT 2 FOR UPDATE"
+const organizationCommitProbeSQL = "SELECT `organizations`.`id` FROM `organizations` WHERE `organizations`.`app_id` = ? ORDER BY `organizations`.`id` LIMIT 65 FOR UPDATE"
 
 func TestOrganizationProbeFailurePreventsCallbackAndCommit(t *testing.T) {
 	for _, which := range []string{"commit-fault", "diagnostic-fault"} {
@@ -74,7 +74,7 @@ func TestOrganizationProbeFailurePreventsCallbackAndCommit(t *testing.T) {
 			calls := 0
 			err := s.transaction(context.Background(), "app", true, func(*tx) error { calls++; return nil })
 			if probe.prepares != 1 || probe.query != organizationCommitProbeSQL || probe.cause == nil || !errors.Is(err, probe.cause) {
-				t.Fatal("organization query did not preserve unsupported-driver cause")
+				t.Fatalf("organization query did not preserve unsupported-driver cause: %q", probe.query)
 			}
 			if calls != 0 || probe.commits != 0 || probe.rollbacks != 1 {
 				t.Fatal("lock failure reached callback/commit or escaped rollback")
@@ -99,7 +99,7 @@ func absentOrganizationCommitProbe(ctx context.Context, query string, args []dri
 type absentOrganizationCommitRows struct{}
 
 func (absentOrganizationCommitRows) Columns() []string {
-	return []string{"id", "app_id", "slug", "name", "status", "config_version"}
+	return []string{"id"}
 }
 func (absentOrganizationCommitRows) Close() error              { return nil }
 func (absentOrganizationCommitRows) Next([]driver.Value) error { return io.EOF }
@@ -120,7 +120,7 @@ func TestCommitFaultDriversOnlyAcceptExactOrganizationProbe(t *testing.T) {
 			if err != nil {
 				t.Fatal("required organization probe refused")
 			}
-			if len(rows.Columns()) != 6 || rows.Next(make([]driver.Value, 6)) != io.EOF || rows.Close() != nil {
+			if len(rows.Columns()) != 1 || rows.Next(make([]driver.Value, 1)) != io.EOF || rows.Close() != nil {
 				t.Fatal("probe did not model absent organization")
 			}
 			cases := []struct {
@@ -129,7 +129,7 @@ func TestCommitFaultDriversOnlyAcceptExactOrganizationProbe(t *testing.T) {
 			}{
 				{"SELECT 1", args},
 				{strings.Replace(organizationCommitProbeSQL, " FOR UPDATE", "", 1), args},
-				{strings.Replace(organizationCommitProbeSQL, "LIMIT 2", "LIMIT 3", 1), args},
+				{strings.Replace(organizationCommitProbeSQL, "LIMIT 65", "LIMIT 66", 1), args},
 				{organizationCommitProbeSQL + "; DELETE FROM organizations", args},
 				{organizationCommitProbeSQL, nil},
 				{organizationCommitProbeSQL, []driver.NamedValue{{Ordinal: 1, Value: "another-app"}}},

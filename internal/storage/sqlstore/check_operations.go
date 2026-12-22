@@ -31,7 +31,7 @@ func (s *Store) VerifyOperations(ctx context.Context, app string) error {
 }
 
 func (t *tx) checkAccounts() error {
-	rows, err := t.rows(`SELECT id,payload,status,created_at,mfa,risk,appeal,ban_until FROM users WHERE app_id=?`, t.app)
+	rows, err := t.rows(`SELECT id,payload,directory_payload,status,created_at,mfa,risk,appeal,ban_until FROM users WHERE app_id=?`, t.app)
 	if err != nil {
 		return err
 	}
@@ -42,12 +42,15 @@ func (t *tx) checkAccounts() error {
 		var id, status string
 		var at, until int64
 		var mfa, risk, appeal bool
-		var payload []byte
-		if err = rows.Scan(&id, &payload, &status, &at, &mfa, &risk, &appeal, &until); err != nil {
+		var payload, profile []byte
+		if err = rows.Scan(&id, &payload, &profile, &status, &at, &mfa, &risk, &appeal, &until); err != nil {
 			return errors.New("account projection incomplete")
 		}
 		if err = t.open("user", payload, &u); err != nil {
 			return err
+		}
+		if summary, e := t.readDirectory(id, profile); e != nil || summary != profileOf(u) {
+			return errors.New("account directory mismatch")
 		}
 		if u.ID != id || u.AppID != t.app || u.Status != status || u.CreatedAt.Unix() != at || (u.TOTPSecret != "") != mfa || u.Risk != risk || (u.Appeal != "") != appeal || until != u.BanUntil {
 			return errors.New("account projection mismatch")

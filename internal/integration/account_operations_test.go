@@ -49,6 +49,11 @@ func TestAccountOperations(t *testing.T) {
 			}
 			return v
 		}
+		projects := call("?view=projects&user="+id, nil, 200)
+		if projects["user"] != id || projects["next"] != "" || len(projects["items"].([]any)) != 0 {
+			t.Fatal("unexpected project page")
+		}
+		call("?view=projects&user="+id+"&cursor=bad", nil, 400)
 		code, v := f.code()
 		st, tokens := f.exchange(code, v)
 		if st != 200 || !f.active(tokens.Access) {
@@ -236,6 +241,7 @@ func TestAccountOperations(t *testing.T) {
 		if detail["appeal"] != true || detail["until"] != float64(cmd.Until) {
 			t.Fatal("case mismatch")
 		}
+		checkPhoneReview(t, f, flow, csrf)
 		cmd.Action = "enable"
 		cmd.Until = 0
 		cmd.Targets[0].Epoch = 2
@@ -429,6 +435,38 @@ func testQueueIsolation(t *testing.T, f *fixture) {
 		}
 		return nil
 	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func checkPhoneReview(t *testing.T, f *fixture, flow, csrf string) {
+	t.Helper()
+	const number = "+12025550182"
+	u := domain.User{ID: application.ID(), AppID: f.app1.ID, Phone: number, Status: "disabled", PasswordHash: f.user1.PasswordHash, Epoch: 1, CreatedAt: time.Now()}
+	if u.PasswordHash == "" {
+		t.Fatal("missing fixture password hash")
+	}
+	err := f.store.App(context.Background(), f.scope1, true, func(tx ports.AppTx) error {
+		return tx.CreateUser(u, "phone", f.service.Digest(u.AppID, "identifier:phone", number))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, _ := f.post(flow+"/appeal", url.Values{"_csrf": {csrf}, "identifier": {number}, "password": {password}, "reason": {"phone review"}}, false)
+	if status != 200 {
+		t.Fatalf("phone review status %d", status)
+	}
+	err = f.store.App(context.Background(), f.scope1, false, func(tx ports.AppTx) error {
+		cur, e := tx.User(u.ID, false)
+		if e != nil {
+			return e
+		}
+		if cur.Appeal != "phone review" || cur.Status != "disabled" || cur.Epoch != u.Epoch {
+			return errors.New("review changed account or not recorded")
+		}
+		return nil
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 }

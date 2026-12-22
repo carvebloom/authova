@@ -25,5 +25,8 @@ func (Passkey) Annotations() []schema.Annotation {
 }
 
 func (Passkey) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("app_id", "credential_hash").Unique().StorageKey("passkeys_app_id_credential_hash_key"), index.Fields("app_id", "user_id", "id").StorageKey("passkeys_user")}
+	return []ent.Index{
+		index.Fields("app_id", "credential_hash").Unique().StorageKey("passkeys_app_id_credential_hash_key"),
+		index.Fields("app_id", "user_id", "id").StorageKey("passkeys_user"),
+	}
 }

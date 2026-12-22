@@ -250,6 +250,6 @@ func (m *managementService) ProvisionSystemManagementClient(ctx context.Context,
 		if err = tx.PutClient(m.server.Service.ManagementClient(c.app)); err != nil {
 			return nil, err
 		}
-		return out, tx.Audit(event(c.app.ID, actor.ID, "client.management_provision", c.app.ID))
+		return out, tx.Audit(m.server.Service.AuditEvent(c.app.ID, actor.ID, "client.management_provision", c.app.ID))
 	})
 }

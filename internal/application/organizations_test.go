@@ -19,6 +19,16 @@ type organizationPolicyTx struct {
 	owners, writes                        int
 }
 
+func (t *organizationPolicyTx) ViewOrganization(string) ports.OrganizationView { return t }
+func (t *organizationPolicyTx) HasOrganizations() (bool, error) {
+	if errors.Is(t.orgErr, domain.ErrNotFound) {
+		return false, nil
+	}
+	return true, t.orgErr
+}
+func (t *organizationPolicyTx) UserMemberships(string) ([]domain.OrganizationMember, error) {
+	return []domain.OrganizationMember{t.member}, t.memberErr
+}
 func (t *organizationPolicyTx) Organization() (domain.Organization, error) { return t.org, t.orgErr }
 func (t *organizationPolicyTx) App() (domain.App, error)                   { return t.app, nil }
 func (t *organizationPolicyTx) User(string, bool) (domain.User, error)     { return t.user, nil }
@@ -40,7 +50,7 @@ func (t *organizationPolicyTx) PutOrganizationMember(domain.OrganizationMember, 
 func (t *organizationPolicyTx) UpdateOrganization(domain.Organization) error { t.writes++; return nil }
 func (t *organizationPolicyTx) Audit(domain.Audit) error                     { return nil }
 func organizationPolicyFixture() organizationPolicyTx {
-	return organizationPolicyTx{org: domain.Organization{ID: "org", IdentityAppID: "app", Status: "active", Version: 2}, app: domain.App{ID: "app", Issuer: "https://example.test/a/app", Status: "active"}, user: domain.User{ID: "user", AppID: "app", Status: "active"}, client: domain.Client{ClientID: "client", AppID: "app", Kind: "confidential", Grants: []string{"authorization_code"}, Status: "active"}, member: domain.OrganizationMember{ID: "member", OrganizationID: "org", AppID: "app", UserID: "user", Role: "owner", Status: "active", Version: 1}, grant: domain.OrganizationClientAdmission{ID: "grant", OrganizationID: "org", AppID: "app", MemberID: "member", ClientID: "client", Status: "active", Version: 1}, agentErr: domain.ErrNotFound, owners: 1}
+	return organizationPolicyTx{org: domain.Organization{ID: "org", IdentityAppID: "app", Status: "active", Version: 2}, app: domain.App{ID: "app", Issuer: "https://example.test/a/app", Status: "active"}, user: domain.User{ID: "user", AppID: "app", Status: "active"}, client: domain.Client{OrganizationID: "org", ClientID: "client", AppID: "app", Kind: "confidential", Grants: []string{"authorization_code"}, Status: "active"}, member: domain.OrganizationMember{ID: "member", OrganizationID: "org", AppID: "app", UserID: "user", Role: "owner", Status: "active", Version: 1}, grant: domain.OrganizationClientAdmission{ID: "grant", OrganizationID: "org", AppID: "app", MemberID: "member", ClientID: "client", Status: "active", Version: 1}, agentErr: domain.ErrNotFound, owners: 1}
 }
 func TestOrganizationProofDoesNotConvertDependencyFailureToLegacyAllow(t *testing.T) {
 	cases := []struct {
@@ -56,6 +66,7 @@ func TestOrganizationProofDoesNotConvertDependencyFailureToLegacyAllow(t *testin
 		{"member-storage-unavailable", func(x *organizationPolicyTx) { x.memberErr = domain.ErrUnavailable }, domain.ErrUnavailable, false},
 		{"agent-storage-unavailable", func(x *organizationPolicyTx) { x.agentErr = domain.ErrUnavailable }, domain.ErrUnavailable, false},
 		{"agent-is-not-a-team-rp", func(x *organizationPolicyTx) { x.agentErr = nil }, domain.ErrForbidden, false},
+		{"unbound-client", func(x *organizationPolicyTx) { x.client.OrganizationID = "" }, domain.ErrForbidden, false},
 		{"exact-member-admitted", func(x *organizationPolicyTx) {}, nil, true},
 	}
 	for _, c := range cases {
@@ -94,5 +105,38 @@ func TestOrganizationLastOwnerAndCASFailBeforeWrite(t *testing.T) {
 	}
 	if x.writes != 0 {
 		t.Fatal("rejected mutation reached persistence")
+	}
+}
+
+func (t *organizationPolicyTx) PutOrganizationAdmission(domain.OrganizationClientAdmission, int64) error {
+	t.writes++
+	return nil
+}
+
+func TestAdmissionTransitionGuards(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*organizationPolicyTx)
+	}{
+		{"organization", func(x *organizationPolicyTx) { x.org.Status = "disabled" }},
+		{"membership", func(x *organizationPolicyTx) { x.member.Status = "disabled" }},
+		{"client", func(x *organizationPolicyTx) { x.client.Status = "disabled" }},
+		{"user", func(x *organizationPolicyTx) { x.user.Status = "disabled" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := organizationPolicyFixture()
+			tc.change(&x)
+			s := (&Service{}).Organizations()
+			set := func(status string) error {
+				_, err := s.setAdmission(&x, "actor", x.org, x.user.ID, x.client.ClientID, status, 1, "test decision")
+				return err
+			}
+			if !errors.Is(set("active"), domain.ErrConflict) || x.writes != 0 {
+				t.Fatal("inactive grant accepted")
+			}
+			if err := set("revoked"); err != nil || x.writes != 1 {
+				t.Fatal("withdrawal blocked", err)
+			}
+		})
 	}
 }

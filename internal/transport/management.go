@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 )
 
 func paging(r *http.Request) (string, int) {
@@ -97,12 +96,4 @@ func managementSlashCompatibility(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-func event(app, actor, action, subject string, reasons ...string) domain.Audit {
-	a := domain.Audit{ID: application.ID(), AppID: app, ActorID: actor, Action: action, SubjectID: subject, CreatedAt: time.Now().UTC()}
-	if len(reasons) > 0 {
-		a.Reason = reasons[0]
-	}
-	return a
 }

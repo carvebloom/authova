@@ -215,7 +215,7 @@ func (s PasskeysService) FinishPasskeyRegistration(ctx context.Context, scope do
 				return e
 			}
 		}
-		if e = t.Audit(audit(scope.ID(), user.ID, "passkey.register", key.ID)); e != nil {
+		if e = t.Audit(audit(s.deps, scope.ID(), user.ID, "passkey.register", key.ID)); e != nil {
 			return e
 		}
 		return s.notifyPasskeyChange(t, scope.ID(), user, "added")

@@ -19,13 +19,22 @@ func memberDomain(r *ent.OrganizationMember) domain.OrganizationMember {
 func admissionDomain(r *ent.OrganizationClientAdmission) domain.OrganizationClientAdmission {
 	return domain.OrganizationClientAdmission{ID: r.ID, OrganizationID: r.OrganizationID, AppID: r.AppID, MemberID: r.MemberID, ClientID: r.ClientID, Status: r.Status, Version: r.ConfigVersion}
 }
-func (t *tx) lockOrganization() error {
+func (t *tx) lockOrganization(lock directoryLock) error {
 	if !t.write || t.app == "" {
 		return domain.ErrForbidden
 	}
-	_, e := t.entities().Organization.Query().Where(organization.AppIDEQ(t.app)).ForUpdate().Only(t.ctx)
-	if ent.IsNotFound(e) {
-		return nil
+	q := t.entities().Organization.Query().Where(organization.AppIDEQ(t.app)).Order(organization.ByID()).Limit(ports.MaxRealmOrganizations + 1)
+	// Exchanges and report batches lock their own mutable rows. Keep the
+	// directory stable through commit for both. All ordinary
+	// writes (including suspension, admission changes and recovery) stay exclusive.
+	if lock == sharedDirectory {
+		q.ForShare()
+	} else {
+		q.ForUpdate()
+	}
+	ids, e := q.IDs(t.ctx)
+	if len(ids) > ports.MaxRealmOrganizations {
+		return domain.ErrUnavailable
 	}
 	return classify(e)
 }
@@ -54,15 +63,26 @@ func (p *platformTx) Organizations(after string, n int) ([]domain.Organization, 
 	}
 	return out, nil
 }
+func (p *platformTx) RealmSize(app string) (int, error) {
+	n, err := p.entities().Organization.Query().Where(organization.AppIDEQ(app)).Count(p.ctx)
+	return n, classify(err)
+}
 func (p *platformTx) CreateOrganization(o domain.Organization) error {
 	if !p.write || p.app != "" || o.ID == "" || o.IdentityAppID == "" || o.ID == o.IdentityAppID || o.Status != "pending_bootstrap" || o.Version != 1 {
 		return domain.ErrForbidden
 	}
-	_, e := p.entities().Organization.Create().SetID(o.ID).SetAppID(o.IdentityAppID).SetSlug(o.Slug).SetName(o.Name).SetStatus(o.Status).SetConfigVersion(o.Version).Save(p.ctx)
+	_, e := p.entities().Organization.Create().SetID(o.ID).SetAppID(o.IdentityAppID).SetSlug(o.Slug).SetName(o.Name).
+		SetStatus(o.Status).
+		SetConfigVersion(o.Version).
+		Save(p.ctx)
 	return classify(e)
 }
 func (t *tx) Organization() (domain.Organization, error) {
-	r, e := t.entities().Organization.Query().Where(organization.AppIDEQ(t.app)).Only(t.ctx)
+	q := t.entities().Organization.Query().Where(organization.AppIDEQ(t.app))
+	if t.org != "" {
+		q.Where(organization.IDEQ(t.org))
+	}
+	r, e := q.Only(t.ctx)
 	if e != nil {
 		return domain.Organization{}, classify(e)
 	}
@@ -72,18 +92,32 @@ func (t *tx) UpdateOrganization(o domain.Organization) error {
 	if !t.write || o.IdentityAppID != t.app || o.Version < 2 {
 		return domain.ErrForbidden
 	}
-	n, e := t.entities().Organization.Update().Where(organization.AppIDEQ(t.app), organization.IDEQ(o.ID), organization.ConfigVersionEQ(o.Version-1), organization.SlugEQ(o.Slug)).SetName(o.Name).SetStatus(o.Status).SetConfigVersion(o.Version).Save(t.ctx)
+	n, e := t.entities().Organization.Update().
+		Where(organization.AppIDEQ(t.app), organization.IDEQ(o.ID), organization.ConfigVersionEQ(o.Version-1), organization.SlugEQ(o.Slug)).SetName(o.Name).
+		SetStatus(o.Status).
+		SetConfigVersion(o.Version).
+		Save(t.ctx)
 	return organizationCAS(n, e)
 }
 func (t *tx) OrganizationMember(id string) (domain.OrganizationMember, error) {
-	r, e := t.entities().OrganizationMember.Query().Where(organizationmember.AppIDEQ(t.app), organizationmember.UserIDEQ(id)).Only(t.ctx)
+	q := t.entities().OrganizationMember.Query().Where(organizationmember.AppIDEQ(t.app), organizationmember.UserIDEQ(id))
+	if t.org != "" {
+		q.Where(organizationmember.OrganizationIDEQ(t.org))
+	}
+	r, e := q.Only(t.ctx)
 	if e != nil {
 		return domain.OrganizationMember{}, classify(e)
 	}
 	return memberDomain(r), nil
 }
 func (t *tx) OrganizationMembers(after string, n int) ([]domain.OrganizationMember, error) {
-	rows, e := t.entities().OrganizationMember.Query().Where(organizationmember.AppIDEQ(t.app), organizationmember.IDGT(after)).Order(ent.Asc(organizationmember.FieldID)).Limit(n).All(t.ctx)
+	org, err := t.selectedOrganization()
+	if err != nil {
+		return nil, err
+	}
+	rows, e := t.entities().OrganizationMember.Query().
+		Where(organizationmember.AppIDEQ(t.app), organizationmember.OrganizationIDEQ(org), organizationmember.IDGT(after)).
+		Order(ent.Asc(organizationmember.FieldID)).Limit(n).All(t.ctx)
 	if e != nil {
 		return nil, classify(e)
 	}
@@ -96,20 +130,17 @@ func (t *tx) OrganizationMembers(after string, n int) ([]domain.OrganizationMemb
 	for _, r := range rows {
 		ids = append(ids, r.UserID)
 	}
-	profiles, e := t.entities().User.Query().Where(user.AppIDEQ(t.app), user.IDIn(ids...)).Select(user.FieldID, user.FieldPayload).All(t.ctx)
+	profiles, e := t.entities().User.Query().Where(user.AppIDEQ(t.app), user.IDIn(ids...)).Select(user.FieldID, user.FieldDirectoryPayload).All(t.ctx)
 	if e != nil {
 		return nil, classify(e)
 	}
 	names := make(map[string]string, len(profiles))
 	for _, row := range profiles {
-		var u domain.User
-		if e = t.open("user", row.Payload, &u); e != nil {
-			return nil, e
+		profile, err := t.readDirectory(row.ID, row.DirectoryPayload)
+		if err != nil {
+			return nil, err
 		}
-		if u.ID != row.ID || u.AppID != t.app {
-			return nil, domain.ErrForbidden
-		}
-		names[row.ID] = u.DisplayName
+		names[row.ID] = profile.Name
 	}
 	for _, r := range rows {
 		m := memberDomain(r)
@@ -133,14 +164,28 @@ func (t *tx) PutOrganizationMember(m domain.OrganizationMember, expected int64) 
 		return e
 	}
 	if expected == 0 {
-		_, e = t.entities().OrganizationMember.Create().SetID(m.ID).SetAppID(t.app).SetOrganizationID(m.OrganizationID).SetUserID(m.UserID).SetRole(m.Role).SetStatus(m.Status).SetConfigVersion(m.Version).Save(t.ctx)
+		_, e = t.entities().OrganizationMember.Create().SetID(m.ID).SetAppID(t.app).
+			SetOrganizationID(m.OrganizationID).
+			SetUserID(m.UserID).SetRole(m.Role).
+			SetStatus(m.Status).
+			SetConfigVersion(m.Version).
+			Save(t.ctx)
 		return classify(e)
 	}
-	n, e := t.entities().OrganizationMember.Update().Where(organizationmember.AppIDEQ(t.app), organizationmember.IDEQ(m.ID), organizationmember.OrganizationIDEQ(o.ID), organizationmember.UserIDEQ(m.UserID), organizationmember.ConfigVersionEQ(expected)).SetRole(m.Role).SetStatus(m.Status).SetConfigVersion(m.Version).Save(t.ctx)
+	n, e := t.entities().OrganizationMember.Update().
+		Where(organizationmember.AppIDEQ(t.app), organizationmember.IDEQ(m.ID), organizationmember.OrganizationIDEQ(o.ID), organizationmember.UserIDEQ(m.UserID), organizationmember.ConfigVersionEQ(expected)).SetRole(m.Role).
+		SetStatus(m.Status).
+		SetConfigVersion(m.Version).
+		Save(t.ctx)
 	return organizationCAS(n, e)
 }
 func (t *tx) OrganizationAdmission(member, client string) (domain.OrganizationClientAdmission, error) {
-	r, e := t.entities().OrganizationClientAdmission.Query().Where(organizationclientadmission.AppIDEQ(t.app), organizationclientadmission.MemberIDEQ(member), organizationclientadmission.ClientIDEQ(client)).Only(t.ctx)
+	q := t.entities().OrganizationClientAdmission.Query().
+		Where(organizationclientadmission.AppIDEQ(t.app), organizationclientadmission.MemberIDEQ(member), organizationclientadmission.ClientIDEQ(client))
+	if t.org != "" {
+		q.Where(organizationclientadmission.OrganizationIDEQ(t.org))
+	}
+	r, e := q.Only(t.ctx)
 	if e != nil {
 		return domain.OrganizationClientAdmission{}, classify(e)
 	}
@@ -157,16 +202,35 @@ func (t *tx) PutOrganizationAdmission(g domain.OrganizationClientAdmission, expe
 	if o.ID != g.OrganizationID {
 		return domain.ErrForbidden
 	}
+	if expected == 0 && g.Status != "active" {
+		return domain.ErrConflict
+	}
+	if e = t.bindClientOrganization(g.ClientID, g.OrganizationID); e != nil {
+		return e
+	}
 	if expected == 0 {
-		_, e = t.entities().OrganizationClientAdmission.Create().SetID(g.ID).SetAppID(t.app).SetOrganizationID(g.OrganizationID).SetMemberID(g.MemberID).SetClientID(g.ClientID).SetStatus(g.Status).SetConfigVersion(g.Version).Save(t.ctx)
+		_, e = t.entities().OrganizationClientAdmission.Create().SetID(g.ID).SetAppID(t.app).
+			SetOrganizationID(g.OrganizationID).SetMemberID(g.MemberID).
+			SetClientID(g.ClientID).
+			SetStatus(g.Status).
+			SetConfigVersion(g.Version).
+			Save(t.ctx)
 		return classify(e)
 	}
-	n, e := t.entities().OrganizationClientAdmission.Update().Where(organizationclientadmission.AppIDEQ(t.app), organizationclientadmission.IDEQ(g.ID), organizationclientadmission.OrganizationIDEQ(o.ID), organizationclientadmission.MemberIDEQ(g.MemberID), organizationclientadmission.ClientIDEQ(g.ClientID), organizationclientadmission.ConfigVersionEQ(expected)).SetStatus(g.Status).SetConfigVersion(g.Version).Save(t.ctx)
+	n, e := t.entities().OrganizationClientAdmission.Update().
+		Where(organizationclientadmission.AppIDEQ(t.app), organizationclientadmission.IDEQ(g.ID), organizationclientadmission.OrganizationIDEQ(o.ID), organizationclientadmission.MemberIDEQ(g.MemberID), organizationclientadmission.ClientIDEQ(g.ClientID), organizationclientadmission.ConfigVersionEQ(expected)).
+		SetStatus(g.Status).
+		SetConfigVersion(g.Version).
+		Save(t.ctx)
 	return organizationCAS(n, e)
 }
 func (t *tx) OrganizationOwnerCount() (int, error) {
+	org, err := t.selectedOrganization()
+	if err != nil {
+		return 0, err
+	}
 	var count int
-	e := t.sql.QueryRowContext(t.ctx, "SELECT count(*) FROM organization_members m JOIN users u ON u.app_id=m.app_id AND u.id=m.user_id WHERE m.app_id=? AND m.role='owner' AND m.status='active' AND u.status='active'", t.app).Scan(&count)
+	e := t.sql.QueryRowContext(t.ctx, "SELECT count(*) FROM organization_members m JOIN users u ON u.app_id=m.app_id AND u.id=m.user_id WHERE m.app_id=? AND m.organization_id=? AND m.role='owner' AND m.status='active' AND u.status='active'", t.app, org).Scan(&count)
 	return count, classify(e)
 }
 func organizationCAS(n int, e error) error {
@@ -183,17 +247,28 @@ func (t *tx) BindOrganizationToken(id string, p domain.OrganizationAdmission) er
 	if !t.write {
 		return domain.ErrForbidden
 	}
-	_, e := t.entities().OrganizationToken.Create().SetID(id).SetAppID(t.app).SetOrganizationID(p.OrganizationID).SetMemberID(p.MemberID).SetAdmissionID(p.AdmissionID).SetOrganizationVersion(p.OrganizationVersion).SetMemberVersion(p.MemberVersion).SetAdmissionVersion(p.AdmissionVersion).Save(t.ctx)
+	_, e := t.entities().OrganizationToken.Create().SetID(id).SetAppID(t.app).
+		SetOrganizationID(p.OrganizationID).SetMemberID(p.MemberID).SetAdmissionID(p.AdmissionID).SetOrganizationVersion(p.OrganizationVersion).SetMemberVersion(p.MemberVersion).SetAdmissionVersion(p.AdmissionVersion).
+		Save(t.ctx)
 	return classify(e)
 }
 
 // Drive the join from the member index. Pagination must apply to assigned
 // projects, not the first N clients in the entire application.
-func (t *tx) MemberProjects(member string, limit int) ([]ports.MemberProject, error) {
-	if member == "" || limit < 1 || limit > 101 {
+func (t *tx) UserProjects(userID, after string, limit int) ([]ports.MemberProject, error) {
+	if userID == "" || limit < 1 || limit > 101 {
 		return nil, domain.ErrInvalid
 	}
-	rows, err := t.rows("SELECT g.client_id,g.status,c.payload FROM organization_client_admissions g JOIN clients c ON c.app_id=g.app_id AND c.client_id=g.client_id WHERE g.app_id=? AND g.member_id=? ORDER BY g.client_id LIMIT ?", t.app, member, limit)
+	const projects = `SELECT g.organization_id, g.client_id, g.status,
+       c.app_id, c.id, c.status, c.kind, c.payload
+FROM organization_members m
+JOIN organization_client_admissions g
+  ON g.app_id=m.app_id AND g.member_id=m.id AND g.organization_id=m.organization_id
+JOIN clients c
+  ON c.app_id=g.app_id AND c.client_id=g.client_id AND c.organization_id=g.organization_id
+WHERE m.app_id=? AND m.user_id=? AND g.client_id>?
+ORDER BY g.client_id LIMIT ?`
+	rows, err := t.rows(projects, t.app, userID, after, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -201,21 +276,51 @@ func (t *tx) MemberProjects(member string, limit int) ([]ports.MemberProject, er
 	out := []ports.MemberProject{}
 	for rows.Next() {
 		var r ports.MemberProject
-		var payload []byte
-		if err = rows.Scan(&r.ID, &r.Status, &payload); err != nil {
+		var row ent.OAuthClient
+		if err = rows.Scan(&r.Organization, &r.ID, &r.Status, &row.AppID, &row.ID, &row.Status, &row.Kind, &row.Payload); err != nil {
 			return nil, classify(err)
 		}
-		var c domain.Client
-		if err = t.open("client", payload, &c); err != nil {
+		row.ClientID, row.OrganizationID = r.ID, r.Organization
+		c, err := t.decodeClient(&row)
+		if err != nil {
 			return nil, err
 		}
-		if c.AppID != t.app || c.ClientID != r.ID {
+		if c.System {
 			return nil, domain.ErrUnavailable
 		}
-		if !c.System {
-			r.Name = c.Name
-			out = append(out, r)
-		}
+		r.ClientStatus = c.Status
+		r.Name = c.Name
+		out = append(out, r)
 	}
 	return out, classify(rows.Err())
+}
+
+// ProjectAdmissions reads at most one grant per member within the roster's
+// snapshot. Never use a caller-provided organization to select another realm.
+func (t *tx) ProjectAdmissions(client string, members []domain.OrganizationMember) ([]domain.OrganizationClientAdmission, error) {
+	if t.org == "" || client == "" || len(members) > 100 {
+		return nil, domain.ErrInvalid
+	}
+	if len(members) == 0 {
+		return []domain.OrganizationClientAdmission{}, nil
+	}
+	ids := make([]string, 0, len(members))
+	for _, m := range members {
+		if m.AppID != t.app || m.OrganizationID != t.org || m.ID == "" {
+			return nil, domain.ErrForbidden
+		}
+		ids = append(ids, m.ID)
+	}
+	rows, err := t.entities().OrganizationClientAdmission.Query().Where(
+		organizationclientadmission.AppIDEQ(t.app), organizationclientadmission.OrganizationIDEQ(t.org),
+		organizationclientadmission.ClientIDEQ(client), organizationclientadmission.MemberIDIn(ids...),
+	).Order(organizationclientadmission.ByMemberID()).All(t.ctx)
+	if err != nil {
+		return nil, classify(err)
+	}
+	result := make([]domain.OrganizationClientAdmission, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, admissionDomain(row))
+	}
+	return result, nil
 }

@@ -103,10 +103,15 @@ func (s *Service) CheckPassword(ctx context.Context, p, h string) error {
 		return nil
 	})
 }
-func audit(app, actor, action, subject string, reasons ...string) domain.Audit {
-	event := domain.Audit{ID: ID(), AppID: app, ActorID: actor, Action: action, SubjectID: subject, CreatedAt: time.Now().UTC()}
+func audit(source clock, app, actor, action, subject string, reasons ...string) domain.Audit {
+	event := domain.Audit{ID: ID(), AppID: app, ActorID: actor, Action: action, SubjectID: subject, CreatedAt: source.Now().UTC()}
 	if len(reasons) > 0 {
 		event.Reason = reasons[0]
 	}
 	return event
+}
+
+// AuditEvent uses the same business clock as the operation that records it.
+func (s *Service) AuditEvent(app, actor, action, subject string, reasons ...string) domain.Audit {
+	return audit(s, app, actor, action, subject, reasons...)
 }

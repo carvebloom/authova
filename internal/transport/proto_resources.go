@@ -3,8 +3,6 @@ package transport
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"strings"
 
 	v1 "github.com/carvebloom/authova/api/authova/v1"
 	"github.com/carvebloom/authova/internal/application"
@@ -127,30 +125,7 @@ func (m *managementService) ListUsers(ctx context.Context, in *v1.ListUsersReque
 	}
 	after, limit := paging(c.request)
 	return appOutput(c, new(v1.UserPage), true, func(tx ports.AppTx, _ domain.Operator) (any, error) {
-		if q := in.GetQ(); q != "" {
-			kind := "email"
-			if strings.HasPrefix(q, "+") {
-				kind = "phone"
-			}
-			value, err := normalizeQuery(kind, q)
-			if err != nil {
-				return nil, err
-			}
-			user, err := tx.FindUser(kind, m.server.Service.Digest(c.scope.ID(), "identifier:"+kind, value))
-			if errors.Is(err, domain.ErrNotFound) {
-				return domain.Page[domain.User]{Items: []domain.User{}}, nil
-			}
-			if err != nil {
-				return nil, err
-			}
-			maskUser(&user)
-			return domain.Page[domain.User]{Items: []domain.User{user}}, nil
-		}
-		items, err := tx.Users(after, limit+1)
-		for i := range items {
-			maskUser(&items[i])
-		}
-		return domain.PageFromRows(items, limit, func(u domain.User) string { return u.ID }), err
+		return m.server.Service.Accounts().ManagedUsers(tx, c.scope.ID(), in.GetQ(), after, limit)
 	})
 }
 func (m *managementService) GetUser(ctx context.Context, in *v1.GetUserRequest) (*v1.User, error) {
@@ -159,20 +134,7 @@ func (m *managementService) GetUser(ctx context.Context, in *v1.GetUserRequest) 
 		return nil, err
 	}
 	return appOutput(c, new(v1.User), true, func(tx ports.AppTx, _ domain.Operator) (any, error) {
-		user, err := tx.User(in.GetUserId(), false)
-		if err != nil {
-			return nil, err
-		}
-		maskUser(&user)
-		role, err := tx.AdminRole(user.ID)
-		if err != nil && !errors.Is(err, domain.ErrNotFound) {
-			return nil, err
-		}
-		user.AdminRole = ""
-		if err == nil {
-			user.AdminRole = role
-		}
-		return user, nil
+		return application.ManagedUser(tx, in.GetUserId())
 	})
 }
 func (m *managementService) DisableUser(ctx context.Context, in *v1.DisableUserRequest) (*v1.UserDisabled, error) {
@@ -203,16 +165,7 @@ func (m *managementService) ListUserSessions(ctx context.Context, in *v1.ListUse
 	}
 	after, limit := paging(c.request)
 	return appOutput(c, new(v1.SessionPage), true, func(tx ports.AppTx, _ domain.Operator) (any, error) {
-		user, err := tx.User(in.GetUserId(), false)
-		if err != nil {
-			return nil, err
-		}
-		items, err := tx.Sessions(user.ID, after, limit+1)
-		now := m.server.Service.Now()
-		for index := range items {
-			items[index].Status = items[index].EffectiveStatus(user, now)
-		}
-		return domain.PageFromRows(items, limit, func(s domain.Session) string { return s.ID }), err
+		return m.server.Service.Accounts().ManagedSessions(tx, in.GetUserId(), after, limit)
 	})
 }
 func (m *managementService) RevokeUserSession(ctx context.Context, in *v1.RevokeUserSessionRequest) (*emptypb.Empty, error) {
@@ -225,28 +178,7 @@ func (m *managementService) RevokeUserSession(ctx context.Context, in *v1.Revoke
 		return nil, domain.ErrInvalid
 	}
 	err = m.server.Service.AppManage(c.ctx, bearer(c.request), c.scope, application.ManagementAccess{Write: true, Private: true}, func(tx ports.AppTx, actor domain.Operator) error {
-		user, err := tx.User(in.GetUserId(), false)
-		if err != nil {
-			return err
-		}
-		session, err := tx.Session(in.GetSessionId(), true)
-		if err != nil {
-			return err
-		}
-		if session.UserID != user.ID {
-			return domain.ErrNotFound
-		}
-		if session.Status != "active" || !session.ExpiresAt.After(m.server.Service.Now()) || session.Epoch != user.Epoch {
-			return domain.ErrConflict
-		}
-		session.Ended = m.server.Service.Now().UTC()
-		session.Status = "revoked"
-		if err = tx.PutSession(session); err != nil {
-			return err
-		}
-		a := event(c.scope.ID(), actor.ID, "session.revoke", session.ID, reason)
-		a.RelatedUser = user.ID
-		return tx.Audit(a)
+		return m.server.Service.Accounts().RevokeManagedSession(tx, c.scope.ID(), actor.ID, in.GetUserId(), in.GetSessionId(), reason)
 	})
 	return new(emptypb.Empty), err
 }

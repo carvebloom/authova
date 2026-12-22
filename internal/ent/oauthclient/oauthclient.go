@@ -15,6 +15,8 @@ const (
 	FieldAppID = "app_id"
 	// FieldClientID holds the string denoting the client_id field in the database.
 	FieldClientID = "client_id"
+	// FieldOrganizationID holds the string denoting the organization_id field in the database.
+	FieldOrganizationID = "organization_id"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
 	// FieldPayload holds the string denoting the payload field in the database.
@@ -32,6 +34,7 @@ var Columns = []string{
 	FieldID,
 	FieldAppID,
 	FieldClientID,
+	FieldOrganizationID,
 	FieldStatus,
 	FieldPayload,
 	FieldKind,
@@ -53,6 +56,8 @@ var (
 	AppIDValidator func(string) error
 	// ClientIDValidator is a validator for the "client_id" field. It is called by the builders before save.
 	ClientIDValidator func(string) error
+	// OrganizationIDValidator is a validator for the "organization_id" field. It is called by the builders before save.
+	OrganizationIDValidator func(string) error
 	// StatusValidator is a validator for the "status" field. It is called by the builders before save.
 	StatusValidator func(string) error
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -75,6 +80,11 @@ func ByAppID(opts ...sql.OrderTermOption) OrderOption {
 // ByClientID orders the results by the client_id field.
 func ByClientID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldClientID, opts...).ToFunc()
+}
+
+// ByOrganizationID orders the results by the organization_id field.
+func ByOrganizationID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOrganizationID, opts...).ToFunc()
 }
 
 // ByStatus orders the results by the status field.

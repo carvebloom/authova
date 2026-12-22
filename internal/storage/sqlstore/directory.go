@@ -1,17 +1,19 @@
 package sqlstore
 
 import (
+	"time"
+
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
 )
 
-const accountSelect = "SELECT id,payload,session_epoch,status FROM users "
+const accountSelect = "SELECT id,directory_payload,session_epoch,status,created_at,risk,appeal,mfa,ban_until FROM users "
 const accountUsers = " WHERE app_id=?"
 
 // On large tenants MySQL can prefer an app-only lookup and walk every earlier
 // page backwards. Pin the matching equality prefix before the two cursor keys.
 // Index names are constants from 006_fold_indexes, never caller input.
-func (t *tx) Directory(f ports.DirectoryFilter) ([]domain.User, error) {
+func (t *tx) Directory(f ports.DirectoryFilter) ([]ports.DirectoryEntry, error) {
 	args := []any{t.app}
 	var q string
 	switch f.Filter {
@@ -70,7 +72,7 @@ func (t *tx) ExpiringBans(until int64, after string, now int64, n int) ([]ports.
 	return candidates, classify(rows.Err())
 }
 
-func (t *tx) accountRows(q string, args []any, n int) ([]domain.User, error) {
+func (t *tx) accountRows(q string, args []any, n int) ([]ports.DirectoryEntry, error) {
 	if n < 1 || n > 101 {
 		return nil, domain.ErrInvalid
 	}
@@ -79,18 +81,22 @@ func (t *tx) accountRows(q string, args []any, n int) ([]domain.User, error) {
 		return nil, e
 	}
 	defer rows.Close()
-	out := make([]domain.User, 0, n)
+	out := make([]ports.DirectoryEntry, 0, n)
 	for rows.Next() {
 		var b []byte
-		var epoch int64
-		var id, status string
-		if e = rows.Scan(&id, &b, &epoch, &status); e != nil {
+		var u ports.DirectoryEntry
+		var created int64
+		if e = rows.Scan(&u.ID, &b, &u.Epoch, &u.Status, &created, &u.Risk, &u.Appeal, &u.MFA, &u.BanUntil); e != nil {
 			return nil, classify(e)
 		}
-		u, err := t.decodeUser(id, b, epoch, status)
+		profile, err := t.readDirectory(u.ID, b)
 		if err != nil {
 			return nil, err
 		}
+		u.AppID = t.app
+		u.CreatedAt = time.Unix(created, 0).UTC()
+		u.DisplayName, u.ReviewVersion = profile.Name, profile.Revision
+		u.ResetRequired, u.Password = profile.Reset, profile.Password
 		out = append(out, u)
 	}
 	return out, classify(rows.Err())

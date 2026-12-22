@@ -6,17 +6,20 @@ import { unknownAcknowledgement, type ListOptions } from './endpointShared'
 
 export interface ListUsersOptions extends ListOptions {
   q?: string
+  signal?: AbortSignal
 }
 
 export function listUsers(appId: string, options: ListUsersOptions = {}) {
   return apiFetch<ListResponse<User>>(`/apps/${encodeURIComponent(appId)}/users`, {
+    signal: options.signal,
     query: { cursor: options.cursor, limit: options.limit, q: options.q },
   })
 }
 
-export async function getUser(appId: string, userId: string) {
+export async function getUser(appId: string, userId: string, signal?: AbortSignal) {
   const user = await apiFetch<User>(
     `/apps/${encodeURIComponent(appId)}/users/${encodeURIComponent(userId)}`,
+    { signal },
   )
   if (user?.app_id !== appId || user.id !== userId)
     throw new ApiError({ status: 502, detail: '返回的用户与当前查询不符' })

@@ -1,5 +1,5 @@
 > Historical records below describe earlier catalogs. For the current MySQL
-> v7 catalog (next migration 008), follow [operations](../operations.md)
+> v8 catalog (next migration 009), follow [operations](../operations.md)
 > and [schema planning](SCHEMA-PLANNING.md). Do not run the proposed-v2 script
 > against this catalog.
 

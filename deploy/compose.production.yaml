@@ -16,7 +16,7 @@ x-runtime: &runtime
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
   restart: unless-stopped
-  stop_grace_period: 15s
+  stop_grace_period: 45s
   pids_limit: 256
 services:
   core:
@@ -44,5 +44,5 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
-    stop_grace_period: 15s
+    stop_grace_period: 45s
     pids_limit: 256

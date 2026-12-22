@@ -67,7 +67,7 @@ func (s *Service) CreateApp(ctx context.Context, token, name, slug string, idem 
 				return err
 			}
 		}
-		if err := t.ProvisionApp(a, k, s.ManagementClient(a), audit("", o.ID, "app.create", a.ID)); err != nil {
+		if err := t.ProvisionApp(a, k, s.ManagementClient(a), audit(s, "", o.ID, "app.create", a.ID)); err != nil {
 			return err
 		}
 		if key != "" {

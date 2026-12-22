@@ -284,7 +284,15 @@ func (w Worker) processMessage(ctx context.Context, m domain.Message) {
 			if limit := time.Now().Add(10 * time.Second); limit.Before(until) {
 				until = limit
 			}
-			sendCtx, cancel := context.WithDeadline(ctx, until)
+			// Admission stops immediately. Finish an already admitted provider
+			// call within its original deadline, then persist its outcome.
+			if deadline, ok := ctx.Deadline(); ok && deadline.Before(until) {
+				until = deadline
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			sendCtx, cancel := context.WithDeadline(context.WithoutCancel(ctx), until)
 			err = sender.Send(sendCtx, m)
 			cancel()
 		}

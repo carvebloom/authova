@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, memo } from 'react'
 import { Link } from 'react-router-dom'
 import { directory, reports, type Row, type Report } from '../../api/dashboard'
 import { useAsync } from '../../shared/hooks/useAsync'
@@ -6,8 +6,19 @@ import { Button } from '../../shared/components/Button'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { Loading } from '../../shared/components/States'
 import { auditActionLabel } from '../audit/auditLabels'
+import { summarize } from './dashboardSummary'
+import { Metrics } from './Metrics'
 import { DashboardTrend } from './DashboardTrend'
 
+const eventTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+})
 const reportingDay = () => Math.floor((Date.now() + 8 * 3600000) / 86400000)
 export function Dashboard() {
   const [id, select] = useState('')
@@ -41,7 +52,7 @@ export function Dashboard() {
   )
   const rows = data.data?.rows ?? []
   return (
-    <section className="ops">
+    <section className="ops dashboard">
       <div className="page-head">
         <div>
           <h1>数据概览</h1>
@@ -123,42 +134,17 @@ export function Dashboard() {
     </section>
   )
 }
-function Summary({ rows, complete }: { rows: Row[]; complete: boolean }) {
+const Summary = memo(function Summary({ rows, complete }: { rows: Row[]; complete: boolean }) {
   const sum = (f: (r: Report) => number) => rows.reduce((n, x) => n + f(x.report), 0)
-  const series = rows[0]!.report.days.map((d, i) => ({
-    date: d.date,
-    new: sum((r) => r.days[i]!.new),
-    active: sum((r) => r.days[i]!.active),
-    logins: sum((r) => r.days[i]!.logins),
-    failed: sum((r) => r.days[i]!.failed),
-    verified: sum((r) => r.days[i]!.verified),
-  }))
+  const { series, recent, ranked } = summarize(rows)
   const verified = series.reduce((n, d) => n + d.verified, 0)
   const attempts = verified + series.reduce((n, d) => n + d.failed, 0)
   const today = series[series.length - 1]!
   const active = sum((r) => r.active)
   const rate = active ? ((100 * sum((r) => r.mfa)) / active).toFixed(1) + '%' : '—'
-  const recent = rows
-    .flatMap(({ app, report }) => report.recent.map((line) => ({ app, line })))
-    .sort((a, b) => b.line.slice(0, 16).localeCompare(a.line.slice(0, 16)))
-    .slice(0, 6)
   return (
     <>
-      <div className="ops-metrics">
-        {[
-          ['累计账号', sum((r) => r.total)],
-          ['今日新增', today.new],
-          ['今日登录用户', today.active],
-          ['有效会话', sum((r) => r.sessions)],
-          ['禁用账号', sum((r) => r.disabled)],
-          ['待复核', sum((r) => r.appeals)],
-        ].map(([label, n]) => (
-          <div key={label} className="panel">
-            <span>{label}</span>
-            <strong>{n}</strong>
-          </div>
-        ))}
-      </div>
+      <Metrics rows={rows} today={today} previous={series.at(-2)!} complete={complete} />
       <div className="ops-grid">
         <DashboardTrend series={series} complete={complete} />
         <section className="panel">
@@ -175,8 +161,19 @@ function Summary({ rows, complete }: { rows: Row[]; complete: boolean }) {
             ['近 30 天登录用户', sum((r) => r.mau)],
           ].map(([k, n]) => (
             <div className="ops-line" key={k}>
-              <span>{k}</span>
-              <strong>{n}</strong>
+              <span>
+                {k === '人工风险标记' && complete && rows.length === 1 ? (
+                  <Link
+                    className="table-link"
+                    to={'/apps/' + rows[0]!.app.id + '/users?status=risk'}
+                  >
+                    {k} →
+                  </Link>
+                ) : (
+                  k
+                )}
+              </span>
+              <strong>{typeof n === 'number' ? n.toLocaleString('zh-CN') : n}</strong>
             </div>
           ))}
           <h3>注册渠道</h3>
@@ -190,32 +187,29 @@ function Summary({ rows, complete }: { rows: Row[]; complete: boolean }) {
             )}
           </div>
         </section>
-        <AppRanking rows={rows} />
+        <AppRanking ranked={ranked} />
         <section className="panel">
           <h2 className="section-title">最近动态</h2>
           {!recent.length && <p>本周期暂无记录</p>}
-          {recent.map(({ app, line }, i) => (
+          {recent.map(({ app, event }, i) => (
             <div className="ops-line" key={i}>
               <span>
-                {auditActionLabel(line.slice(17)) ?? line.slice(17)} · {app.name}
+                {auditActionLabel(event.action) ?? event.action} · {app.name}
               </span>
-              <small>{line.slice(5, 16)}</small>
+              <time dateTime={new Date(event.created_at * 1000).toISOString()}>
+                {eventTime.format(event.created_at * 1000)}
+              </time>
             </div>
           ))}
         </section>
       </div>
     </>
   )
-}
+})
 const pageSize = 10
-function AppRanking({ rows }: { rows: Row[] }) {
+function AppRanking({ ranked }: { ranked: ReturnType<typeof summarize>['ranked'] }) {
   const [page, setPage] = useState(0)
-  const ranked = useMemo(
-    () =>
-      rows.map((row) => ({ ...row, added: growth(row.report) })).sort((a, b) => b.added - a.added),
-    [rows],
-  )
-  const lastPage = Math.ceil(rows.length / pageSize) - 1
+  const lastPage = Math.ceil(ranked.length / pageSize) - 1
   const current = Math.min(page, lastPage)
   const start = current * pageSize
   return (
@@ -227,7 +221,14 @@ function AppRanking({ rows }: { rows: Row[] }) {
             {app.name}
           </Link>
           <span>
-            新增 {added} · 今登录 {r.dau} · 待复核 {r.appeals}
+            新增 {added.toLocaleString('zh-CN')} · 今登录 {r.dau.toLocaleString('zh-CN')} ·{' '}
+            <Link
+              className="table-link"
+              aria-label={`待复核 ${r.appeals} · ${app.name}`}
+              to={'/apps/' + app.id + '/users?status=appeal'}
+            >
+              待复核 {r.appeals}
+            </Link>
           </span>
         </div>
       ))}
@@ -246,7 +247,4 @@ function AppRanking({ rows }: { rows: Row[] }) {
       )}
     </section>
   )
-}
-function growth(r: Report) {
-  return r.days.reduce((n, d) => n + d.new, 0)
 }

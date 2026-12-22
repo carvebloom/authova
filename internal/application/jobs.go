@@ -91,7 +91,7 @@ type jobReader interface {
 	WorkList(ports.WorkFilter) ([]ports.Work, error)
 }
 
-func saveJob(t jobWriter, app, actor, action, reason string, w *job) error {
+func saveJob(source clock, t jobWriter, app, actor, action, reason string, w *job) error {
 	w.Revision++
 	data, err := json.Marshal(w)
 	if err != nil {
@@ -101,7 +101,7 @@ func saveJob(t jobWriter, app, actor, action, reason string, w *job) error {
 	if err != nil || action == "" {
 		return err
 	}
-	return t.Audit(audit(app, actor, "work."+action, w.ID, reason))
+	return t.Audit(audit(source, app, actor, "work."+action, w.ID, reason))
 }
 func (s AccountsService) Jobs(t jobReader, a domain.Operator, cursor string) (JobPage, error) {
 	page := JobPage{Items: []JobInfo{}, Viewer: a.ID, Owner: a.Role == "owner"}
@@ -175,7 +175,7 @@ func (s AccountsService) ChangeJob(t decisionTx, a domain.Operator, app string, 
 		w.From = DayStart(now).AddDate(0, 0, 1-c.Days).Unix()
 		w.To = now.Unix() + 1
 		w.LastTime = w.From
-		err := saveJob(t, app, a.ID, string(c.Action), c.Reason, &w)
+		err := saveJob(s.deps, t, app, a.ID, string(c.Action), c.Reason, &w)
 		return w.JobInfo, err
 	}
 	if !canonicalID(c.ID) {
@@ -213,7 +213,7 @@ func (s AccountsService) ChangeJob(t decisionTx, a domain.Operator, app string, 
 		}
 	}
 	w.State = next
-	e = saveJob(t, app, a.ID, string(c.Action), c.Reason, &w)
+	e = saveJob(s.deps, t, app, a.ID, string(c.Action), c.Reason, &w)
 	return w.JobInfo, e
 }
 

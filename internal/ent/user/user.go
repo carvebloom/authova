@@ -21,6 +21,8 @@ const (
 	FieldCreatedAt = "created_at"
 	// FieldPayload holds the string denoting the payload field in the database.
 	FieldPayload = "payload"
+	// FieldDirectoryPayload holds the string denoting the directory_payload field in the database.
+	FieldDirectoryPayload = "directory_payload"
 	// FieldMfa holds the string denoting the mfa field in the database.
 	FieldMfa = "mfa"
 	// FieldRisk holds the string denoting the risk field in the database.
@@ -43,6 +45,7 @@ var Columns = []string{
 	FieldSessionEpoch,
 	FieldCreatedAt,
 	FieldPayload,
+	FieldDirectoryPayload,
 	FieldMfa,
 	FieldRisk,
 	FieldAppeal,

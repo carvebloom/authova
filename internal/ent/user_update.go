@@ -103,6 +103,18 @@ func (_u *UserUpdate) SetPayload(v []byte) *UserUpdate {
 	return _u
 }
 
+// SetDirectoryPayload sets the "directory_payload" field.
+func (_u *UserUpdate) SetDirectoryPayload(v []byte) *UserUpdate {
+	_u.mutation.SetDirectoryPayload(v)
+	return _u
+}
+
+// ClearDirectoryPayload clears the value of the "directory_payload" field.
+func (_u *UserUpdate) ClearDirectoryPayload() *UserUpdate {
+	_u.mutation.ClearDirectoryPayload()
+	return _u
+}
+
 // SetMfa sets the "mfa" field.
 func (_u *UserUpdate) SetMfa(v int8) *UserUpdate {
 	_u.mutation.ResetMfa()
@@ -288,6 +300,12 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Payload(); ok {
 		_spec.SetField(user.FieldPayload, field.TypeBytes, value)
 	}
+	if value, ok := _u.mutation.DirectoryPayload(); ok {
+		_spec.SetField(user.FieldDirectoryPayload, field.TypeBytes, value)
+	}
+	if _u.mutation.DirectoryPayloadCleared() {
+		_spec.ClearField(user.FieldDirectoryPayload, field.TypeBytes)
+	}
 	if value, ok := _u.mutation.Mfa(); ok {
 		_spec.SetField(user.FieldMfa, field.TypeInt8, value)
 	}
@@ -411,6 +429,18 @@ func (_u *UserUpdateOne) AddCreatedAt(v int64) *UserUpdateOne {
 // SetPayload sets the "payload" field.
 func (_u *UserUpdateOne) SetPayload(v []byte) *UserUpdateOne {
 	_u.mutation.SetPayload(v)
+	return _u
+}
+
+// SetDirectoryPayload sets the "directory_payload" field.
+func (_u *UserUpdateOne) SetDirectoryPayload(v []byte) *UserUpdateOne {
+	_u.mutation.SetDirectoryPayload(v)
+	return _u
+}
+
+// ClearDirectoryPayload clears the value of the "directory_payload" field.
+func (_u *UserUpdateOne) ClearDirectoryPayload() *UserUpdateOne {
+	_u.mutation.ClearDirectoryPayload()
 	return _u
 }
 
@@ -628,6 +658,12 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.Payload(); ok {
 		_spec.SetField(user.FieldPayload, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.DirectoryPayload(); ok {
+		_spec.SetField(user.FieldDirectoryPayload, field.TypeBytes, value)
+	}
+	if _u.mutation.DirectoryPayloadCleared() {
+		_spec.ClearField(user.FieldDirectoryPayload, field.TypeBytes)
 	}
 	if value, ok := _u.mutation.Mfa(); ok {
 		_spec.SetField(user.FieldMfa, field.TypeInt8, value)

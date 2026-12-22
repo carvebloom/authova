@@ -121,7 +121,13 @@ func TestGuardedMigrationApprovesOnlyExactSourceBeforeWrites(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer db.Close()
-			err = (&Store{db: db, dialect: "mysql"}).MigrateFrom(context.Background(), 6, tc.target)
+			store := &Store{db: db, dialect: "mysql"}
+			if tc.target == 7 {
+				// Replay the pinned historical admission against its original target.
+				err = store.migrate(context.Background(), 6, 7)
+			} else {
+				err = store.MigrateFrom(context.Background(), 6, tc.target)
+			}
 			if f.lock || f.reads != len(f.want) {
 				t.Fatalf("query count or lock state wrong: read %d of %d, locked %t", f.reads, len(f.want), f.lock)
 			}

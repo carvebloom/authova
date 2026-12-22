@@ -137,7 +137,7 @@ func (s *Service) GrantAdmin(t adminChangeTx, actor domain.Operator, app, userID
 	if e = t.SetAdminRole(userID, role); e != nil {
 		return e
 	}
-	return t.Audit(audit(app, actor.ID, "admin.grant", userID, reasons...))
+	return t.Audit(audit(s, app, actor.ID, "admin.grant", userID, reasons...))
 }
 
 func (s *Service) ManagementClientID(ctx context.Context, a domain.App) (string, error) {

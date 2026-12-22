@@ -54,7 +54,7 @@ func (m *managementService) UpdateAuthenticationPolicy(ctx context.Context, in *
 		if err = tx.UpdateAppConfig(app); err != nil {
 			return nil, err
 		}
-		if err = tx.Audit(event(c.scope.ID(), actor.ID, "app.authentication_policy_update", app.ID, b.GetReason())); err != nil {
+		if err = tx.Audit(m.server.Service.AuditEvent(c.scope.ID(), actor.ID, "app.authentication_policy_update", app.ID, b.GetReason())); err != nil {
 			return nil, err
 		}
 		return m.server.authenticationConfig(app), nil
@@ -98,7 +98,7 @@ func (m *managementService) UpdateResourcePolicy(ctx context.Context, in *v1.Upd
 		if err = tx.UpdateAppConfig(app); err != nil {
 			return nil, err
 		}
-		if err = tx.Audit(event(c.scope.ID(), actor.ID, "app.resource_policy_update", app.ID, b.GetReason())); err != nil {
+		if err = tx.Audit(m.server.Service.AuditEvent(c.scope.ID(), actor.ID, "app.resource_policy_update", app.ID, b.GetReason())); err != nil {
 			return nil, err
 		}
 		return m.server.resourceConfig(app), nil
@@ -122,7 +122,7 @@ func (m *managementService) EnableUser(ctx context.Context, in *v1.EnableUserReq
 			return nil, e
 		}
 		user, err := m.server.Service.Accounts().EnableUser(tx, actor.ID, c.scope.ID(), in.GetUserId(), b.GetSessionEpoch(), b.GetReason())
-		maskUser(&user)
+		application.MaskUser(&user)
 		return user, err
 	})
 }

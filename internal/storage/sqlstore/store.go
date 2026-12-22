@@ -135,13 +135,8 @@ func (s *Store) CheckRuntime(ctx context.Context) error {
 		return e
 	}
 
-	var version int
-	var dirty int
-	if e := s.db.QueryRowContext(ctx, "SELECT version,dirty FROM authova_schema WHERE singleton=1").Scan(&version, &dirty); e != nil {
-		return e
-	}
-	if version != schemaVersion || dirty != 0 {
-		return fmt.Errorf("database schema requires a clean version %d migration", schemaVersion)
+	if err := s.CheckSchemaVersion(ctx); err != nil {
+		return err
 	}
 	names, e := migrationcatalog.Names(s.dialect)
 	if e != nil {
@@ -181,7 +176,19 @@ func safeMySQLGrant(grant string) bool {
 	}
 	return true
 }
-func (s *Store) transaction(ctx context.Context, app string, write bool, fn func(*tx) error) (err error) {
+
+type directoryLock uint8
+
+const (
+	exclusiveDirectory directoryLock = iota
+	sharedDirectory
+)
+
+func (s *Store) transaction(ctx context.Context, app string, write bool, fn func(*tx) error) error {
+	return s.runTransaction(ctx, app, write, exclusiveDirectory, fn)
+}
+
+func (s *Store) runTransaction(ctx context.Context, app string, write bool, lock directoryLock, fn func(*tx) error) (err error) {
 	started := time.Now()
 	ctx, span := observability.Start(ctx, "db.transaction", attribute.String("db.system.name", s.dialect), attribute.Bool("db.transaction.write", write))
 	defer func() {
@@ -210,7 +217,7 @@ func (s *Store) transaction(ctx context.Context, app string, write bool, fn func
 
 	u := &tx{store: s, sql: t, ctx: ctx, app: app, write: write}
 	if write && app != "" {
-		if e = u.lockOrganization(); e != nil {
+		if e = u.lockOrganization(lock); e != nil {
 			return e
 		}
 	}
@@ -226,6 +233,22 @@ func (s *Store) transaction(ctx context.Context, app string, write bool, fn func
 	return nil
 }
 func (s *Store) App(ctx context.Context, scope domain.Scope, write bool, fn func(ports.AppTx) error) error {
+	return s.appTransaction(ctx, scope, write, exclusiveDirectory, fn)
+}
+
+// ReportBatch keeps policy stable through the checkpoint without excluding
+// unrelated exchanges. A narrow wrapper prevents widening to AppTx by assertion.
+func (s *Store) ReportBatch(ctx context.Context, scope domain.Scope, fn func(ports.ReportWorkerTx) error) error {
+	return s.appTransaction(ctx, scope, true, sharedDirectory, func(t ports.AppTx) error {
+		return fn(struct{ ports.ReportWorkerTx }{t})
+	})
+}
+
+func (s *Store) TokenExchange(ctx context.Context, scope domain.Scope, fn func(ports.AppTx) error) error {
+	return s.appTransaction(ctx, scope, true, sharedDirectory, fn)
+}
+
+func (s *Store) appTransaction(ctx context.Context, scope domain.Scope, write bool, lock directoryLock, fn func(ports.AppTx) error) error {
 	if scope.ID() == "" {
 		return domain.ErrForbidden
 	}
@@ -236,9 +259,13 @@ func (s *Store) App(ctx context.Context, scope domain.Scope, write bool, fn func
 		}
 		defer release()
 	}
-	return s.transaction(ctx, scope.ID(), write, func(t *tx) error { return fn(t) })
+	return s.runTransaction(ctx, scope.ID(), write, lock, func(t *tx) error { return fn(t) })
 }
 func (s *Store) Platform(ctx context.Context, write bool, fn func(ports.PlatformTx) error) error {
+	return s.platformTransaction(ctx, write, func(t *platformTx) error { return fn(t) })
+}
+
+func (s *Store) platformTransaction(ctx context.Context, write bool, fn func(*platformTx) error) error {
 	if s.Admission != nil {
 		release, err := s.Admission.Acquire(ctx, "", resource.Database)
 		if err != nil {
@@ -269,6 +296,7 @@ func (s *Store) RouteApp(ctx context.Context, key string) (domain.App, error) {
 }
 
 type tx struct {
+	org   string
 	store *Store
 	sql   *sql.Tx
 	ctx   context.Context
@@ -334,4 +362,24 @@ func boolInt(v bool) int {
 		return 1
 	}
 	return 0
+}
+
+// CheckSchemaVersion is the cheap runtime gate. Startup additionally verifies
+// the full migration history and runtime grants in CheckRuntime.
+func (s *Store) CheckSchemaVersion(ctx context.Context) error {
+	var version int
+	var dirty int
+	if e := s.db.QueryRowContext(ctx, "SELECT version,dirty FROM authova_schema WHERE singleton=1").Scan(&version, &dirty); e != nil {
+		return e
+	}
+	if version != schemaVersion || dirty != 0 {
+		return fmt.Errorf("database schema requires a clean version %d migration", schemaVersion)
+	}
+	return nil
+}
+
+func (s *Store) ConnectionLimit(ctx context.Context) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, "SELECT @@GLOBAL.max_connections").Scan(&n)
+	return n, err
 }

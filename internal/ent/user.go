@@ -26,6 +26,8 @@ type User struct {
 	CreatedAt int64 `json:"created_at,omitempty"`
 	// Payload holds the value of the "payload" field.
 	Payload []byte `json:"payload,omitempty"`
+	// DirectoryPayload holds the value of the "directory_payload" field.
+	DirectoryPayload []byte `json:"directory_payload,omitempty"`
 	// Mfa holds the value of the "mfa" field.
 	Mfa int8 `json:"mfa,omitempty"`
 	// Risk holds the value of the "risk" field.
@@ -44,7 +46,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case user.FieldPayload:
+		case user.FieldPayload, user.FieldDirectoryPayload:
 			values[i] = new([]byte)
 		case user.FieldSessionEpoch, user.FieldCreatedAt, user.FieldMfa, user.FieldRisk, user.FieldAppeal, user.FieldBanUntil, user.FieldLastLogin:
 			values[i] = new(sql.NullInt64)
@@ -100,6 +102,12 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field payload", values[i])
 			} else if value != nil {
 				_m.Payload = *value
+			}
+		case user.FieldDirectoryPayload:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field directory_payload", values[i])
+			} else if value != nil {
+				_m.DirectoryPayload = *value
 			}
 		case user.FieldMfa:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -181,6 +189,9 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("payload=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Payload))
+	builder.WriteString(", ")
+	builder.WriteString("directory_payload=")
+	builder.WriteString(fmt.Sprintf("%v", _m.DirectoryPayload))
 	builder.WriteString(", ")
 	builder.WriteString("mfa=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Mfa))

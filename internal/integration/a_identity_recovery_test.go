@@ -48,6 +48,7 @@ func TestIdentityRecoveryLifecycle(t *testing.T) {
 			}); e != nil {
 				t.Fatal(e)
 			}
+			checkRecoveryPages(t, f)
 			stopped := *f.service
 			stopped.Store = recoveryStopStore{Store: f.store, target: f.scope1.ID()}
 			if _, e := stopped.Recovery().QuarantineRecoveredIdentities(ctx, "inject interrupted user page"); !errors.Is(e, domain.ErrUnavailable) {
@@ -69,7 +70,7 @@ func TestIdentityRecoveryLifecycle(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			if report.Apps < 2 || report.Users < 2 || report.Clients < 1 || report.Sessions < 1 || report.Families < 1 || report.Flows < 1 {
+			if report.Apps < 2 || report.Users < ports.MaxRecoveryPage+2 || report.Clients < ports.MaxRecoveryPage+1 || report.Sessions < 1 || report.Families < 1 || report.Flows < 1 {
 				t.Fatalf("incomplete quarantine counts: %+v", report)
 			}
 			if _, e = f.service.Platform().Operator(ctx, f.operatorToken, false); e == nil {
@@ -216,4 +217,47 @@ func (s recoveryStopStore) App(ctx context.Context, scope domain.Scope, write bo
 
 type recoveryStopTx struct{ ports.AppTx }
 
-func (recoveryStopTx) Users(string, int) ([]domain.User, error) { return nil, domain.ErrUnavailable }
+func (recoveryStopTx) RecoveryUsers(string, int) ([]domain.User, error) {
+	return nil, domain.ErrUnavailable
+}
+
+// Exercise a real second page for each entity type. Ordinary listing must
+// stay lock-free, and recovery cannot acquire locks through a read callback.
+func checkRecoveryPages(t *testing.T, f *fixture) {
+	t.Helper()
+	ctx := t.Context()
+	err := f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
+		if _, err := tx.RecoveryUsers("", 1); !errors.Is(err, domain.ErrForbidden) {
+			return errors.New("read transaction accepted recovery users")
+		}
+		if _, err := tx.RecoveryClients("", 1); !errors.Is(err, domain.ErrForbidden) {
+			return errors.New("read transaction accepted recovery clients")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error {
+		if _, err := tx.RecoveryUsers("", ports.MaxRecoveryPage+1); !errors.Is(err, domain.ErrInvalid) {
+			return errors.New("unbounded recovery users")
+		}
+		if _, err := tx.RecoveryClients("", 0); !errors.Is(err, domain.ErrInvalid) {
+			return errors.New("unbounded recovery clients")
+		}
+		for range ports.MaxRecoveryPage {
+			u := domain.User{ID: application.ID(), AppID: f.scope1.ID(), Status: "active", Epoch: 1, CreatedAt: time.Now(), DisplayName: "Recovery sample"}
+			if err := tx.CreateUser(u, "", ""); err != nil {
+				return err
+			}
+			c := domain.Client{ID: application.ID(), AppID: f.scope1.ID(), ClientID: "avc_" + strings.ReplaceAll(application.ID(), "-", "")[:26], Status: "active", Kind: f.client.Kind, Name: "Recovery sample", Version: 1, CreatedAt: time.Now()}
+			if err := tx.PutClient(c); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

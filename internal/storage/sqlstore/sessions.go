@@ -70,7 +70,13 @@ func (t *tx) PutSession(s domain.Session) error {
 	if e != nil {
 		return e
 	}
-	q := t.entities().Session.Create().SetAppID(t.app).SetID(s.ID).SetUserID(s.UserID).SetHandleDigest(s.HandleDigest).SetStatus(s.Status).SetSessionEpoch(s.Epoch).SetExpiresAt(s.ExpiresAt.Unix()).SetPayload(b).OnConflict(t.conflictColumns([]string{"app_id", "id"}, []string{"status", "session_epoch", "expires_at", "payload"})...)
+	q := t.entities().Session.Create().SetAppID(t.app).SetID(s.ID).
+		SetUserID(s.UserID).SetHandleDigest(s.HandleDigest).
+		SetStatus(s.Status).
+		SetSessionEpoch(s.Epoch).
+		SetExpiresAt(s.ExpiresAt.Unix()).
+		SetPayload(b).
+		OnConflict(t.conflictColumns([]string{"app_id", "id"}, []string{"status", "session_epoch", "expires_at", "payload"})...)
 	return t.typedUpsert(func() error { return q.Exec(t.ctx) }, func() (bool, error) {
 		return t.entities().Session.Query().Where(session.AppIDEQ(t.app), session.IDEQ(s.ID)).Exist(t.ctx)
 	})
@@ -97,7 +103,8 @@ func (t *tx) DeviceSessions(userID, before string, limit int) ([]domain.Session,
 }
 
 func (t *tx) ActiveForUser(userID string, epoch, at int64) (int, error) {
-	n, err := t.entities().Session.Query().Where(session.AppIDEQ(t.app), session.UserIDEQ(userID), session.SessionEpochEQ(epoch), session.StatusEQ("active"), session.ExpiresAtGT(at)).Count(t.ctx)
+	n, err := t.entities().Session.Query().
+		Where(session.AppIDEQ(t.app), session.UserIDEQ(userID), session.SessionEpochEQ(epoch), session.StatusEQ("active"), session.ExpiresAtGT(at)).Count(t.ctx)
 	return n, classify(err)
 }
 
@@ -107,7 +114,9 @@ func (t *tx) ApplySessionLimit(userID string, epoch, at int64, p domain.SessionP
 	if !t.write || !p.Valid() || p.Limit == 0 {
 		return 0, domain.ErrInvalid
 	}
-	ids, err := t.entities().Session.Query().Where(session.AppIDEQ(t.app), session.UserIDEQ(userID), session.SessionEpochEQ(epoch), session.StatusEQ("active"), session.ExpiresAtGT(at)).Order(ent.Desc(session.FieldID)).Limit(p.Limit).ForUpdate().IDs(t.ctx)
+	ids, err := t.entities().Session.Query().
+		Where(session.AppIDEQ(t.app), session.UserIDEQ(userID), session.SessionEpochEQ(epoch), session.StatusEQ("active"), session.ExpiresAtGT(at)).
+		Order(ent.Desc(session.FieldID)).Limit(p.Limit).ForUpdate().IDs(t.ctx)
 	if err != nil {
 		return 0, classify(err)
 	}
@@ -117,6 +126,9 @@ func (t *tx) ApplySessionLimit(userID string, epoch, at int64, p domain.SessionP
 	if p.Overflow == "reject" {
 		return 0, domain.ErrForbidden
 	}
-	n, err := t.entities().Session.Update().Where(session.AppIDEQ(t.app), session.UserIDEQ(userID), session.SessionEpochEQ(epoch), session.StatusEQ("active"), session.ExpiresAtGT(at), session.IDLTE(ids[len(ids)-1])).SetStatus("revoked").Save(t.ctx)
+	n, err := t.entities().Session.Update().
+		Where(session.AppIDEQ(t.app), session.UserIDEQ(userID), session.SessionEpochEQ(epoch), session.StatusEQ("active"), session.ExpiresAtGT(at), session.IDLTE(ids[len(ids)-1])).
+		SetStatus("revoked").
+		Save(t.ctx)
 	return n, classify(err)
 }

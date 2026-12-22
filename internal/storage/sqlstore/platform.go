@@ -216,7 +216,12 @@ func (p *platformTx) ManagementSession(digest string) (domain.ManagementSession,
 	if e != nil {
 		return out, classify(e)
 	}
-	if e = p.open("management-session", row.Payload, &out); e != nil {
+	return p.decodeManagementSession(row)
+}
+
+func (p *platformTx) decodeManagementSession(row *ent.ManagementSession) (domain.ManagementSession, error) {
+	var out domain.ManagementSession
+	if e := p.open("management-session", row.Payload, &out); e != nil {
 		return out, e
 	}
 	if out.Digest != row.ID || out.OperatorID != row.OperatorID || out.Expires != row.ExpiresAt || (row.Revoked != 0 && row.Revoked != 1) {

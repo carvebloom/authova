@@ -140,7 +140,11 @@ function ReasonForm({
   return (
     <Dialog open={open} title={title} onClose={onClose} dismissible={!busy && !locked}>
       <form className="form" onSubmit={handleSubmit} noValidate aria-label={title}>
-        {summary}
+        {summary && (
+          <fieldset className="operation-fields" disabled={busy || locked}>
+            {summary}
+          </fieldset>
+        )}
         {description ? <p className="dialog-desc">{description}</p> : null}
         {unknown ? (
           <OutcomeUnknownNotice

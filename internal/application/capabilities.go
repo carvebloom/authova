@@ -8,9 +8,8 @@ import (
 // Use-case capabilities are views of the caller's existing App transaction.
 // They never open another connection or change lock ownership.
 type ownerGuard interface {
-	Organization() (domain.Organization, error)
-	OrganizationMember(string) (domain.OrganizationMember, error)
-	OrganizationOwnerCount() (int, error)
+	ViewOrganization(string) ports.OrganizationView
+	UserMemberships(string) ([]domain.OrganizationMember, error)
 }
 
 type userChange interface {
@@ -164,12 +163,11 @@ type recoveryCodeTx interface {
 }
 
 type orgProofReader interface {
+	ViewOrganization(string) ports.OrganizationView
+	HasOrganizations() (bool, error)
 	AgentByClient(string) (domain.Agent, error)
 	App() (domain.App, error)
 	Client(string) (domain.Client, error)
-	Organization() (domain.Organization, error)
-	OrganizationAdmission(string, string) (domain.OrganizationClientAdmission, error)
-	OrganizationMember(string) (domain.OrganizationMember, error)
 	User(string, bool) (domain.User, error)
 }
 
@@ -194,6 +192,7 @@ type membershipTx interface {
 }
 
 type admissionTx interface {
+	User(string, bool) (domain.User, error)
 	Audit(domain.Audit) error
 	Client(string) (domain.Client, error)
 	OrganizationAdmission(string, string) (domain.OrganizationClientAdmission, error)

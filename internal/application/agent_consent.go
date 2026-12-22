@@ -106,7 +106,7 @@ func (s AgentsService) CompleteAgentConsent(t agentConsentTx, scope domain.Scope
 	if e != nil {
 		return e
 	}
-	return t.Audit(agentGrantAudit(g, f.UserID, "agent.grant.consent", "explicit_browser_consent"))
+	return t.Audit(agentGrantAudit(s.deps, g, f.UserID, "agent.grant.consent", "explicit_browser_consent"))
 }
 
 // AgentIssuance bounds every new access/refresh issuance by a current grant.

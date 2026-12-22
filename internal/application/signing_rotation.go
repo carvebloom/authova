@@ -49,7 +49,7 @@ func (s SigningService) RotateKey(t signingTx, actor, app string, k domain.Signi
 	if e = t.UpdateAppConfig(a); e != nil {
 		return e
 	}
-	return t.Audit(audit(app, actor, "key.rotate", k.ID, reasons...))
+	return t.Audit(audit(s.clock, app, actor, "key.rotate", k.ID, reasons...))
 }
 
 // RevokeSigningKey changes the verification generation in the same transaction.
@@ -112,7 +112,7 @@ func (s SigningService) RevokeSigningKey(t signingTx, actor, app, id string, ver
 	if e = t.UpdateAppConfig(a); e != nil {
 		return "", 0, e
 	}
-	if e = t.Audit(audit(app, actor, "key.revoke", id, reason)); e != nil {
+	if e = t.Audit(audit(s.clock, app, actor, "key.revoke", id, reason)); e != nil {
 		return "", 0, e
 	}
 	return newID, a.Version, nil

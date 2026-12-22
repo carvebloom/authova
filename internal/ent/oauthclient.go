@@ -20,6 +20,8 @@ type OAuthClient struct {
 	AppID string `json:"app_id,omitempty"`
 	// ClientID holds the value of the "client_id" field.
 	ClientID string `json:"client_id,omitempty"`
+	// OrganizationID holds the value of the "organization_id" field.
+	OrganizationID string `json:"organization_id,omitempty"`
 	// Status holds the value of the "status" field.
 	Status string `json:"status,omitempty"`
 	// Payload holds the value of the "payload" field.
@@ -40,7 +42,7 @@ func (*OAuthClient) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case oauthclient.FieldIntrospectionCount:
 			values[i] = new(sql.NullInt64)
-		case oauthclient.FieldID, oauthclient.FieldAppID, oauthclient.FieldClientID, oauthclient.FieldStatus, oauthclient.FieldKind:
+		case oauthclient.FieldID, oauthclient.FieldAppID, oauthclient.FieldClientID, oauthclient.FieldOrganizationID, oauthclient.FieldStatus, oauthclient.FieldKind:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -74,6 +76,12 @@ func (_m *OAuthClient) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field client_id", values[i])
 			} else if value.Valid {
 				_m.ClientID = value.String
+			}
+		case oauthclient.FieldOrganizationID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field organization_id", values[i])
+			} else if value.Valid {
+				_m.OrganizationID = value.String
 			}
 		case oauthclient.FieldStatus:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -140,6 +148,9 @@ func (_m *OAuthClient) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("client_id=")
 	builder.WriteString(_m.ClientID)
+	builder.WriteString(", ")
+	builder.WriteString("organization_id=")
+	builder.WriteString(_m.OrganizationID)
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(_m.Status)

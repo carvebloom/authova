@@ -87,6 +87,11 @@ func Payload(v []byte) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldPayload, v))
 }
 
+// DirectoryPayload applies equality check predicate on the "directory_payload" field. It's identical to DirectoryPayloadEQ.
+func DirectoryPayload(v []byte) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldDirectoryPayload, v))
+}
+
 // Mfa applies equality check predicate on the "mfa" field. It's identical to MfaEQ.
 func Mfa(v int8) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldMfa, v))
@@ -360,6 +365,56 @@ func PayloadLT(v []byte) predicate.User {
 // PayloadLTE applies the LTE predicate on the "payload" field.
 func PayloadLTE(v []byte) predicate.User {
 	return predicate.User(sql.FieldLTE(FieldPayload, v))
+}
+
+// DirectoryPayloadEQ applies the EQ predicate on the "directory_payload" field.
+func DirectoryPayloadEQ(v []byte) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldDirectoryPayload, v))
+}
+
+// DirectoryPayloadNEQ applies the NEQ predicate on the "directory_payload" field.
+func DirectoryPayloadNEQ(v []byte) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldDirectoryPayload, v))
+}
+
+// DirectoryPayloadIn applies the In predicate on the "directory_payload" field.
+func DirectoryPayloadIn(vs ...[]byte) predicate.User {
+	return predicate.User(sql.FieldIn(FieldDirectoryPayload, vs...))
+}
+
+// DirectoryPayloadNotIn applies the NotIn predicate on the "directory_payload" field.
+func DirectoryPayloadNotIn(vs ...[]byte) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldDirectoryPayload, vs...))
+}
+
+// DirectoryPayloadGT applies the GT predicate on the "directory_payload" field.
+func DirectoryPayloadGT(v []byte) predicate.User {
+	return predicate.User(sql.FieldGT(FieldDirectoryPayload, v))
+}
+
+// DirectoryPayloadGTE applies the GTE predicate on the "directory_payload" field.
+func DirectoryPayloadGTE(v []byte) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldDirectoryPayload, v))
+}
+
+// DirectoryPayloadLT applies the LT predicate on the "directory_payload" field.
+func DirectoryPayloadLT(v []byte) predicate.User {
+	return predicate.User(sql.FieldLT(FieldDirectoryPayload, v))
+}
+
+// DirectoryPayloadLTE applies the LTE predicate on the "directory_payload" field.
+func DirectoryPayloadLTE(v []byte) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldDirectoryPayload, v))
+}
+
+// DirectoryPayloadIsNil applies the IsNil predicate on the "directory_payload" field.
+func DirectoryPayloadIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldDirectoryPayload))
+}
+
+// DirectoryPayloadNotNil applies the NotNil predicate on the "directory_payload" field.
+func DirectoryPayloadNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldDirectoryPayload))
 }
 
 // MfaEQ applies the EQ predicate on the "mfa" field.

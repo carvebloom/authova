@@ -36,7 +36,7 @@ func (s *Store) LoadSyntheticUsers(ctx context.Context, scope domain.Scope, coun
 	for offset := int(already); offset < count; offset += 500 {
 		n := min(500, count-offset)
 		e := s.transaction(ctx, scope.ID(), true, func(t *tx) error {
-			args := make([]any, 0, n*6)
+			args := make([]any, 0, n*7)
 
 			totals := counterChanges{}
 			identifiers := make([]any, 0, n*4)
@@ -48,7 +48,11 @@ func (s *Store) LoadSyntheticUsers(ctx context.Context, scope domain.Scope, coun
 				if e != nil {
 					return e
 				}
-				args = append(args, scope.ID(), id, "active", int64(1), user.CreatedAt.Unix(), payload)
+				profile, err := t.sealDirectory(user)
+				if err != nil {
+					return err
+				}
+				args = append(args, scope.ID(), id, "active", int64(1), user.CreatedAt.Unix(), payload, profile)
 
 				for _, metric := range []string{"email", "total", "active"} {
 					totals.add(id, 0, metric, 1)
@@ -59,8 +63,8 @@ func (s *Store) LoadSyntheticUsers(ctx context.Context, scope domain.Scope, coun
 					samples = append(samples, id)
 				}
 			}
-			values := strings.TrimSuffix(strings.Repeat("(?,?,?,?,?,?),", n), ",")
-			if e := t.exec("INSERT INTO users(app_id,id,status,session_epoch,created_at,payload) VALUES "+values, args...); e != nil {
+			values := strings.TrimSuffix(strings.Repeat("(?,?,?,?,?,?,?),", n), ",")
+			if e := t.exec("INSERT INTO users(app_id,id,status,session_epoch,created_at,payload,directory_payload) VALUES "+values, args...); e != nil {
 				return e
 			}
 			values = strings.TrimSuffix(strings.Repeat("(?,?,?,?),", n), ",")

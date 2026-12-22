@@ -65,6 +65,9 @@ func (s *Service) organizationLogin(t teamSessionReader, scope domain.Scope, f d
 		}
 		proofs[i] = *proof
 	}
+	if proofs[0].OrganizationID != proofs[1].OrganizationID {
+		return empty, session, domain.ErrForbidden
+	}
 	// Both proofs come from the same App transaction. Include grant versions so
 	// revocation followed by a regrant cannot revive a stale consent screen.
 	data, err := json.Marshal(struct {

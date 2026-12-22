@@ -42,7 +42,7 @@ func (s AuthenticationService) VerifyMFA(ctx context.Context, scope domain.Scope
 		if e = t.PutFlow(f); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), u.ID, "user.mfa", u.ID))
+		return t.Audit(audit(s.deps, scope.ID(), u.ID, "user.mfa", u.ID))
 	})
 }
 func (s AuthenticationService) EnrollMFA(ctx context.Context, scope domain.Scope, flow string) (secret string, err error) {
@@ -111,7 +111,7 @@ func (s AuthenticationService) ConfirmMFA(ctx context.Context, scope domain.Scop
 		if e = t.PutFlow(f); e != nil {
 			return e
 		}
-		if e = t.Audit(audit(scope.ID(), u.ID, "user.mfa_enroll", u.ID)); e != nil {
+		if e = t.Audit(audit(s.deps, scope.ID(), u.ID, "user.mfa_enroll", u.ID)); e != nil {
 			return e
 		}
 		codes, e = s.NewRecoveryCodes(t, scope.ID(), u.ID)

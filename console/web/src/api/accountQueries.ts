@@ -83,3 +83,50 @@ export async function timeline(
   checkPage(page.items, page.next, query.cursor)
   return page
 }
+
+type ProjectPage = {
+  user: string
+  memberships: {
+    organization: string
+    name: string
+    organization_status: string
+    role: string
+    status: string
+  }[]
+  items: { organization: string; id: string; name: string; status: string; client_status: string }[]
+  next: string
+}
+
+export async function userProjects(app: string, user: string, cursor: string, signal: AbortSignal) {
+  const page = await apiFetch<ProjectPage>(endpoint(app), {
+    signal,
+    query: { view: 'projects', user, cursor },
+  })
+  checkPage(page.items, page.next, cursor)
+  if (
+    page.user !== user ||
+    !Array.isArray(page.memberships) ||
+    page.memberships.length > 64 ||
+    page.items.length > 25
+  )
+    throw Error('项目列表与账号不匹配')
+  const orgs = new Set(page.memberships.map((m) => m.organization))
+  if (
+    orgs.size !== page.memberships.length ||
+    page.memberships.some(
+      (m) => !m.organization || !m.name || !m.role || !m.status || !m.organization_status,
+    ) ||
+    page.items.some(
+      (p, i) =>
+        !orgs.has(p.organization) ||
+        !/^avc_[0-9a-f]{26}$/.test(p.id) ||
+        p.id <= (page.items[i - 1]?.id ?? cursor) ||
+        !['active', 'revoked'].includes(p.status) ||
+        !p.client_status ||
+        !p.name,
+    ) ||
+    (page.next && page.next !== page.items.at(-1)?.id)
+  )
+    throw Error('项目授权响应异常')
+  return page
+}

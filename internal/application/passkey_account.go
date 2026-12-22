@@ -52,7 +52,7 @@ func (s PasskeysService) DeletePasskey(ctx context.Context, scope domain.Scope, 
 		if e = t.PutSession(session); e != nil {
 			return e
 		}
-		if e = t.Audit(audit(scope.ID(), user.ID, "passkey.delete", id)); e != nil {
+		if e = t.Audit(audit(s.deps, scope.ID(), user.ID, "passkey.delete", id)); e != nil {
 			return e
 		}
 		return s.notifyPasskeyChange(t, scope.ID(), user, "removed")

@@ -24,5 +24,8 @@ func (RefreshToken) Annotations() []schema.Annotation {
 }
 
 func (RefreshToken) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("app_id", "family_id", "generation").Unique().StorageKey("refresh_tokens_app_id_family_id_generation_key"), index.Fields("app_id", "expires_at").StorageKey("refresh_tokens_expires_at_idx")}
+	return []ent.Index{
+		index.Fields("app_id", "family_id", "generation").Unique().StorageKey("refresh_tokens_app_id_family_id_generation_key"),
+		index.Fields("app_id", "expires_at").StorageKey("refresh_tokens_expires_at_idx"),
+	}
 }

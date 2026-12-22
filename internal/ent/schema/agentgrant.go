@@ -26,5 +26,10 @@ func (AgentGrant) Annotations() []schema.Annotation {
 }
 
 func (AgentGrant) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("app_id", "agent_id", "id").StorageKey("agent_grants_agent"), index.Fields("app_id", "expires_at", "id").StorageKey("agent_grants_expiry"), index.Fields("app_id", "installation_id", "id").StorageKey("agent_grants_installation"), index.Fields("app_id", "user_id", "id").StorageKey("agent_grants_user")}
+	return []ent.Index{
+		index.Fields("app_id", "agent_id", "id").StorageKey("agent_grants_agent"),
+		index.Fields("app_id", "expires_at", "id").StorageKey("agent_grants_expiry"),
+		index.Fields("app_id", "installation_id", "id").StorageKey("agent_grants_installation"),
+		index.Fields("app_id", "user_id", "id").StorageKey("agent_grants_user"),
+	}
 }

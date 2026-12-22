@@ -46,11 +46,7 @@ func (s *Server) loginAction(w http.ResponseWriter, r *http.Request, scope domai
 		s.loginAppeal(w, r, scope, result, page)
 		return
 	case "password":
-		kind := r.Form.Get("kind")
-		if kind == "" {
-			kind = "email"
-		}
-		value, normalErr := secure.Normalize(kind, r.Form.Get("identifier"))
+		kind, value, normalErr := application.ParseIdentifier(r.PostForm.Get("kind"), r.PostForm.Get("identifier"))
 		if normalErr != nil {
 			problem(w, r, domain.ErrUnauthenticated)
 			return
@@ -146,6 +142,9 @@ func (s *Server) validLoginPost(w http.ResponseWriter, r *http.Request, f domain
 	}
 	return true
 }
+
+// Explicit kinds remain supported by existing clients. An address can start
+// with a plus, so recognize a phone only when there is no email separator.
 func (s *Server) loginAppeal(w http.ResponseWriter, r *http.Request, scope domain.Scope, result application.LoginState, page loginPage) {
 	app, f := result.App, result.Flow
 	if !page.Policy.PasswordLoginEnabled || f.Step != domain.StepChoose {
@@ -155,7 +154,11 @@ func (s *Server) loginAppeal(w http.ResponseWriter, r *http.Request, scope domai
 	if !s.limit(w, r, "review:"+app.ID+":"+remoteIP(r), 3, time.Minute) {
 		return
 	}
-	normalized, err := secure.Normalize("email", r.PostForm.Get("email"))
+	input := r.PostForm.Get("identifier")
+	if input == "" {
+		input = r.PostForm.Get("email")
+	}
+	kind, normalized, err := application.ParseIdentifier("", input)
 	if err != nil {
 		problem(w, r, domain.ErrInvalid)
 		return
@@ -163,7 +166,7 @@ func (s *Server) loginAppeal(w http.ResponseWriter, r *http.Request, scope domai
 	if !s.limit(w, r, "password-identifier:"+s.Service.Digest(app.ID, "attempt", normalized), 10, time.Minute) {
 		return
 	}
-	if err := s.Service.Accounts().RequestReview(r.Context(), scope, r.PostForm.Get("email"), r.PostForm.Get("password"), r.PostForm.Get("reason")); err != nil {
+	if err := s.Service.Accounts().RequestReview(r.Context(), scope, kind, normalized, r.PostForm.Get("password"), r.PostForm.Get("reason")); err != nil {
 		problem(w, r, err)
 		return
 	}

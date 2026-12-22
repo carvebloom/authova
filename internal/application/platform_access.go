@@ -35,7 +35,7 @@ func (s PlatformService) Bootstrap(ctx context.Context, email, password, totp st
 		if e = t.PutOperator(o); e != nil {
 			return e
 		}
-		return t.Audit(audit("", o.ID, "platform.bootstrap", o.ID))
+		return t.Audit(audit(s.deps, "", o.ID, "platform.bootstrap", o.ID))
 	})
 }
 func (s PlatformService) LoginOperator(ctx context.Context, email, password, code string) (token string, o domain.Operator, expires time.Time, err error) {
@@ -76,7 +76,7 @@ func (s PlatformService) LoginOperator(ctx context.Context, email, password, cod
 		if e = t.PutManagementSession(domain.ManagementSession{Digest: s.vault.Digest("management-token", token), OperatorID: o.ID, Created: s.deps.Now().Unix(), Expires: expires.Unix(), MFATime: s.deps.Now().Unix()}); e != nil {
 			return e
 		}
-		return t.Audit(audit("", o.ID, "platform.login", o.ID))
+		return t.Audit(audit(s.deps, "", o.ID, "platform.login", o.ID))
 	})
 	return
 }
@@ -124,7 +124,7 @@ func (s PlatformService) LogoutOperator(ctx context.Context, token string) error
 		if e = t.PutManagementSession(m); e != nil {
 			return e
 		}
-		return t.Audit(audit("", m.OperatorID, "platform.logout", m.OperatorID))
+		return t.Audit(audit(s.deps, "", m.OperatorID, "platform.logout", m.OperatorID))
 	})
 }
 

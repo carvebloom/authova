@@ -20,30 +20,14 @@ type teamManager struct {
 }
 
 func managerProof(t orgProofReader, user, client string) (teamManager, error) {
-	var m teamManager
-	proof, err := OrganizationProof(t, user, client)
+	access, err := resolveOrganization(t, user, client)
 	if err != nil {
-		return m, err
+		return teamManager{}, err
 	}
-	if proof == nil {
-		return m, domain.ErrForbidden
+	if access == nil || (access.role != "owner" && access.role != "admin") {
+		return teamManager{}, domain.ErrForbidden
 	}
-	member, err := t.OrganizationMember(user)
-	if err != nil {
-		return m, err
-	}
-	if member.Role != "owner" && member.Role != "admin" {
-		return m, domain.ErrForbidden
-	}
-	u, err := t.User(user, false)
-	if err != nil {
-		return m, err
-	}
-	c, err := t.Client(client)
-	if err != nil {
-		return m, err
-	}
-	return teamManager{*proof, u.Epoch, c.Version}, nil
+	return teamManager{Proof: access.proof, Epoch: access.epoch, ClientVersion: access.clientVersion}, nil
 }
 
 func (s *Service) currentManager(t teamSessionReader, scope domain.Scope, handle string) (teamManager, error) {
@@ -76,6 +60,7 @@ func (s *Service) ProjectRoster(ctx context.Context, scope domain.Scope, handle,
 		if e != nil {
 			return e
 		}
+		t = t.InOrganization(m.Proof.OrganizationID)
 		c, e := t.Client(m.Proof.ClientID)
 		if e != nil {
 			return e
@@ -89,14 +74,17 @@ func (s *Service) ProjectRoster(ctx context.Context, scope domain.Scope, handle,
 			page.Next = members[19].ID
 			members = members[:20]
 		}
+		grants, err := t.ProjectAdmissions(page.ClientID, members)
+		if err != nil {
+			return err
+		}
+		byMember := make(map[string]domain.OrganizationClientAdmission, len(grants))
+		for _, g := range grants {
+			byMember[g.MemberID] = g
+		}
 		for _, member := range members {
-			r := ProjectMember{UserID: member.UserID, Name: member.DisplayName, Role: member.Role, Status: member.Status, MemberVersion: member.Version}
-			g, e := t.OrganizationAdmission(member.ID, page.ClientID)
-			if e == nil {
-				r.Access, r.GrantVersion = g.Status, g.Version
-			} else if !errors.Is(e, domain.ErrNotFound) {
-				return e
-			}
+			g := byMember[member.ID]
+			r := ProjectMember{UserID: member.UserID, Name: member.DisplayName, Role: member.Role, Status: member.Status, MemberVersion: member.Version, Access: g.Status, GrantVersion: g.Version}
 			page.Members = append(page.Members, r)
 		}
 		return nil
@@ -112,6 +100,7 @@ func (s *Service) ChangeProjectAccess(ctx context.Context, scope domain.Scope, h
 		if e != nil {
 			return e
 		}
+		t = t.InOrganization(m.Proof.OrganizationID)
 		target, e := t.OrganizationMember(user)
 		if e != nil {
 			return e
@@ -179,7 +168,7 @@ func (s *Service) InviteMember(ctx context.Context, scope domain.Scope, handle, 
 			if e = t.PutFlow(invite); e != nil {
 				return e
 			}
-			return t.Audit(audit(scope.ID(), manager.Proof.UserID, "team.invitation_cancel", client))
+			return t.Audit(audit(s, scope.ID(), manager.Proof.UserID, "team.invitation_cancel", client))
 		}
 		a, e := t.App()
 		if e != nil {
@@ -202,7 +191,7 @@ func (s *Service) InviteMember(ctx context.Context, scope domain.Scope, handle, 
 		if e = t.Enqueue(domain.Message{ID: ID(), AppID: scope.ID(), Kind: "email", Destination: email, Body: body, Created: now, Available: now, Expires: invite.Expires}); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), manager.Proof.UserID, "team.invitation_send", client))
+		return t.Audit(audit(s, scope.ID(), manager.Proof.UserID, "team.invitation_send", client))
 	})
 }
 
@@ -248,6 +237,7 @@ func (s *Service) AcceptInvitation(ctx context.Context, scope domain.Scope, flow
 		if e != nil {
 			return e
 		}
+		t = t.InOrganization(current.Proof.OrganizationID)
 		if current != sender {
 			return domain.ErrForbidden
 		}
@@ -267,6 +257,6 @@ func (s *Service) AcceptInvitation(ctx context.Context, scope domain.Scope, flow
 		if e = t.PutFlow(invite); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), user.ID, "team.invitation_accept", f.ClientID))
+		return t.Audit(audit(s, scope.ID(), user.ID, "team.invitation_accept", f.ClientID))
 	})
 }

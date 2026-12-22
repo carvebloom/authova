@@ -34,6 +34,20 @@ func (_c *OAuthClientCreate) SetClientID(v string) *OAuthClientCreate {
 	return _c
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (_c *OAuthClientCreate) SetOrganizationID(v string) *OAuthClientCreate {
+	_c.mutation.SetOrganizationID(v)
+	return _c
+}
+
+// SetNillableOrganizationID sets the "organization_id" field if the given value is not nil.
+func (_c *OAuthClientCreate) SetNillableOrganizationID(v *string) *OAuthClientCreate {
+	if v != nil {
+		_c.SetOrganizationID(*v)
+	}
+	return _c
+}
+
 // SetStatus sets the "status" field.
 func (_c *OAuthClientCreate) SetStatus(v string) *OAuthClientCreate {
 	_c.mutation.SetStatus(v)
@@ -114,6 +128,11 @@ func (_c *OAuthClientCreate) check() error {
 			return &ValidationError{Name: "client_id", err: fmt.Errorf(`ent: validator failed for field "OAuthClient.client_id": %w`, err)}
 		}
 	}
+	if v, ok := _c.mutation.OrganizationID(); ok {
+		if err := oauthclient.OrganizationIDValidator(v); err != nil {
+			return &ValidationError{Name: "organization_id", err: fmt.Errorf(`ent: validator failed for field "OAuthClient.organization_id": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "OAuthClient.status"`)}
 	}
@@ -185,6 +204,10 @@ func (_c *OAuthClientCreate) createSpec() (*OAuthClient, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ClientID(); ok {
 		_spec.SetField(oauthclient.FieldClientID, field.TypeString, value)
 		_node.ClientID = value
+	}
+	if value, ok := _c.mutation.OrganizationID(); ok {
+		_spec.SetField(oauthclient.FieldOrganizationID, field.TypeString, value)
+		_node.OrganizationID = value
 	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(oauthclient.FieldStatus, field.TypeString, value)
@@ -275,6 +298,24 @@ func (u *OAuthClientUpsert) SetClientID(v string) *OAuthClientUpsert {
 // UpdateClientID sets the "client_id" field to the value that was provided on create.
 func (u *OAuthClientUpsert) UpdateClientID() *OAuthClientUpsert {
 	u.SetExcluded(oauthclient.FieldClientID)
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *OAuthClientUpsert) SetOrganizationID(v string) *OAuthClientUpsert {
+	u.Set(oauthclient.FieldOrganizationID, v)
+	return u
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *OAuthClientUpsert) UpdateOrganizationID() *OAuthClientUpsert {
+	u.SetExcluded(oauthclient.FieldOrganizationID)
+	return u
+}
+
+// ClearOrganizationID clears the value of the "organization_id" field.
+func (u *OAuthClientUpsert) ClearOrganizationID() *OAuthClientUpsert {
+	u.SetNull(oauthclient.FieldOrganizationID)
 	return u
 }
 
@@ -405,6 +446,27 @@ func (u *OAuthClientUpsertOne) SetClientID(v string) *OAuthClientUpsertOne {
 func (u *OAuthClientUpsertOne) UpdateClientID() *OAuthClientUpsertOne {
 	return u.Update(func(s *OAuthClientUpsert) {
 		s.UpdateClientID()
+	})
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *OAuthClientUpsertOne) SetOrganizationID(v string) *OAuthClientUpsertOne {
+	return u.Update(func(s *OAuthClientUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *OAuthClientUpsertOne) UpdateOrganizationID() *OAuthClientUpsertOne {
+	return u.Update(func(s *OAuthClientUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// ClearOrganizationID clears the value of the "organization_id" field.
+func (u *OAuthClientUpsertOne) ClearOrganizationID() *OAuthClientUpsertOne {
+	return u.Update(func(s *OAuthClientUpsert) {
+		s.ClearOrganizationID()
 	})
 }
 
@@ -710,6 +772,27 @@ func (u *OAuthClientUpsertBulk) SetClientID(v string) *OAuthClientUpsertBulk {
 func (u *OAuthClientUpsertBulk) UpdateClientID() *OAuthClientUpsertBulk {
 	return u.Update(func(s *OAuthClientUpsert) {
 		s.UpdateClientID()
+	})
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *OAuthClientUpsertBulk) SetOrganizationID(v string) *OAuthClientUpsertBulk {
+	return u.Update(func(s *OAuthClientUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *OAuthClientUpsertBulk) UpdateOrganizationID() *OAuthClientUpsertBulk {
+	return u.Update(func(s *OAuthClientUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// ClearOrganizationID clears the value of the "organization_id" field.
+func (u *OAuthClientUpsertBulk) ClearOrganizationID() *OAuthClientUpsertBulk {
+	return u.Update(func(s *OAuthClientUpsert) {
+		s.ClearOrganizationID()
 	})
 }
 

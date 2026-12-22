@@ -173,7 +173,7 @@ func (s PasskeysService) FinishPasskeyLogin(ctx context.Context, scope domain.Sc
 		if e = t.PutFlow(f); e != nil {
 			return e
 		}
-		return t.Audit(audit(scope.ID(), user.ID, "user.authenticate_passkey", user.ID))
+		return t.Audit(audit(s.deps, scope.ID(), user.ID, "user.authenticate_passkey", user.ID))
 	})
 }
 

@@ -73,11 +73,11 @@ func (s AgentsService) CreateAgentInstallation(ctx context.Context, token string
 			if e = t.PutAgentGrant(g); e != nil {
 				return e
 			}
-			if e = t.Audit(agentGrantAudit(g, o.ID, "agent.grant.create", in.Reason)); e != nil {
+			if e = t.Audit(agentGrantAudit(s.deps, g, o.ID, "agent.grant.create", in.Reason)); e != nil {
 				return e
 			}
 		}
-		if e = t.Audit(audit(scope.ID(), o.ID, "agent.installation.create", out.ID, in.Reason)); e != nil {
+		if e = t.Audit(audit(s.deps, scope.ID(), o.ID, "agent.installation.create", out.ID, in.Reason)); e != nil {
 			return e
 		}
 		raw, e = json.Marshal(out)
@@ -91,9 +91,9 @@ func (s AgentsService) CreateAgentInstallation(ctx context.Context, token string
 func (s AgentsService) newAgentGrant(a domain.Agent, i domain.AgentInstallation, mode, user, session, id string) domain.AgentGrant {
 	return domain.AgentGrant{ID: id, AppID: i.AppID, AgentID: a.ID, InstallationID: i.ID, ClientID: a.ClientID, UserID: user, TenantID: i.TenantID, Mode: mode, Resource: i.Resource, Scopes: append([]string{}, i.Scopes...), Status: "active", Version: 1, CreatedAt: s.deps.Now().UTC(), Expires: min(i.Expires, s.deps.Now().Unix()+a.GrantTTL), SessionID: session}
 }
-func agentGrantAudit(g domain.AgentGrant, actor, action, reason string) domain.Audit {
+func agentGrantAudit(source clock, g domain.AgentGrant, actor, action, reason string) domain.Audit {
 	// These are identifiers and consent metadata, never tokens or proof material.
-	return audit(g.AppID, actor, action, g.ID, mustJSON(struct {
+	return audit(source, g.AppID, actor, action, g.ID, mustJSON(struct {
 		AgentID        string `json:"agent_id"`
 		InstallationID string `json:"installation_id"`
 		UserID         string `json:"user_id"`
@@ -128,7 +128,7 @@ func (s AgentsService) UpdateAgentInstallation(t installationTx, o domain.Operat
 	if e = t.PutAgentInstallation(current); e != nil {
 		return current, e
 	}
-	return current, t.Audit(audit(current.AppID, o.ID, "agent.installation.update", id, in.Reason))
+	return current, t.Audit(audit(s.deps, current.AppID, o.ID, "agent.installation.update", id, in.Reason))
 }
 func (s AgentsService) RenewAutonomousAgent(t agentRenewTx, o domain.Operator, id string, in AgentVersionedReason) (domain.AgentInstallation, error) {
 	if e := agentOwner(o); e != nil {
@@ -167,7 +167,7 @@ func (s AgentsService) RenewAutonomousAgent(t agentRenewTx, o domain.Operator, i
 			if e = t.PutAgentGrant(g); e != nil {
 				return i, e
 			}
-			if e = t.Audit(agentGrantAudit(g, o.ID, "agent.grant.revoke", in.Reason)); e != nil {
+			if e = t.Audit(agentGrantAudit(s.deps, g, o.ID, "agent.grant.revoke", in.Reason)); e != nil {
 				return i, e
 			}
 		}
@@ -181,7 +181,7 @@ func (s AgentsService) RenewAutonomousAgent(t agentRenewTx, o domain.Operator, i
 	if e = t.PutAgentGrant(g); e != nil {
 		return i, e
 	}
-	return i, t.Audit(agentGrantAudit(g, o.ID, "agent.grant.create", in.Reason))
+	return i, t.Audit(agentGrantAudit(s.deps, g, o.ID, "agent.grant.create", in.Reason))
 }
 func (s AgentsService) RevokeAgentGrant(t grantRevokeTx, actor, id string, in AgentVersionedReason, user string) (domain.AgentGrant, error) {
 	if !ValidReason(in.Reason) {
@@ -216,5 +216,5 @@ func (s AgentsService) RevokeAgentGrant(t grantRevokeTx, actor, id string, in Ag
 	if e = t.PutAgentGrant(g); e != nil {
 		return g, e
 	}
-	return g, t.Audit(agentGrantAudit(g, actor, "agent.grant.revoke", in.Reason))
+	return g, t.Audit(agentGrantAudit(s.deps, g, actor, "agent.grant.revoke", in.Reason))
 }

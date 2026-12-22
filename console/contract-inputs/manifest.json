@@ -8,7 +8,7 @@
     "typescript": "openapi-typescript@7.10.1"
   },
   "sha256": {
-    "management.yaml": "3bb226e70762bd45c9bb911d0347b1197d81655f47ea7de9c1d2ebe23008d7b3",
+    "management.yaml": "46553fe6fd890b4a8e6c5c5aa8b1c1f5cd5e616331cba773b8e8871673a1082c",
     "sdk-client.go.txt": "c4628a773e02983fd133229173c33bf91520b41327e4e9aa12f5231c1bdb26a8"
   }
 }

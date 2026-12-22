@@ -112,7 +112,7 @@ func (s *Store) migrate(ctx context.Context, expectedFrom, target int) (result e
 		if e = executor.Apply(ctx, name); e != nil {
 			return fmt.Errorf("migration %d failed (dirty marker retained): %w", next, e)
 		}
-		if name == "003_operations.sql" || name == "004_governance.sql" || name == "005_work_queue.sql" {
+		if name == "008_realm_directory.sql" || name == "003_operations.sql" || name == "004_governance.sql" || name == "005_work_queue.sql" {
 			if e = s.backfillOperations(ctx, c, name); e != nil {
 				return fmt.Errorf("operations projection failed (dirty marker retained): %w", e)
 			}
@@ -151,6 +151,9 @@ func (s *Store) verifyUpgrade(ctx context.Context, c *sql.Conn, names []string, 
 	}
 	if err := s.checkMigrationHistory(ctx, c, names[:version], checksum); err != nil {
 		return err
+	}
+	if expectedFrom == 7 && target == 8 {
+		return s.verifyDirectorySource(ctx, c)
 	}
 	if expectedFrom == 6 && target == 7 {
 		return verifyV7Source(ctx, c)

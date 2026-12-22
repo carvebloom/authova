@@ -55,6 +55,10 @@ export function Access({
               <bdi>{person.display_name || '未设置昵称'}</bdi>
               <code>{person.user_id}</code>
             </dd>
+            <dt>组织</dt>
+            <dd>
+              {org.name} · {org.slug}
+            </dd>
             <dt>客户端</dt>
             <dd>
               <bdi>{target.name}</bdi>
@@ -67,7 +71,9 @@ export function Access({
         description={
           allowed
             ? '撤销后将拒绝新的登录。已有业务会话可能持续至到期。'
-            : '仅允许该成员登录此客户端，不授予业务操作权限。'
+            : target.organization_id || current
+              ? '仅允许该成员登录此客户端，不授予业务操作权限。'
+              : '首次开放将把此客户端永久绑定到当前组织。撤销全部准入后也不能转给其他组织。'
         }
         confirmLabel="确认变更"
         onClose={() => setConfirm(false)}

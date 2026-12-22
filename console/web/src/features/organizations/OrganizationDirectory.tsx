@@ -16,7 +16,9 @@ import { Create } from './OrganizationCreate'
 export function Directory() {
   const list = usePagedList('organizations', directory.listOrganizations)
   const [query, setQuery] = useState('')
-  const orgs = list.items.filter((item) => matchesSearch(query, item.name, item.slug))
+  const orgs = list.items.filter((item) =>
+    matchesSearch(query, item.name, item.slug, item.id, item.identity_app_id),
+  )
   const [open, setOpen] = useState(false)
   const [created, setCreated] = useState<Organization | null>(null)
   return (
@@ -38,13 +40,13 @@ export function Directory() {
       {!list.loading && !list.error && !list.items.length && (
         <EmptyState
           title="还没有组织"
-          hint="创建后将获得独立身份域。现有应用的用户不会自动加入。"
+          hint="默认创建独立身份域，也可选择已有的团队身份域。现有应用的用户不会自动加入。"
         />
       )}
       {list.items.length > 0 && (
         <DirectorySearch
           label="搜索组织"
-          hint="组织名称或标识"
+          hint="名称、标识、组织或身份域 ID"
           value={query}
           change={setQuery}
           shown={orgs.length}
@@ -71,6 +73,7 @@ export function Directory() {
       <Pagination list={list} />
       {open && (
         <Create
+          sources={list.items.filter((org) => org.status === 'active')}
           onClose={() => {
             setOpen(false)
             void list.reload()

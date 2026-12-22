@@ -67,5 +67,5 @@ func (s ClientsService) UpdateClient(t clientEditor, actor domain.Operator, app,
 	if e = t.PutClient(c); e != nil {
 		return c, e
 	}
-	return c, t.Audit(audit(app, actor.ID, "client.update", c.ClientID))
+	return c, t.Audit(audit(s.deps, app, actor.ID, "client.update", c.ClientID))
 }

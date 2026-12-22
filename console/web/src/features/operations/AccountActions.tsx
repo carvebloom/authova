@@ -1,5 +1,5 @@
 import { commands, type Reload } from './accountLabels'
-import { ApiError } from '../../api/client'
+import { periods, banUntil, type Period } from './banPeriod'
 import type { useOperationAccess } from './useOperationAccess'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { useState } from 'react'
@@ -21,7 +21,7 @@ export function Actions({
   const { app, canMutate } = useAppCapabilities()
   const [action, choose] = useState<Command | null>(null)
   const [pending, submitted] = useState(false)
-  const [duration, setDuration] = useState('24')
+  const [duration, setDuration] = useState<Period>('24')
   const [custom, setCustom] = useState('')
   if (!canMutate) return null
   if (pending)
@@ -58,7 +58,15 @@ export function Actions({
       {allowed
         .filter((k) => rights.actions.includes(k))
         .map((k) => (
-          <Button key={k} size="sm" onClick={() => choose(k)}>
+          <Button
+            key={k}
+            size="sm"
+            onClick={() => {
+              setDuration('24')
+              setCustom('')
+              choose(k)
+            }}
+          >
             {commands[k]}
           </Button>
         ))}
@@ -66,7 +74,17 @@ export function Actions({
         <ReasonDialog
           open
           title={(requiresReview ? '申请' : '') + confirm + ' · ' + rows.length + ' 个账号'}
-          confirmLabel={requiresReview ? '提交复核' : '确认' + confirm}
+          confirmLabel={
+            requiresReview
+              ? '提交复核'
+              : timed
+                ? (duration === 'permanent' ? '永久封禁' : '确认封禁') +
+                  ' ' +
+                  rows.length +
+                  ' 个账号'
+                : '确认' + confirm
+          }
+          discardOnReconcile
           danger={action !== 'enable'}
           description={
             action === 'reset_password'
@@ -92,22 +110,18 @@ export function Actions({
                   <select
                     className="input"
                     value={duration}
-                    onChange={(e) => setDuration(e.target.value)}
+                    onChange={(e) => setDuration(e.target.value as Period)}
                   >
-                    {Object.entries({
-                      1: '1 小时',
-                      24: '24 小时',
-                      168: '7 天',
-                      720: '30 天',
-                      0: '永久',
-                      custom: '自定义时间',
-                    }).map(([key, label]) => (
+                    {periods.map(([key, label]) => (
                       <option key={key} value={key}>
                         {label}
                       </option>
                     ))}
                   </select>
                 </label>
+              )}
+              {timed && duration === 'permanent' && (
+                <p className="ops-warning">永久封禁不会自动到期，须由管理员解除。</p>
               )}
               {timed && duration === 'custom' && (
                 <label>
@@ -125,20 +139,10 @@ export function Actions({
           }
           onClose={() => choose(null)}
           onReconcile={async () => {
-            await refresh()
-            choose(null)
+            return (await refresh()) !== false
           }}
           onSubmit={async (reason) => {
-            const until =
-              timed && duration !== '0'
-                ? Math.floor(
-                    (duration === 'custom'
-                      ? Date.parse(custom)
-                      : Date.now() + Number(duration) * 3600000) / 1000,
-                  )
-                : 0
-            if (!Number.isSafeInteger(until) || (until !== 0 && until <= Date.now() / 1000))
-              throw new ApiError({ status: 400, detail: '请选择未来的到期时间。' })
+            const until = timed ? banUntil(duration, custom) : 0
             const ack = await submitUsers(app.id, action, reason, until, rows)
             if (ack?.pending && ack.changed === 0) {
               choose(null)

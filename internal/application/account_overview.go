@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
@@ -30,8 +31,12 @@ func (s SessionsService) AccountOverview(ctx context.Context, scope domain.Scope
 		if !includeDetails {
 			return nil
 		}
-		if member, lookup := t.OrganizationMember(user.ID); lookup == nil {
-			result.Team = member.Status == "active" && (member.Role == "owner" || member.Role == "admin")
+		if session.ClientID != "" {
+			_, lookup := managerProof(t, user.ID, session.ClientID)
+			if lookup != nil && !errors.Is(lookup, domain.ErrForbidden) && !errors.Is(lookup, domain.ErrNotFound) {
+				return lookup
+			}
+			result.Team = lookup == nil
 		}
 		result.Connections, err = t.Connections()
 		if err != nil {

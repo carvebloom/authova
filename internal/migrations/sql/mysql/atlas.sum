@@ -1,4 +1,4 @@
-h1:pLVkxqY3J/NXOxCn176EWNDOFC1MZUwU3BAsbsYqBvM=
+h1:C4zzA7ozDJl9w0KwObJYHYdlzApQMCi7QWbwt3towD4=
 001_initial.sql h1:8kIQM/GuoFoSuQN6MHWO01Ie32HkDes5sBpod2MA1PE=
 002_organizations.sql h1:NDUURc5NGm1CShlzusXT5RzeJUcOpaiYFC5qZRjfDlw=
 003_operations.sql h1:7zQ8gp32UZ7j+++N8tDY5biHpa0U0SQFnETV42wyHDU=
@@ -6,3 +6,4 @@ h1:pLVkxqY3J/NXOxCn176EWNDOFC1MZUwU3BAsbsYqBvM=
 005_work_queue.sql h1:hclLltXCnehMwIk2bu4LVeJyIHyXcWHnmzFr4Gs9MuI=
 006_fold_indexes.sql h1:NwafjozURwmaz6fCneGTDvosrMGCc6+S2b67Hc8zd3M=
 007_storage_contract.sql h1:P9ZV1zE4uVcoEAok9/xS+mTQ0yBrtBbK4SgT0jWOavg=
+008_realm_directory.sql h1:ieXMUJn+YCB6twuLc8vX9z3s+C11aK6eS9s75geQ4lU=

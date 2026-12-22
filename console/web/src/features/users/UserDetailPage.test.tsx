@@ -106,7 +106,7 @@ describe('UserDetailPage 固定管理员角色', () => {
     await screen.findByText('变更管理员角色')
     await user.click(screen.getByText('禁用用户'))
     await user.type(screen.getByLabelText('操作原因'), '测试禁用')
-    await user.click(screen.getByText('确认禁用'))
+    await user.click(screen.getByText('确认永久禁用'))
     await screen.findByText('已撤销')
     expect(sessionReads).toBe(2)
     expect(screen.queryByText('变更管理员角色')).not.toBeInTheDocument()

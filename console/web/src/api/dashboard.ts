@@ -23,7 +23,7 @@ export type Report = {
   mau: number
   alerts: number
   channels: Record<string, number>
-  recent: string[]
+  recent: { created_at: number; action: string }[]
 }
 export type Row = { app: App; report: Report }
 function count(value: number) {
@@ -51,7 +51,15 @@ function validReport(r: Report, days: number) {
     Array.isArray(r.channels) ||
     !Object.values(r.channels).every(count) ||
     !Array.isArray(r.recent) ||
-    !r.recent.every((x) => typeof x === 'string')
+    r.recent.length > 6 ||
+    !r.recent.every(
+      (x) =>
+        count(x?.created_at) &&
+        x.created_at > 0 &&
+        x.created_at <= 253402300799 &&
+        typeof x.action === 'string' &&
+        x.action.trim().length > 0,
+    )
   )
     return false
   return r.days.every((d, i) => {

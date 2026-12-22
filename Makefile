@@ -106,3 +106,8 @@ quality-coverage:
 	python3 -B scripts/quality/coverage.py
 benchmark:
 	go test -run '^$$' -bench '^(BenchmarkJobPage|BenchmarkReportBatch|BenchmarkTokenProfileCPU)$$' -benchmem -count=3 -p=1 ./internal/application ./internal/protocol
+
+# Dedicated, opt-in campaign. The Go tests verify ownership before any fixture write.
+.PHONY: test-scale
+test-scale:
+	AUTHOVA_TEST_DIRECTORY_SCALE=100000 AUTHOVA_TEST_DIRECTORY_LOAD=120s go test -count=1 -v -timeout=10m -parallel=3 -run '^(TestLoginAndRefreshIsolation|TestDashboardBatch|TestSyntheticDirectoryProjection)$$' ./internal/integration -args -login-samples=50 -login-workers=3

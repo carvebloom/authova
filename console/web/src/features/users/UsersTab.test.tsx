@@ -75,8 +75,7 @@ describe('UsersTab 服务端精确查询', () => {
       }),
     )
     renderUsers()
-    // 初始列表（无 q）已返回一条用户
-    await screen.findByText('张三')
+    expect(calls.filter((c) => c.url.includes('/users'))).toHaveLength(0)
     await user.type(screen.getByLabelText('搜索用户'), 'zhangsan@example.com')
     await user.click(screen.getByRole('button', { name: '搜索' }))
 
@@ -85,19 +84,26 @@ describe('UsersTab 服务端精确查询', () => {
       expect(urls.some((u) => u.includes('q=zhangsan%40example.com'))).toBe(true)
     })
     expect(await screen.findByText('张三')).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('搜索用户'))
+    await user.type(screen.getByLabelText('搜索用户'), 'bob')
+    await user.click(screen.getByRole('button', { name: '搜索' }))
+    expect(screen.queryByText('张三')).toBeNull()
+    await user.click(screen.getByRole('button', { name: '清除' }))
+    expect(screen.queryByText('张三')).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.url.includes('/users'))).toHaveLength(1)
   })
 
   it('E.164 手机号可查询；格式不符的输入本地拦截、不发请求', async () => {
     const user = userEvent.setup()
     const { calls } = stubFetch(() => jsonResponse({ items: [], next_cursor: null }))
     renderUsers()
-    await screen.findByText('该应用还没有注册用户。')
+    await screen.findByText('用户目录')
 
     // 模糊片段：本地拦截，不发请求
     await user.type(screen.getByLabelText('搜索用户'), 'zhang')
     await user.click(screen.getByRole('button', { name: '搜索' }))
     expect(await screen.findByText(/完整邮箱地址，或 E.164 格式手机号/)).toBeInTheDocument()
-    expect(calls.filter((c) => c.url.includes('q='))).toHaveLength(0)
+    expect(calls.filter((c) => c.url.includes('/users'))).toHaveLength(0)
 
     // E.164：放行
     await user.clear(screen.getByLabelText('搜索用户'))
@@ -137,7 +143,7 @@ it('批量封禁仅包含所选目标和版本，切换筛选取消选择', asyn
           }),
   )
   renderUsers()
-  await user.click(await screen.findByText('筛选与批量管理'))
+  await screen.findByText('用户目录')
   await user.click(await screen.findByLabelText('选择 one'))
   await user.selectOptions(screen.getByLabelText('账号状态'), 'active')
   expect(await screen.findByLabelText('选择 one')).not.toBeChecked()
@@ -145,7 +151,7 @@ it('批量封禁仅包含所选目标和版本，切换筛选取消选择', asyn
   await user.click(screen.getByText('封禁'))
   await user.selectOptions(screen.getByLabelText('封禁期限'), '24')
   await user.type(screen.getByLabelText('操作原因'), '已确认异常')
-  await user.click(screen.getByText('确认封禁'))
+  await user.click(screen.getByText('确认封禁 1 个账号'))
   await waitFor(() => expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1))
   expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
     action: 'disable',
@@ -176,7 +182,7 @@ it('翻页替换本页，安全筛选切换时丢弃游标与选择', async () =
     })
   })
   renderUsers()
-  await user.click(await screen.findByText('筛选与批量管理'))
+  await screen.findByText('用户目录')
   await user.selectOptions(await screen.findByLabelText('每页人数'), '100')
   await user.click(await screen.findByLabelText('选择 primary'))
   await user.click(screen.getByRole('button', { name: '下一页' }))
@@ -214,7 +220,7 @@ it('汇总导出遇到跨页重复账号时明确中止，不输出残缺文件'
     ),
   )
   renderUsers()
-  await user.click(await screen.findByText('筛选与批量管理'))
+  await screen.findByText('用户目录')
   await user.click(await screen.findByText('导出筛选汇总 CSV'))
   expect(await screen.findByText(/读取失败或记录重复/)).toBeInTheDocument()
   expect(calls.filter((c) => c.url.includes('limit=100'))).toHaveLength(2)
@@ -240,7 +246,7 @@ it('游标跨页循环时停止前进，刷新列表可重新读取首页', asyn
     })
   })
   renderUsers()
-  await user.click(await screen.findByText('筛选与批量管理'))
+  await screen.findByText('用户目录')
   for (const id of ['start', 'one']) {
     await screen.findByLabelText('选择 ' + id)
     await user.click(screen.getByRole('button', { name: '下一页' }))

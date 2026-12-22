@@ -10054,6 +10054,7 @@ type OAuthClientMutation struct {
 	id                     *string
 	app_id                 *string
 	client_id              *string
+	organization_id        *string
 	status                 *string
 	payload                *[]byte
 	kind                   *string
@@ -10239,6 +10240,55 @@ func (m *OAuthClientMutation) OldClientID(ctx context.Context) (v string, err er
 // ResetClientID resets all changes to the "client_id" field.
 func (m *OAuthClientMutation) ResetClientID() {
 	m.client_id = nil
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (m *OAuthClientMutation) SetOrganizationID(s string) {
+	m.organization_id = &s
+}
+
+// OrganizationID returns the value of the "organization_id" field in the mutation.
+func (m *OAuthClientMutation) OrganizationID() (r string, exists bool) {
+	v := m.organization_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationID returns the old "organization_id" field's value of the OAuthClient entity.
+// If the OAuthClient object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OAuthClientMutation) OldOrganizationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationID: %w", err)
+	}
+	return oldValue.OrganizationID, nil
+}
+
+// ClearOrganizationID clears the value of the "organization_id" field.
+func (m *OAuthClientMutation) ClearOrganizationID() {
+	m.organization_id = nil
+	m.clearedFields[oauthclient.FieldOrganizationID] = struct{}{}
+}
+
+// OrganizationIDCleared returns if the "organization_id" field was cleared in this mutation.
+func (m *OAuthClientMutation) OrganizationIDCleared() bool {
+	_, ok := m.clearedFields[oauthclient.FieldOrganizationID]
+	return ok
+}
+
+// ResetOrganizationID resets all changes to the "organization_id" field.
+func (m *OAuthClientMutation) ResetOrganizationID() {
+	m.organization_id = nil
+	delete(m.clearedFields, oauthclient.FieldOrganizationID)
 }
 
 // SetStatus sets the "status" field.
@@ -10439,12 +10489,15 @@ func (m *OAuthClientMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *OAuthClientMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 7)
 	if m.app_id != nil {
 		fields = append(fields, oauthclient.FieldAppID)
 	}
 	if m.client_id != nil {
 		fields = append(fields, oauthclient.FieldClientID)
+	}
+	if m.organization_id != nil {
+		fields = append(fields, oauthclient.FieldOrganizationID)
 	}
 	if m.status != nil {
 		fields = append(fields, oauthclient.FieldStatus)
@@ -10470,6 +10523,8 @@ func (m *OAuthClientMutation) Field(name string) (ent.Value, bool) {
 		return m.AppID()
 	case oauthclient.FieldClientID:
 		return m.ClientID()
+	case oauthclient.FieldOrganizationID:
+		return m.OrganizationID()
 	case oauthclient.FieldStatus:
 		return m.Status()
 	case oauthclient.FieldPayload:
@@ -10491,6 +10546,8 @@ func (m *OAuthClientMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldAppID(ctx)
 	case oauthclient.FieldClientID:
 		return m.OldClientID(ctx)
+	case oauthclient.FieldOrganizationID:
+		return m.OldOrganizationID(ctx)
 	case oauthclient.FieldStatus:
 		return m.OldStatus(ctx)
 	case oauthclient.FieldPayload:
@@ -10521,6 +10578,13 @@ func (m *OAuthClientMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetClientID(v)
+		return nil
+	case oauthclient.FieldOrganizationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationID(v)
 		return nil
 	case oauthclient.FieldStatus:
 		v, ok := value.(string)
@@ -10594,7 +10658,11 @@ func (m *OAuthClientMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *OAuthClientMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(oauthclient.FieldOrganizationID) {
+		fields = append(fields, oauthclient.FieldOrganizationID)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -10607,6 +10675,11 @@ func (m *OAuthClientMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *OAuthClientMutation) ClearField(name string) error {
+	switch name {
+	case oauthclient.FieldOrganizationID:
+		m.ClearOrganizationID()
+		return nil
+	}
 	return fmt.Errorf("unknown OAuthClient nullable field %s", name)
 }
 
@@ -10619,6 +10692,9 @@ func (m *OAuthClientMutation) ResetField(name string) error {
 		return nil
 	case oauthclient.FieldClientID:
 		m.ResetClientID()
+		return nil
+	case oauthclient.FieldOrganizationID:
+		m.ResetOrganizationID()
 		return nil
 	case oauthclient.FieldStatus:
 		m.ResetStatus()
@@ -19652,30 +19728,31 @@ func (m *SigningKeyMutation) ResetEdge(name string) error {
 // UserMutation represents an operation that mutates the User nodes in the graph.
 type UserMutation struct {
 	config
-	op               Op
-	typ              string
-	id               *string
-	app_id           *string
-	status           *string
-	session_epoch    *int64
-	addsession_epoch *int64
-	created_at       *int64
-	addcreated_at    *int64
-	payload          *[]byte
-	mfa              *int8
-	addmfa           *int8
-	risk             *int8
-	addrisk          *int8
-	appeal           *int8
-	addappeal        *int8
-	ban_until        *int64
-	addban_until     *int64
-	last_login       *int64
-	addlast_login    *int64
-	clearedFields    map[string]struct{}
-	done             bool
-	oldValue         func(context.Context) (*User, error)
-	predicates       []predicate.User
+	op                Op
+	typ               string
+	id                *string
+	app_id            *string
+	status            *string
+	session_epoch     *int64
+	addsession_epoch  *int64
+	created_at        *int64
+	addcreated_at     *int64
+	payload           *[]byte
+	directory_payload *[]byte
+	mfa               *int8
+	addmfa            *int8
+	risk              *int8
+	addrisk           *int8
+	appeal            *int8
+	addappeal         *int8
+	ban_until         *int64
+	addban_until      *int64
+	last_login        *int64
+	addlast_login     *int64
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*User, error)
+	predicates        []predicate.User
 }
 
 var _ ent.Mutation = (*UserMutation)(nil)
@@ -20002,6 +20079,55 @@ func (m *UserMutation) ResetPayload() {
 	m.payload = nil
 }
 
+// SetDirectoryPayload sets the "directory_payload" field.
+func (m *UserMutation) SetDirectoryPayload(b []byte) {
+	m.directory_payload = &b
+}
+
+// DirectoryPayload returns the value of the "directory_payload" field in the mutation.
+func (m *UserMutation) DirectoryPayload() (r []byte, exists bool) {
+	v := m.directory_payload
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDirectoryPayload returns the old "directory_payload" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldDirectoryPayload(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDirectoryPayload is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDirectoryPayload requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDirectoryPayload: %w", err)
+	}
+	return oldValue.DirectoryPayload, nil
+}
+
+// ClearDirectoryPayload clears the value of the "directory_payload" field.
+func (m *UserMutation) ClearDirectoryPayload() {
+	m.directory_payload = nil
+	m.clearedFields[user.FieldDirectoryPayload] = struct{}{}
+}
+
+// DirectoryPayloadCleared returns if the "directory_payload" field was cleared in this mutation.
+func (m *UserMutation) DirectoryPayloadCleared() bool {
+	_, ok := m.clearedFields[user.FieldDirectoryPayload]
+	return ok
+}
+
+// ResetDirectoryPayload resets all changes to the "directory_payload" field.
+func (m *UserMutation) ResetDirectoryPayload() {
+	m.directory_payload = nil
+	delete(m.clearedFields, user.FieldDirectoryPayload)
+}
+
 // SetMfa sets the "mfa" field.
 func (m *UserMutation) SetMfa(i int8) {
 	m.mfa = &i
@@ -20316,7 +20442,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.app_id != nil {
 		fields = append(fields, user.FieldAppID)
 	}
@@ -20331,6 +20457,9 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.payload != nil {
 		fields = append(fields, user.FieldPayload)
+	}
+	if m.directory_payload != nil {
+		fields = append(fields, user.FieldDirectoryPayload)
 	}
 	if m.mfa != nil {
 		fields = append(fields, user.FieldMfa)
@@ -20365,6 +20494,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.CreatedAt()
 	case user.FieldPayload:
 		return m.Payload()
+	case user.FieldDirectoryPayload:
+		return m.DirectoryPayload()
 	case user.FieldMfa:
 		return m.Mfa()
 	case user.FieldRisk:
@@ -20394,6 +20525,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldCreatedAt(ctx)
 	case user.FieldPayload:
 		return m.OldPayload(ctx)
+	case user.FieldDirectoryPayload:
+		return m.OldDirectoryPayload(ctx)
 	case user.FieldMfa:
 		return m.OldMfa(ctx)
 	case user.FieldRisk:
@@ -20447,6 +20580,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPayload(v)
+		return nil
+	case user.FieldDirectoryPayload:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDirectoryPayload(v)
 		return nil
 	case user.FieldMfa:
 		v, ok := value.(int8)
@@ -20599,7 +20739,11 @@ func (m *UserMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *UserMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(user.FieldDirectoryPayload) {
+		fields = append(fields, user.FieldDirectoryPayload)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -20612,6 +20756,11 @@ func (m *UserMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *UserMutation) ClearField(name string) error {
+	switch name {
+	case user.FieldDirectoryPayload:
+		m.ClearDirectoryPayload()
+		return nil
+	}
 	return fmt.Errorf("unknown User nullable field %s", name)
 }
 
@@ -20633,6 +20782,9 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldPayload:
 		m.ResetPayload()
+		return nil
+	case user.FieldDirectoryPayload:
+		m.ResetDirectoryPayload()
 		return nil
 	case user.FieldMfa:
 		m.ResetMfa()

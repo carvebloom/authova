@@ -13,8 +13,15 @@ type OutboxMessage struct{ ent.Schema }
 func (OutboxMessage) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("delivery_state").MaxLen(16).SchemaType(map[string]string{"mysql": "varchar(16)"}).Default("unknown"),
-		field.String("failure_phase").MaxLen(16).SchemaType(map[string]string{"mysql": "varchar(16)"}).Default("unknown"), field.String("failure_code").MaxLen(32).SchemaType(map[string]string{"mysql": "varchar(32)"}).Default("unknown"), field.Int8("outcome_unknown").Default(0),
-		field.String("id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}), field.String("app_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}), field.Int64("available_at").SchemaType(map[string]string{"mysql": "bigint"}), field.Int("attempts").SchemaType(map[string]string{"mysql": "int"}), field.Int16("completed").SchemaType(map[string]string{"mysql": "smallint"}), field.Bytes("payload").SchemaType(map[string]string{"mysql": "longblob"}),
+		field.String("failure_phase").MaxLen(16).SchemaType(map[string]string{"mysql": "varchar(16)"}).Default("unknown"),
+		field.String("failure_code").MaxLen(32).SchemaType(map[string]string{"mysql": "varchar(32)"}).Default("unknown"),
+		field.Int8("outcome_unknown").Default(0),
+		field.String("id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}),
+		field.String("app_id").MaxLen(36).SchemaType(map[string]string{"mysql": "varchar(36)"}),
+		field.Int64("available_at").SchemaType(map[string]string{"mysql": "bigint"}),
+		field.Int("attempts").SchemaType(map[string]string{"mysql": "int"}),
+		field.Int16("completed").SchemaType(map[string]string{"mysql": "smallint"}),
+		field.Bytes("payload").SchemaType(map[string]string{"mysql": "longblob"}),
 	}
 }
 func (OutboxMessage) Annotations() []schema.Annotation {
@@ -22,5 +29,8 @@ func (OutboxMessage) Annotations() []schema.Annotation {
 }
 
 func (OutboxMessage) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("app_id", "completed", "available_at", "id").StorageKey("outbox_app_ready"), index.Fields("completed", "available_at", "id").StorageKey("outbox_ready_idx")}
+	return []ent.Index{
+		index.Fields("app_id", "completed", "available_at", "id").StorageKey("outbox_app_ready"),
+		index.Fields("completed", "available_at", "id").StorageKey("outbox_ready_idx"),
+	}
 }

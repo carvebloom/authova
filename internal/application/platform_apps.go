@@ -89,7 +89,7 @@ func (s *Service) UpdateApp(ctx context.Context, token string, actor domain.Oper
 		if err = tx.UpdateAppConfig(app); err != nil {
 			return err
 		}
-		return tx.Audit(audit(app.ID, current.ID, "app.update", app.ID))
+		return tx.Audit(audit(s, app.ID, current.ID, "app.update", app.ID))
 	})
 	if err != nil {
 		return domain.App{}, err
@@ -139,7 +139,7 @@ func (s PlatformService) changeApp(ctx context.Context, token, actorID, id, acti
 		if err = tx.PutApp(app); err != nil {
 			return err
 		}
-		return tx.Audit(audit("", actor.ID, action, id, reason))
+		return tx.Audit(audit(s.deps, "", actor.ID, action, id, reason))
 	})
 	if err != nil {
 		return domain.App{}, err

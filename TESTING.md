@@ -295,6 +295,10 @@ is not DB, test-level-skip-free or full-CI qualification. See the scope in the
 
 ### 目录规模回归
 
+在独立、可销毁的 MySQL 夹具中，`TestDashboardBatch` 默认对照 20 个应用，设置 `AUTHOVA_TEST_DIRECTORY_SCALE=100000` 时对照 500 个。保留两个初始应用，每个额外应用通过存储层写入 1 个合成用户、8 个会话及 8 条登录审计，包含已过期和已撤销会话。逐项比对两种读法，并核对每批事务预算。耗时只作参考。同时以 8 个独立事务对同一用户写入登录和失败事件，核对事件计数、去重活跃人数与告警次数。`TestSharedRealmIsolation` 验证两个重叠的报表事务各自领取不同任务。
+
+`TestIdentityRecoveryLifecycle` 会隔离整库身份，必须使用专属可销毁数据库，禁止指向开发、共享及正式环境。它覆盖超过一页的用户与客户端、读事务拒绝、失败中断、续跑和重复完成。独立运行后销毁该测试库。
+
 `TestSyntheticDirectoryProjection` 默认分两次装入共 501 个合成账号，核对游标顺序、总数与报表渠道。仅在已按上述流程准备的独立、可销毁 MySQL 和 Valkey 夹具上，可设置 `AUTHOVA_TEST_DIRECTORY_SCALE=100000` 或 `1000000` 运行该用例。未识别的规模或负载参数将报错。百万档需预留独立数据盘空间，勿使用小容量的内存数据卷。用例记录第一页、中间页和最后一页的耗时，在中间页核对状态、MFA、风险及申诉筛选，并反向比对同一批账号的报表游标。单独运行后应更换全新夹具再跑完整矩阵。不要对开发演示库或共享库运行造数。实测范围见 [子系统检查](docs/subsystem-review.md)。
 
 GitHub Actions 将 `make quality-coverage` 纳入静态和单元检查，并在 MySQL 作业运行 `make coverage-integration TEST_DATABASE_DIALECT=mysql`。本地覆盖率和托管作业的执行结果分别记录。
@@ -338,7 +342,8 @@ AUTHOVA_TEST_DIRECTORY_SCALE=100000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
 - `TestEntPhysicalMapping` 检查 Ent 映射和 SQL 专属表的主键、投影级联外键及关键查询索引。该测试限定项目独占的空库迁移结果，不改变 schema-plan 对外部表的保留行为。
 - `TestProjectionWriteBudget` 在同一 MySQL 连接通过会话级 Com_insert 差值约束三个仓储操作。单邮箱新账号最多 3 条，首次登录审计最多 4 条，退出审计最多 2 条。登录与退出样本使用两个不同的索引标识。此预算统计 INSERT 语句（含 upsert），不统计更新、读取、影响行数或完整 HTTP 流程。
 - `TestTransactionalProjections` 核对跨日乱序登录、同日去重、失败告警阈值、事务回滚、错误/缺失索引检测以及预编译语句初始化失败后的可用性。测试只用新建的独占数据库。
-- `TestFoldIndexesUpgrade` 在历史 v1 写入两个应用的同名用户和事件，用原 003/004 回填后构造 v5，核对未授权跨版本、非空旧锁表和不一致投影的拒绝，再验证 v5 → v6、非法标志升级前拒绝且保持 clean、受保护的 v6 → v7、微秒值无损、重复启动、按应用查询及最近登录时间。
+- `TestFoldIndexesUpgrade` 在历史 v1 写入两个应用的同名用户和事件，用原 003/004 回填后构造 v5，核对未授权跨版本、非空旧锁表和不一致投影的拒绝，再验证 v5 → v6、非法标志升级前拒绝且保持 clean、受保护的 v6 → v7、微秒值无损、v7 → v8 目录回填、保留撤销后的客户端归属、拒绝跨应用复制摘要、重复启动及最近登录时间。
+- `TestSharedRealmIsolation` 使用同一账号在两个组织进行真实授权码交换，验签并核对组织声明。覆盖禁止重复占用客户端、最后一位所有者保护，以及单个组织撤权后两个客户端各自的内省结果。
 - `TestMySQLConventions` 检查模型命名、主键、标志类型、状态约束及过期索引。运行 `go test ./internal/schemaplan -run '^TestMySQLConventions$'` 无需数据库。
 - `TestStorageContract` 仅在一次性 MySQL 库内运行。负控要求确切的 CHECK 错误 3819，七条实际清理选择语句各用 1,000 行中一行过期的样本执行 EXPLAIN ANALYZE，核对具体索引与实际行数。
 - `TestPrimaryIntrospectionSnapshot` 等协议用例负责有效性、撤销、取消与跨 App 隔离。预编译只复用语句，不能以缓存授权结果替代这些检查。
@@ -379,3 +384,21 @@ go test -race -count=1 -run '^TestDeliveryFailurePersistsAcrossReopen$' -v ./int
 
 - 两个回环 HTTP 实例共享发行者、密钥材料和数据库，各自创建连接池、服务和协议处理器。分别竞争授权码和刷新令牌，各要求一次成功和一次明确的 invalid_grant。竞争刷新前后各发起 16 次内省，两个实例均须看到一致的授权状态。关闭其中一个连接池验证 503，重建后核对有效和已撤销令牌。
 - 首个消息处理实例保存失败分类和下次投递时间后关闭连接池。新实例不得提前领取。只提前合成消息与调度记录的到期时间，验证重领后的尝试次数、旧回执拒绝、当前回执成功、重复回执拒绝和不再派发。没有向外部邮件服务投递。
+
+## 多副本与停机回归
+
+```sh
+go test -race -count=5 ./internal/runtimehttp
+go test -race ./internal/delivery ./cmd/authova
+python3 -B -m unittest discover -s scripts/tests -p test_rollout.py
+```
+
+独立 MySQL 与 Valkey 组须实际执行 TestTwoCoreReplicas、TestChallengeQuotaAcrossReplicas、TestSharedAppRateBudgetAcrossReplicas、TestConsoleSessionAcrossReplicas、TestOutboxAppFairness 和 TestOutboxWorkerAppIsolation，不能用跳过外部依赖的默认测试代替。核对跨节点读取和撤销、过期租约接管、旧尝试确认被拒、停机后已发送记录已提交。
+
+进程演练只用临时库和临时密钥。按[集群部署](deploy/cluster.md)启动每种角色各两个独立进程，逐角色对第一副本发 SIGTERM，检查先撤就绪、存活仍成功、同伴连续就绪、退出码 0 和端口关闭。补齐副本后强制退出另一副本，检查同伴可用并补齐。对临时库模拟 dirty 和版本不符，要求 schema-check 失败、六个就绪探针全部返回 503，恢复后全部返回 200。最后等待所有子进程退出并核对自有资源清理。探针通过不能代替真实负载均衡器下的业务连续性或数据层故障切换验收。
+
+## 独立容量回归
+
+运行 `make test-scale` 前，按 MySQL 集成配置创建全新、已迁移、仅用于本次测试的库，设置匹配的 `AUTHOVA_TEST_DISPOSABLE_DATABASE=authova_quality_<12位小写十六进制>` 和 `AUTHOVA_TEST_MYSQL_DSN`，并使用全新主密钥及独立 Valkey。禁止使用部署库、已有开发数据和恢复副本。测试会写入合成数据，结束后由创建方清理专属实例。
+
+该目标分别验证 50 个账号的授权码登录与刷新隔离、500 个应用的仪表盘一致性和查询次数、10 万账号的目录遍历和 120 秒混合读写。它不提供生产吞吐承诺。记录机器、并发度、数据量、各项耗时与错误数，不能将客户端等待时间当成数据库执行时间。

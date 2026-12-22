@@ -1,6 +1,6 @@
 # Authova migration implementation (2026-11-06)
 
-> Historical implementation record. Current schema v7 uses MySQL only.
+> Historical implementation record. Current schema v8 uses MySQL only.
 > See [physical inventory](../implementation/FLOWS-AND-DATABASE.md) and
 > [current planning gates](SCHEMA-PLANNING.md) for today's procedure.
 

@@ -12,10 +12,14 @@ import { Dialog } from '../../shared/components/Dialog'
 export function Create({
   onClose,
   done,
+  sources,
 }: {
+  sources: Organization[]
   onClose: () => void
   done: (org: Organization) => void
 }) {
+  const [sourceID, setSourceID] = useState('')
+  const source = sources.find((item) => item.id === sourceID)
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [reason, setReason] = useState('')
@@ -27,7 +31,7 @@ export function Create({
   useProtection(busy || uncertain)
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (pending.current) return
+    if (pending.current || (sourceID && !source)) return
     if (
       new TextEncoder().encode(name.trim()).length > 200 ||
       !name.trim() ||
@@ -53,8 +57,14 @@ export function Create({
     try {
       done(
         await directory.createOrganization(
-          { name: name.trim(), slug, reason: reason.trim() },
+          {
+            name: name.trim(),
+            slug,
+            reason: reason.trim(),
+            ...(source ? { share_realm_with: source.id } : {}),
+          },
           attempt.key,
+          source?.identity_app_id,
         ),
       )
     } catch (err) {
@@ -72,8 +82,28 @@ export function Create({
   return (
     <Dialog open title="创建团队组织" dismissible={!busy && !uncertain} onClose={onClose}>
       <form className="form" onSubmit={submit}>
-        <p>创建独立身份域后，需明确添加普通用户为所有者才能启用。</p>
+        <p>创建后需明确添加普通用户为所有者才能启用。不会自动继承成员或项目授权。</p>
         <fieldset className="submission-fields" disabled={busy || uncertain}>
+          <label>
+            身份域
+            <select
+              className="input"
+              value={sourceID}
+              onChange={(e) => setSourceID(e.target.value)}
+            >
+              <option value="">新建独立身份域</option>
+              {sources.map((org) => (
+                <option key={org.id} value={org.id}>
+                  共享 {org.name} 的身份域（{org.slug}）
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="form-help">
+            {sourceID
+              ? '将共用账号、登录策略和发行者。每个客户端只归属一个组织。'
+              : '使用独立账号和发行者。共享选项仅列出目录已加载的启用组织。'}
+          </p>
           <TextField
             label="组织名称"
             value={name}

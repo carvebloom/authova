@@ -193,7 +193,7 @@ func (s AuthenticationService) applyFederation(ctx context.Context, scope domain
 			return e
 		}
 		subject, clientID = u.ID, f.ClientID
-		return t.Audit(audit(scope.ID(), u.ID, "user.federation", c.ID))
+		return t.Audit(audit(s.deps, scope.ID(), u.ID, "user.federation", c.ID))
 	})
 	return
 }
@@ -241,5 +241,5 @@ func (s AuthenticationService) linkExternal(t externalLinkTx, scope domain.Scope
 	if e = t.PutFlow(f); e != nil {
 		return e
 	}
-	return t.Audit(audit(scope.ID(), u.ID, "user.external_link", c.ID))
+	return t.Audit(audit(s.deps, scope.ID(), u.ID, "user.external_link", c.ID))
 }

@@ -87,7 +87,7 @@ func TestFoldIndexesUpgrade(t *testing.T) {
 	must(s.migrate(ctx, 5, 6))
 	exec("INSERT INTO outbox_dispatch(app_id,last_dispatch_at,next_dispatch_at) VALUES('a',1234567890123456,1234567890123457)")
 	exec("UPDATE apps SET require_mfa=2 WHERE id='a'")
-	if err := s.MigrateFrom(ctx, 6, 7); err == nil || !strings.Contains(err.Error(), "constraints on apps") {
+	if err := s.migrate(ctx, 6, 7); err == nil || !strings.Contains(err.Error(), "constraints on apps") {
 		t.Fatalf("invalid flag accepted: %v", err)
 	}
 	var clean int
@@ -96,11 +96,42 @@ func TestFoldIndexesUpgrade(t *testing.T) {
 		t.Fatal("invalid flag changed migration state")
 	}
 	exec("UPDATE apps SET require_mfa=1 WHERE id='a'")
-	must(s.MigrateFrom(ctx, 6, 7))
+	must(s.migrate(ctx, 6, 7))
 	var last, next int64
 	must(c.QueryRowContext(ctx, "SELECT last_dispatch_at_us,next_dispatch_at_us FROM outbox_dispatch WHERE app_id='a'").Scan(&last, &next))
 	if last != 1234567890123456 || next != 1234567890123457 {
 		t.Fatal("dispatch precision changed")
+	}
+	// A revoked grant is still proof of ownership. The same client identifier
+	// in an unrelated realm without any grants must remain unbound.
+	for _, app := range []string{"a", "b"} {
+		client := domain.Client{ID: "internal", ClientID: "shared", AppID: app, Status: "active", Kind: "public"}
+		payload, err := (&tx{store: s, app: app}).seal("client", client)
+		must(err)
+		exec("INSERT INTO clients(id,app_id,client_id,status,payload) VALUES('internal',?,'shared','active',?)", app, payload)
+	}
+	exec("INSERT INTO organizations(id,app_id,slug,name,status,config_version) VALUES('org','a','group-a','Group A','active',1)")
+	exec("INSERT INTO organization_members(app_id,id,organization_id,user_id,role,status,config_version) VALUES('a','member','org','u','owner','active',1)")
+	exec("INSERT INTO organization_client_admissions(app_id,id,organization_id,member_id,client_id,status,config_version) VALUES('a','grant','org','member','shared','revoked',2)")
+	var saved []byte
+	must(c.QueryRowContext(ctx, "SELECT payload FROM users WHERE app_id='b' AND id='u'").Scan(&saved))
+	exec("UPDATE users SET payload='invalid' WHERE app_id='b' AND id='u'")
+	if e := s.MigrateFrom(ctx, 7, 8); e == nil || !strings.Contains(e.Error(), "v8 preflight") {
+		t.Fatal("damaged source accepted or unexpected error", e)
+	}
+	must(c.QueryRowContext(ctx, "SELECT COUNT(*) FROM authova_schema WHERE version=7 AND dirty=0 AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='users' AND column_name='directory_payload')").Scan(&clean))
+	if clean != 1 {
+		t.Fatal("preflight changed source schema")
+	}
+	exec("UPDATE users SET payload=? WHERE app_id='b' AND id='u'", saved)
+	must(s.MigrateFrom(ctx, 7, 8))
+	var bindings int
+	must(c.QueryRowContext(ctx, "SELECT COUNT(*) FROM clients WHERE client_id='shared' AND ((app_id='a' AND organization_id='org') OR (app_id='b' AND organization_id IS NULL))").Scan(&bindings))
+	if bindings != 2 {
+		t.Fatal("historical client binding lost or copied across realms")
+	}
+	if _, err := c.ExecContext(ctx, "UPDATE clients SET organization_id=NULL WHERE app_id='a' AND client_id='shared'"); err == nil {
+		t.Fatal("detached a revoked admission")
 	}
 	must(s.Migrate(ctx))
 	for n, app := range []string{"a", "b"} {
@@ -129,5 +160,23 @@ func TestFoldIndexesUpgrade(t *testing.T) {
 			}
 			return nil
 		}))
+	}
+	// Directory reads must be independent of the credential envelope, but a
+	// copied summary from the same user ID in another realm must fail closed.
+	readDirectory := func(x *tx) error {
+		rows, err := x.Directory(ports.DirectoryFilter{Limit: 10})
+		if err == nil && len(rows) != 1 {
+			t.Fatal("expected the projected account")
+		}
+		return err
+	}
+	exec("UPDATE users SET payload='invalid' WHERE app_id='b'")
+	must(s.transaction(ctx, "b", false, readDirectory))
+	if s.VerifyOperations(ctx, "b") == nil {
+		t.Fatal("invalid account envelope accepted")
+	}
+	exec("UPDATE users b JOIN users a ON a.app_id='a' AND a.id=b.id SET b.directory_payload=a.directory_payload WHERE b.app_id='b'")
+	if s.transaction(ctx, "b", false, readDirectory) == nil {
+		t.Fatal("cross-realm directory envelope accepted")
 	}
 }

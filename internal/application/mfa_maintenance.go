@@ -96,7 +96,7 @@ func (s AuthenticationService) ConfirmMFAReplacement(ctx context.Context, scope 
 		if e != nil {
 			return e
 		}
-		if e = t.Audit(audit(scope.ID(), u.ID, "user.mfa_replace", u.ID)); e != nil {
+		if e = t.Audit(audit(s.deps, scope.ID(), u.ID, "user.mfa_replace", u.ID)); e != nil {
 			return e
 		}
 		return s.notifyMFAChange(t, scope.ID(), u)

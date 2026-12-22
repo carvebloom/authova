@@ -68,7 +68,7 @@ func (s ConnectionsService) Create(t connectionCreator, actor, app string, in Co
 	if e = t.PutConnection(c); e != nil {
 		return c, e
 	}
-	return c, t.Audit(audit(app, actor, "connection.create", c.ID))
+	return c, t.Audit(audit(s.clock, app, actor, "connection.create", c.ID))
 }
 
 type ConnectionPatch struct {
@@ -116,7 +116,7 @@ func (s ConnectionsService) Update(t connectionEditor, actor, app, connectionID 
 	if e = t.PutConnection(c); e != nil {
 		return c, e
 	}
-	return c, t.Audit(audit(app, actor, "connection.update", c.ID, in.Reason))
+	return c, t.Audit(audit(s.clock, app, actor, "connection.update", c.ID, in.Reason))
 }
 func validConnectionIssuer(raw string, insecure bool) bool {
 	u, ok := endpoint.Parse(raw)

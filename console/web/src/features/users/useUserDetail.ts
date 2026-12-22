@@ -8,7 +8,7 @@ import { useAppCapabilities } from '../../app/appContext'
 export function useUserDetail(appId: string, userId: string) {
   const { canMutate, canManageAdministrators } = useAppCapabilities()
   const access = useOperationAccess(appId, canMutate)
-  const user = useAsync(`user:${appId}:${userId}`, () => api.getUser(appId, userId))
+  const user = useAsync(`user:${appId}:${userId}`, (signal) => api.getUser(appId, userId, signal))
   const sessions = usePagedList(`sessions:${appId}:${userId}`, (cursor) =>
     api.listUserSessions(appId, userId, { cursor, limit: 20 }),
   )

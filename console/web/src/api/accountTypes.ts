@@ -20,10 +20,6 @@ export type Detail = RecordRow & {
   burst: boolean
   changed_device: boolean
   changed_network: boolean
-  member?: { organization: string; role: string; status: string }
-  projects?: { id: string; name: string; status: string }[]
-  more_devices: boolean
-  more_projects: boolean
 }
 export const endpoint = (app: string) => '/apps/' + encodeURIComponent(app) + '/operations'
 const actions = [

@@ -28,6 +28,7 @@ export function listOrganizations(cursor?: string) {
 export async function createOrganization(
   body: Schema['OrganizationCreate'],
   idempotencyKey: string,
+  expectedRealm?: string,
 ) {
   const result = await apiFetch<Schema['OrganizationResult']>(root, {
     method: 'POST',
@@ -42,6 +43,10 @@ export async function createOrganization(
       org.name === body.name &&
       org.identity_app_id &&
       org.identity_app_id === result?.app?.id &&
+      (!body.share_realm_with ||
+        (!!expectedRealm &&
+          expectedRealm === org.identity_app_id &&
+          org.id !== body.share_realm_with)) &&
       org.status === 'pending_bootstrap' &&
       org.config_version === 1,
   )
@@ -157,4 +162,50 @@ export async function saveAdmission(
       value.status === body.status &&
       value.config_version === body.config_version + 1,
   )
+}
+
+// A missing grant is authoritative only for a verified snapshot of this
+// client and member. A stale row must not look like an unassigned member.
+export async function projectAdmissions(
+  org: Organization,
+  client: string,
+  page: Member[],
+  cursor: string | undefined,
+  signal: AbortSignal,
+) {
+  if (!page.length) return []
+  const result = await apiFetch<Schema['OrganizationMemberPage']>(members(org.id), {
+    signal,
+    query: { client_id: client, cursor, limit: page.length },
+  })
+  const grants = result.admissions
+  if (
+    result.admission_client_id !== client ||
+    !Array.isArray(result.items) ||
+    !Array.isArray(grants) ||
+    result.items.length > page.length ||
+    grants.length > result.items.length ||
+    new Set(result.items.map((m) => m.id)).size !== result.items.length ||
+    new Set(grants.map((g) => g.member_id)).size !== grants.length ||
+    grants.some((g) => !result.items.some((m) => m.id === g.member_id))
+  ) {
+    throw new ApiError({ status: 502, detail: '项目准入结果不完整，请重新读取。' })
+  }
+  return page.map((person, i) => {
+    const row = result.items[i]
+    if (
+      !row ||
+      row.id !== person.id ||
+      row.organization_id !== org.id ||
+      row.user_id !== person.user_id ||
+      row.app_id !== org.identity_app_id ||
+      row.config_version !== person.config_version ||
+      row.status !== person.status ||
+      row.role !== person.role
+    )
+      return undefined
+    const grant = grants.find((g) => g.member_id === person.id)
+    if (!grant) return null
+    return matches(grant, person, client) ? grant : undefined
+  })
 }

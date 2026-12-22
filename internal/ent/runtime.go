@@ -352,8 +352,12 @@ func init() {
 	oauthclientDescClientID := oauthclientFields[2].Descriptor()
 	// oauthclient.ClientIDValidator is a validator for the "client_id" field. It is called by the builders before save.
 	oauthclient.ClientIDValidator = oauthclientDescClientID.Validators[0].(func(string) error)
+	// oauthclientDescOrganizationID is the schema descriptor for organization_id field.
+	oauthclientDescOrganizationID := oauthclientFields[3].Descriptor()
+	// oauthclient.OrganizationIDValidator is a validator for the "organization_id" field. It is called by the builders before save.
+	oauthclient.OrganizationIDValidator = oauthclientDescOrganizationID.Validators[0].(func(string) error)
 	// oauthclientDescStatus is the schema descriptor for status field.
-	oauthclientDescStatus := oauthclientFields[3].Descriptor()
+	oauthclientDescStatus := oauthclientFields[4].Descriptor()
 	// oauthclient.StatusValidator is a validator for the "status" field. It is called by the builders before save.
 	oauthclient.StatusValidator = oauthclientDescStatus.Validators[0].(func(string) error)
 	// oauthclientDescID is the schema descriptor for id field.

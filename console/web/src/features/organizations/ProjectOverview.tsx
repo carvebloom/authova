@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Client } from '../../api/types'
 import { listClients } from '../../api/endpoints'
-import { getAdmission, type Member, type Organization } from '../../api/organizations'
+import { projectAdmissions, type Member, type Organization } from '../../api/organizations'
 import { useAsync } from '../../shared/hooks/useAsync'
 import { usePagedList } from '../../shared/hooks/usePagedList'
 import { Button } from '../../shared/components/Button'
@@ -81,28 +81,23 @@ export function ProjectOverview({
 
 type RowsProps = Parameters<typeof ProjectOverview>[0] & { client: Client }
 
-// Bound fan-out independently of how many member pages have been loaded.
+// Read membership versions and client grants in the same snapshot.
 // Never infer a denial from a missing or failed read.
 function Rows({ org, client, members, more, loading, load, revision, review }: RowsProps) {
   const [offset, setOffset] = useState(0)
   const size = 5
   const start = offset >= members.length ? 0 : offset
   const page = members.slice(start, start + size)
+  const cursor = start ? members[start - 1]!.id : undefined
   const key = JSON.stringify([
+    org.id,
     revision,
+    cursor,
     client.client_id,
     ...page.map((m) => [m.id, m.user_id, m.config_version]),
   ])
-  const state = useAsync(key, () =>
-    Promise.all(
-      page.map(async (person) => {
-        try {
-          return await getAdmission(person, client.client_id)
-        } catch {
-          return undefined
-        }
-      }),
-    ),
+  const state = useAsync(key, (signal) =>
+    projectAdmissions(org, client.client_id, page, cursor, signal),
   )
   if (!page.length) return <p>当前没有可核对的成员。</p>
   const grants = state.data

@@ -217,6 +217,7 @@ message Client {
   ClientRedirectUrisList redirect_uris = 13 [json_name = "redirect_uris", (authova.wire.property) = "{}", (authova.wire.item) = "{}"];
   optional string status = 14 [json_name = "status", (authova.wire.property) = "{\"enum\":[\"active\",\"disabled\"]}"];
   optional bool system = 15 [json_name = "system", (authova.wire.property) = "{}"];
+  optional string organization_id = 16 [json_name = "organization_id", (authova.wire.property) = "{}"];
 }
 message ClientCreate {
   option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"name\",\"kind\",\"allowed_scopes\",\"allowed_audiences\",\"grant_types\"]}";
@@ -1013,6 +1014,7 @@ message OrganizationCreate {
  optional string name = 1 [json_name="name", (authova.wire.property)="{\"minLength\":1,\"maxLength\":200}"];
  optional string slug = 2 [json_name="slug", (authova.wire.property)="{\"pattern\":\"^[a-z][a-z0-9-]{1,62}$\"}"];
  optional string reason = 3 [json_name="reason", (authova.wire.property)="{\"minLength\":1,\"maxLength\":500}"];
+ optional string share_realm_with = 4 [json_name="share_realm_with", (authova.wire.property)="{\"type\":\"string\",\"format\":\"uuid\"}"];
 }
 message OrganizationPatch {
  option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"status\",\"config_version\",\"reason\"]}";
@@ -1043,7 +1045,10 @@ message OrganizationMemberPage {
  option (authova.wire.schema) = "{\"additionalProperties\":false,\"required\":[\"items\",\"next_cursor\"]}";
  OrganizationMemberPageItemsList items = 1 [json_name="items", (authova.wire.property)="{}"];
  authova.wire.NullableString next_cursor = 2 [json_name="next_cursor", (authova.wire.property)="{\"x-authova-nullable\":true}"];
+ optional string admission_client_id = 3 [json_name="admission_client_id", (authova.wire.property)="{}"];
+ OrganizationAdmissionItemsList admissions = 4 [json_name="admissions", (authova.wire.property)="{}"];
 }
+message OrganizationAdmissionItemsList { option(authova.wire.unwrapped_list)=true; repeated OrganizationClientAdmission values=1; bool is_null=2; }
 message OrganizationMemberPageItemsList { option(authova.wire.unwrapped_list)=true; repeated OrganizationMember values=1; bool is_null=2; }
 message ListOrganizationsRequest {
  optional string cursor=1 [(authova.wire.parameter)="{\"in\":\"query\",\"name\":\"cursor\",\"required\":false}"];
@@ -1064,6 +1069,7 @@ message ListOrganizationMembersRequest {
  optional string organization_id=1 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}"];
  optional string cursor=2 [(authova.wire.parameter)="{\"in\":\"query\",\"name\":\"cursor\",\"required\":false}"];
  optional int64 limit=3 [(authova.wire.parameter)="{\"in\":\"query\",\"name\":\"limit\",\"required\":false}"];
+ optional string client_id=4 [(authova.wire.parameter)="{\"in\":\"query\",\"name\":\"client_id\",\"required\":false}"];
 }
 message GetOrganizationMemberRequest {
  optional string organization_id=1 [(authova.wire.parameter)="{\"in\":\"path\",\"name\":\"organization_id\",\"required\":true}"];

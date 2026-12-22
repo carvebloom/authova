@@ -42,10 +42,13 @@ func (s *organizationService) CreateOrganization(ctx context.Context, in *v1.Cre
 		return nil, e
 	}
 	b := in.GetBody()
-	if b == nil {
+	if b == nil || (b.ShareRealmWith != nil && b.GetShareRealmWith() == "") {
 		return nil, domain.ErrInvalid
 	}
-	result, e := s.server.Service.Organizations().CreateOrganization(ctx, bearer(r), b.GetName(), b.GetSlug(), in.GetIdempotencyKey(), b.GetReason())
+	result, e := s.server.Service.Organizations().CreateOrganization(ctx, bearer(r), application.CreateOrganizationInput{
+		Name: b.GetName(), Slug: b.GetSlug(), IdempotencyKey: in.GetIdempotencyKey(),
+		Reason: b.GetReason(), ShareRealmWith: b.GetShareRealmWith(),
+	})
 	if e != nil {
 		return nil, e
 	}
@@ -105,14 +108,32 @@ func (s *organizationService) ChangeOrganization(ctx context.Context, in *v1.Cha
 	return out, e
 }
 func (s *organizationService) ListOrganizationMembers(ctx context.Context, in *v1.ListOrganizationMembersRequest) (*v1.OrganizationMemberPage, error) {
-	var result domain.Page[domain.OrganizationMember]
+	var result struct {
+		domain.Page[domain.OrganizationMember]
+		Client     string                                `json:"admission_client_id,omitempty"`
+		Admissions *[]domain.OrganizationClientAdmission `json:"admissions,omitempty"`
+	}
 	e := s.call(ctx, in.GetOrganizationId(), false, func(t ports.AppTx, _ domain.Operator, _ domain.Organization) error {
 		n := organizationLimit(in.GetLimit())
 		rows, e := t.OrganizationMembers(in.GetCursor(), n+1)
 		if e != nil {
 			return e
 		}
-		result = domain.PageFromRows(rows, n, func(m domain.OrganizationMember) string { return m.ID })
+		result.Page = domain.PageFromRows(rows, n, func(m domain.OrganizationMember) string { return m.ID })
+		if client := in.GetClientId(); client != "" {
+			c, err := t.Client(client)
+			if err != nil {
+				return err
+			}
+			if c.System || (c.OrganizationID != "" && c.OrganizationID != in.GetOrganizationId()) {
+				return domain.ErrForbidden
+			}
+			grants, err := t.ProjectAdmissions(client, result.Items)
+			if err != nil {
+				return err
+			}
+			result.Client, result.Admissions = client, &grants
+		}
 		return nil
 	})
 	if e != nil {

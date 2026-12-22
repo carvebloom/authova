@@ -1,0 +1,44 @@
+# 多副本部署与回退
+
+## 拓扑与状态
+
+分别部署 Core（`serve`）、Console 和 Worker（`worker`），每种至少两个副本，分散到不同故障域。单机 Compose 示例的固定宿主端口不能直接横向扩容。使用内部服务发现和负载均衡器，避免多副本争用一个宿主端口。维护期间每次只摘一个副本，等替代副本就绪后再继续。
+
+同环境各副本共享 MySQL 和 Valkey。所有 Core 使用一致的公开 issuer、密钥环和活动密钥，Worker 使用同一套解密材料，所有 Console 使用相同的 Console 密钥、会话存储和 Core 地址。Core 与 Console 的 Valkey 账号和证书各自独立。负载均衡无需粘性会话。数据库、Valkey、入口自身的高可用和备份仍由部署方提供。
+
+## 流量与停机
+
+三个探针支持 GET 和 HEAD。Worker 需显式配置内网 `AUTHOVA_WORKER_METRICS_LISTEN`，仅允许监控访问。
+
+| 路径 | 200 条件 | 用途 |
+| --- | --- | --- |
+| /startupz | 初始化结束且监听已开放 | 启动探测 |
+| /healthz | HTTP 进程能应答 | 存活探测，避免依赖故障触发重启风暴 |
+| /readyz | 未停机且角色检查通过 | 流量摘除和发布门 |
+
+Core 检查 MySQL 结构版本与 dirty 标记，使用 Valkey 时还检查 PING。Worker 只检查结构状态。Console 检查 Valkey 和 Core 地址的 /readyz，入口须转发到真实 Core，禁止用静态成功页兜底。依赖检查限时 2 秒，进程内结果复用 250 毫秒。完整迁移校验与运行账号检查在启动时进行。另监控邮件和短信投递、租约积压和失败率。
+
+收到 SIGTERM 后就绪探针返回 503，HTTP 保留 5 秒让上游摘流，然后关闭监听并等待在途请求至多 25 秒。超时强制关闭并返回错误。建议每秒检查就绪，实测失败判定及路由传播总时间小于 5 秒，否则先在入口摘流并确认生效再发信号。进程停止宽限期至少 45 秒，另计编排器前置钩子时间。
+
+Worker 停止领取新任务，已接收的发送受原截止时间、消息到期时间和 10 秒发送上限约束，确认另限 5 秒。崩溃或未发送的租约由其他 Worker 到期接管，旧尝试不能覆盖新结果。供应商已接收但确认丢失仍可能导致重复投递，须保留消息 ID 并监控确认失败。
+
+## 发布前检查
+
+使用受信、已固定摘要的三个 Core 可执行文件，分别采集离线契约。任一个命令失败都停止本次发布。仅在新建的空目录中写入这些公开结果。
+
+```sh
+set -eu
+current/authova schema-contract >current.json
+candidate/authova schema-contract >candidate.json
+rollback/authova schema-contract >rollback.json
+python3 scripts/check-rollout.py current.json candidate.json rollback.json
+candidate/authova schema-check
+rollback/authova schema-check
+candidate/authova cluster-check --core-peak=3 --worker-peak=2 --reserve=10
+```
+
+最后三条用目标运行账号和受管配置执行。峰值包含新增、原有和仍持有连接的排空副本。`all` 只计入 Core 一次。连接预算假设各进程使用同一个 `AUTHOVA_DB_CONNECTIONS`，配置不同取最大值。示例每池 8 时峰值 40，加预留 10。预留须覆盖运维、其他进程和故障余量。工具只比对 MySQL 全局 max_connections，仍须核对账号限制及代理容量。HTTP、KDF 并发都是每进程上限，输出只计算 Core 总槽位，跨节点限流需共享 Valkey。
+
+`SAME_SCHEMA_ONLY` 只证明版本和迁移目录摘要一致。还要独立验证新旧应用的 API、会话和写入兼容性。在隔离副本写入见证，切到回退版本核对并追加新写，再晋升并核对两次写入。正式切换前留存精确镜像及配置、卷和密钥版本，验证独立恢复。故障时逐个换回已验证的兼容版本，不能覆盖已有新写。
+
+缺契约、版本或摘要不一致均禁止滚动。v7 到 v8 必须按[升级流程](README.md#升级回滚)停止全部写入者，包括外部计划任务，备份并在独立空库恢复验证，再单独迁移。迁移后先核对新版本与同结构回退版本，再开放写入。禁止用旧二进制写新库或手改版本标记。

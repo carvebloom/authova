@@ -401,6 +401,7 @@ var (
 		{Name: "id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "app_id", Type: field.TypeString, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "client_id", Type: field.TypeString, Size: 64, SchemaType: map[string]string{"mysql": "varchar(64)"}},
+		{Name: "organization_id", Type: field.TypeString, Nullable: true, Size: 36, SchemaType: map[string]string{"mysql": "varchar(36)"}},
 		{Name: "status", Type: field.TypeString, Size: 16, SchemaType: map[string]string{"mysql": "varchar(16)"}},
 		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
 		{Name: "kind", Type: field.TypeString, Default: map[string]schema.Expr{"mysql": "\"public\""}, SchemaType: map[string]string{"mysql": "varchar(16)"}},
@@ -412,6 +413,11 @@ var (
 		Columns:    ClientsColumns,
 		PrimaryKey: []*schema.Column{ClientsColumns[0]},
 		Indexes: []*schema.Index{
+			{
+				Name:    "uk_client_org",
+				Unique:  true,
+				Columns: []*schema.Column{ClientsColumns[1], ClientsColumns[3], ClientsColumns[2]},
+			},
 			{
 				Name:    "clients_app_id_client_id_key",
 				Unique:  true,
@@ -469,11 +475,6 @@ var (
 		PrimaryKey: []*schema.Column{OrganizationsColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "organizations_app_id_key",
-				Unique:  true,
-				Columns: []*schema.Column{OrganizationsColumns[1]},
-			},
-			{
 				Name:    "organizations_slug_key",
 				Unique:  true,
 				Columns: []*schema.Column{OrganizationsColumns[2]},
@@ -501,6 +502,11 @@ var (
 		Columns:    OrganizationClientAdmissionsColumns,
 		PrimaryKey: []*schema.Column{OrganizationClientAdmissionsColumns[0]},
 		Indexes: []*schema.Index{
+			{
+				Name:    "idx_admission_client_org",
+				Unique:  false,
+				Columns: []*schema.Column{OrganizationClientAdmissionsColumns[1], OrganizationClientAdmissionsColumns[2], OrganizationClientAdmissionsColumns[4]},
+			},
 			{
 				Name:    "org_admissions_member_client_key",
 				Unique:  true,
@@ -530,9 +536,9 @@ var (
 		PrimaryKey: []*schema.Column{OrganizationMembersColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "org_members_user_key",
+				Name:    "uk_member_realm_user_org",
 				Unique:  true,
-				Columns: []*schema.Column{OrganizationMembersColumns[1], OrganizationMembersColumns[3]},
+				Columns: []*schema.Column{OrganizationMembersColumns[1], OrganizationMembersColumns[3], OrganizationMembersColumns[2]},
 			},
 			{
 				Name:    "org_members_org_id_key",
@@ -779,6 +785,7 @@ var (
 		{Name: "session_epoch", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 		{Name: "created_at", Type: field.TypeInt64, SchemaType: map[string]string{"mysql": "bigint"}},
 		{Name: "payload", Type: field.TypeBytes, SchemaType: map[string]string{"mysql": "longblob"}},
+		{Name: "directory_payload", Type: field.TypeBytes, Nullable: true, SchemaType: map[string]string{"mysql": "blob"}},
 		{Name: "mfa", Type: field.TypeInt8, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "tinyint"}},
 		{Name: "risk", Type: field.TypeInt8, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "tinyint"}},
 		{Name: "appeal", Type: field.TypeInt8, Default: map[string]schema.Expr{"mysql": "0"}, SchemaType: map[string]string{"mysql": "tinyint"}},
@@ -809,22 +816,22 @@ var (
 			{
 				Name:    "users_risk_idx",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[1], UsersColumns[7], UsersColumns[4], UsersColumns[0]},
+				Columns: []*schema.Column{UsersColumns[1], UsersColumns[8], UsersColumns[4], UsersColumns[0]},
 			},
 			{
 				Name:    "users_mfa_idx",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[1], UsersColumns[6], UsersColumns[4], UsersColumns[0]},
+				Columns: []*schema.Column{UsersColumns[1], UsersColumns[7], UsersColumns[4], UsersColumns[0]},
 			},
 			{
 				Name:    "users_appeal_idx",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[1], UsersColumns[8], UsersColumns[4], UsersColumns[0]},
+				Columns: []*schema.Column{UsersColumns[1], UsersColumns[9], UsersColumns[4], UsersColumns[0]},
 			},
 			{
 				Name:    "users_expiry_idx",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[1], UsersColumns[2], UsersColumns[9], UsersColumns[0]},
+				Columns: []*schema.Column{UsersColumns[1], UsersColumns[2], UsersColumns[10], UsersColumns[0]},
 			},
 		},
 	}

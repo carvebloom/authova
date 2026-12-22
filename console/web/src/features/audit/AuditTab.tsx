@@ -21,6 +21,9 @@ export function AuditTab() {
   const { app } = useAppContext()
   const [filters, filter] = useState(empty)
   const [draft, edit] = useState(empty)
+  const dirty = Object.keys(empty).some(
+    (k) => draft[k as keyof typeof empty] !== filters[k as keyof typeof empty],
+  )
   const navigation = useCursorHistory(JSON.stringify([app.id, filters]))
   const { cursor } = navigation
   const state = useAsync(JSON.stringify([app.id, filters, cursor]), (signal) =>
@@ -36,7 +39,9 @@ export function AuditTab() {
         level={2}
         title="审计日志"
         sub="按操作或完整 ID 检索，按北京时间筛选日期，最新记录在前。"
-        actions={<IconButton icon="refresh" label="刷新列表" onClick={list.reload} />}
+        actions={
+          <IconButton icon="refresh" label="刷新列表" disabled={dirty} onClick={list.reload} />
+        }
       />
 
       <form
@@ -46,7 +51,7 @@ export function AuditTab() {
           e.preventDefault()
           navigation.reset()
           filter(draft)
-          if (draft === filters) void list.reload()
+          if (!dirty && !cursor) void list.reload()
         }}
       >
         {(
@@ -85,7 +90,9 @@ export function AuditTab() {
           重置
         </Button>
       </form>
-      {list.loading ? (
+      {dirty ? (
+        <p role="status">条件已修改，点击「检索日志」查看匹配记录。</p>
+      ) : list.loading ? (
         <Loading />
       ) : list.error ? (
         <ErrorNotice error={list.error} onRetry={list.reload} />
@@ -142,7 +149,7 @@ export function AuditTab() {
         </>
       )}
 
-      <CursorNavigation navigation={navigation} next={next} busy={list.refreshing} />
+      {!dirty && <CursorNavigation navigation={navigation} next={next} busy={list.refreshing} />}
       <AuditDetailDialog event={detail} onClose={() => setDetail(null)} />
 
       <p className="field-hint section-gap">
