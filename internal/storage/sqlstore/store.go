@@ -135,7 +135,7 @@ func (s *Store) CheckRuntime(ctx context.Context) error {
 		return e
 	}
 
-	if err := s.CheckSchemaVersion(ctx); err != nil {
+	if err := s.CheckWriter(ctx); err != nil {
 		return err
 	}
 	names, e := migrationcatalog.Names(s.dialect)
@@ -364,19 +364,29 @@ func boolInt(v bool) int {
 	return 0
 }
 
-// CheckSchemaVersion is the cheap runtime gate. Startup additionally verifies
+// CheckWriter is the cheap runtime gate. Startup additionally verifies
 // the full migration history and runtime grants in CheckRuntime.
-func (s *Store) CheckSchemaVersion(ctx context.Context) error {
-	var version int
-	var dirty int
-	if e := s.db.QueryRowContext(ctx, "SELECT version,dirty FROM authova_schema WHERE singleton=1").Scan(&version, &dirty); e != nil {
+func (s *Store) CheckWriter(ctx context.Context) error {
+	// Use a single connection and snapshot for both the schema and server role.
+	// Do not write a sentinel or require replication administration privileges.
+	const q = `SELECT version,dirty,@@GLOBAL.read_only,
+		@@GLOBAL.super_read_only,@@SESSION.transaction_read_only
+		FROM authova_schema WHERE singleton=1`
+	var version, dirty int
+	var replica, fenced, readOnly bool
+	if e := s.db.QueryRowContext(ctx, q).Scan(&version, &dirty, &replica, &fenced, &readOnly); e != nil {
 		return e
 	}
 	if version != schemaVersion || dirty != 0 {
 		return fmt.Errorf("database schema requires a clean version %d migration", schemaVersion)
 	}
+	if replica || fenced || readOnly {
+		return errReadOnlyWriter
+	}
 	return nil
 }
+
+var errReadOnlyWriter = errors.New("MySQL runtime requires a writable primary")
 
 func (s *Store) ConnectionLimit(ctx context.Context) (int, error) {
 	var n int

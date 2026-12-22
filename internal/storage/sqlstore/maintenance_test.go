@@ -228,6 +228,26 @@ func TestMaintenanceGates(t *testing.T) {
 				}
 			}
 			healthy()
+			// Exercise the same runtime account with a read-only session without
+			// changing the server flags shared by other tests.
+			t.Run("read-only-session", func(t *testing.T) {
+				cfg, err := mysql.ParseDSN(runtimeDSN)
+				if err != nil {
+					t.Fatal("runtime DSN parse")
+				}
+				if cfg.Params == nil {
+					cfg.Params = map[string]string{}
+				}
+				cfg.Params["transaction_read_only"] = "1"
+				reader, err := Open(ctx, dialect, cfg.FormatDSN(), "https://identity.example", vault, 1)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer reader.Close()
+				if !errors.Is(reader.CheckWriter(ctx), errReadOnlyWriter) || !errors.Is(reader.CheckRuntime(ctx), errReadOnlyWriter) {
+					t.Fatal("read-only session must fail startup and readiness")
+				}
+			})
 			exec(migrator, "UPDATE authova_schema SET version=?", schemaVersion+1)
 			reject()
 			if e = migrator.Migrate(ctx); e == nil {

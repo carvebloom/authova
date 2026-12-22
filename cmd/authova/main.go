@@ -248,7 +248,7 @@ func runRuntime(ctx context.Context, command string, c config.Config, store *sql
 		if c.WorkerMetricsListen != "" {
 			metricsServer := &http.Server{Addr: c.WorkerMetricsListen, Handler: metrics.Handler(), ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second}
 			return supervise(ctx, worker.Run, func(ctx context.Context) error {
-				return runtimehttp.ServeReady(ctx, metricsServer, store.CheckSchemaVersion)
+				return runtimehttp.ServeReady(ctx, metricsServer, store.CheckWriter)
 			})
 		}
 		return worker.Run(ctx)
@@ -257,7 +257,7 @@ func runRuntime(ctx context.Context, command string, c config.Config, store *sql
 		return errors.New("command must be serve, all, worker, migrate, bootstrap, recover-operator-password, recover-operator, quarantine-agents, quarantine-identities, recover-user, release-recovered-app, cleanup, rewrap, schema-check, schema-contract, cluster-check, check-operations, or version")
 	}
 	var limiter transport.Limiter
-	ready := store.CheckSchemaVersion
+	ready := store.CheckWriter
 	if c.Valkey.Address != "" {
 		v, e := transport.NewValkeyLimiter(c.Valkey)
 		if e != nil {
@@ -266,7 +266,7 @@ func runRuntime(ctx context.Context, command string, c config.Config, store *sql
 		defer v.Close()
 		limiter = v
 		ready = func(ctx context.Context) error {
-			if err := store.CheckSchemaVersion(ctx); err != nil {
+			if err := store.CheckWriter(ctx); err != nil {
 				return err
 			}
 			return v.Health(ctx)
