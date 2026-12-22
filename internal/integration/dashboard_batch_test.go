@@ -25,7 +25,7 @@ func requireDirectoryCampaign(t *testing.T) {
 	if scale == "" && load == "" {
 		return
 	}
-	if (scale != "100000" && scale != "1000000") || (load != "" && load != "120s") {
+	if (scale != "100000" && scale != "1000000" && scale != "10000000") || (load != "" && load != "120s") {
 		t.Fatal("unsupported directory campaign")
 	}
 	name := os.Getenv("AUTHOVA_TEST_DISPOSABLE_DATABASE")
@@ -101,13 +101,14 @@ func TestDashboardBatch(t *testing.T) {
 func TestSyntheticDirectoryProjection(t *testing.T) {
 	requireDirectoryCampaign(t)
 	organizationDatabases(t, func(t *testing.T, f *fixture) {
-		count := 501
+		sizes := []int{501}
 		switch os.Getenv("AUTHOVA_TEST_DIRECTORY_SCALE") {
-		case "":
 		case "100000":
-			count = 100000
+			sizes = []int{100000}
 		case "1000000":
-			count = 1000000
+			sizes = []int{1000000}
+		case "10000000":
+			sizes = []int{1000000, 10000000}
 		}
 		load := os.Getenv("AUTHOVA_TEST_DIRECTORY_LOAD")
 		ctx := t.Context()
@@ -116,73 +117,90 @@ func TestSyntheticDirectoryProjection(t *testing.T) {
 			t.Fatal("create capacity app")
 		}
 		scope, _ := domain.AppScope(app.ID)
-		start := time.Now()
-		for _, n := range []int{500, count} {
-			if _, err := f.store.LoadSyntheticUsers(ctx, scope, n, f.user1.PasswordHash, nil); err != nil {
+		for i, count := range sizes {
+			start := time.Now()
+			if i == 0 {
+				if _, err := f.store.LoadSyntheticUsers(ctx, scope, 500, f.user1.PasswordHash, nil); err != nil {
+					t.Fatalf("initial seed %T", err)
+				}
+			}
+			progress := func(n int) {
+				if n%1000000 == 0 {
+					t.Logf("committed users=%d", n)
+				}
+			}
+			if _, err := f.store.LoadSyntheticUsers(ctx, scope, count, f.user1.PasswordHash, progress); err != nil {
 				t.Fatalf("seed %T", err)
 			}
+			t.Logf("capacity users=%d seed=%s", count, time.Since(start))
+			checkDirectoryPopulation(t, f, scope, count)
 		}
-		t.Logf("capacity users=%d seed=%s", count, time.Since(start))
-		start = time.Now()
-		var after string
-		var stamp int64
-		var total int
-		for {
-			var users []ports.DirectoryEntry
-			pageStart := time.Now()
-			e = f.store.App(ctx, scope, false, func(tx ports.AppTx) error {
-				var err error
-				users, err = tx.Directory(ports.DirectoryFilter{Limit: 100, Before: stamp, ID: after})
-				return err
-			})
-			if e != nil {
-				t.Fatal("directory")
-			}
-			midpoint := (count / 200) * 100
-			if total == 0 || total == midpoint || total == (count-1)/100*100 {
-				t.Logf("directory offset=%d rows=%d elapsed=%s", total, len(users), time.Since(pageStart))
-			}
-			if total == midpoint && len(users) == 100 {
-				checkDeepDirectoryPage(t, f, scope, stamp, after, users)
-			}
-			for _, u := range users {
-				if u.AppID != app.ID || (after != "" && (stamp < u.CreatedAt.Unix() || stamp == u.CreatedAt.Unix() && after <= u.ID)) {
-					t.Fatal("cursor order")
-				}
-				after, stamp = u.ID, u.CreatedAt.Unix()
-				total++
-			}
-			if len(users) < 100 {
-				break
-			}
-		}
-		if total != count {
-			t.Fatalf("expected %d got %d", count, total)
-		}
-		t.Logf("capacity traversed=%d elapsed=%s", total, time.Since(start))
-		start = time.Now()
-		e = f.store.App(ctx, scope, false, func(tx ports.AppTx) error {
-			report, err := application.Dashboard(tx, time.Now(), 90)
-			if err != nil {
-				return err
-			}
-			var added int
-			for _, day := range report.Days {
-				added += day.New
-			}
-			if report.Total != count || report.Active != count || report.Channels["email"] != count || added != count {
-				return domain.ErrConflict
-			}
-			return nil
-		})
-		if e != nil {
-			t.Fatal("summary mismatch")
-		}
-		t.Logf("capacity summary90d=%s", time.Since(start))
 		if load == "120s" {
-			exerciseDirectoryLoad(t, f, scope, count, 120*time.Second)
+			exerciseDirectoryLoad(t, f, scope, sizes[len(sizes)-1], 120*time.Second)
 		}
 	})
+}
+
+func checkDirectoryPopulation(t *testing.T, f *fixture, scope domain.Scope, count int) {
+	t.Helper()
+	ctx := t.Context()
+	var e error
+	start := time.Now()
+	var after string
+	var stamp int64
+	var total int
+	for {
+		var users []ports.DirectoryEntry
+		pageStart := time.Now()
+		e = f.store.App(ctx, scope, false, func(tx ports.AppTx) error {
+			var err error
+			users, err = tx.Directory(ports.DirectoryFilter{Limit: 100, Before: stamp, ID: after})
+			return err
+		})
+		if e != nil {
+			t.Fatal("directory")
+		}
+		midpoint := (count / 200) * 100
+		if total == 0 || total == midpoint || total == (count-1)/100*100 {
+			t.Logf("directory offset=%d rows=%d elapsed=%s", total, len(users), time.Since(pageStart))
+		}
+		if total == midpoint && len(users) == 100 {
+			checkDeepDirectoryPage(t, f, scope, stamp, after, users)
+		}
+		for _, u := range users {
+			if u.AppID != scope.ID() || (after != "" && (stamp < u.CreatedAt.Unix() || stamp == u.CreatedAt.Unix() && after <= u.ID)) {
+				t.Fatal("cursor order")
+			}
+			after, stamp = u.ID, u.CreatedAt.Unix()
+			total++
+		}
+		if len(users) < 100 {
+			break
+		}
+	}
+	if total != count {
+		t.Fatalf("expected %d got %d", count, total)
+	}
+	t.Logf("capacity traversed=%d elapsed=%s", total, time.Since(start))
+	start = time.Now()
+	e = f.store.App(ctx, scope, false, func(tx ports.AppTx) error {
+		report, err := application.Dashboard(tx, time.Now(), 90)
+		if err != nil {
+			return err
+		}
+		var added int
+		for _, day := range report.Days {
+			added += day.New
+		}
+		if report.Total != count || report.Active != count || report.Channels["email"] != count || added != count {
+			return domain.ErrConflict
+		}
+		return nil
+	})
+	if e != nil {
+		t.Fatal("summary mismatch")
+	}
+	t.Logf("capacity summary90d=%s", time.Since(start))
 }
 
 // Synthetic accounts are all active and have no MFA, risk or appeal.

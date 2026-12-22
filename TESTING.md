@@ -299,7 +299,7 @@ is not DB, test-level-skip-free or full-CI qualification. See the scope in the
 
 `TestIdentityRecoveryLifecycle` 会隔离整库身份，必须使用专属可销毁数据库，禁止指向开发、共享及正式环境。它覆盖超过一页的用户与客户端、读事务拒绝、失败中断、续跑和重复完成。独立运行后销毁该测试库。
 
-`TestSyntheticDirectoryProjection` 默认分两次装入共 501 个合成账号，核对游标顺序、总数与报表渠道。仅在已按上述流程准备的独立、可销毁 MySQL 和 Valkey 夹具上，可设置 `AUTHOVA_TEST_DIRECTORY_SCALE=100000` 或 `1000000` 运行该用例。未识别的规模或负载参数将报错。百万档需预留独立数据盘空间，勿使用小容量的内存数据卷。用例记录第一页、中间页和最后一页的耗时，在中间页核对状态、MFA、风险及申诉筛选，并反向比对同一批账号的报表游标。单独运行后应更换全新夹具再跑完整矩阵。不要对开发演示库或共享库运行造数。实测范围见 [子系统检查](docs/subsystem-review.md)。
+`TestSyntheticDirectoryProjection` 默认分两次装入共 501 个合成账号，核对游标顺序、总数与报表渠道。仅在已按上述流程准备的独立、可销毁 MySQL 和 Valkey 夹具上，可设置 `AUTHOVA_TEST_DIRECTORY_SCALE=100000`、`1000000` 或 `10000000` 运行该用例。千万档先完整核对百万档，再在同一应用追加至千万条，混合读写仅在最终规模执行。未识别的规模或负载参数将报错。百万档需预留独立数据盘空间，勿使用小容量的内存数据卷。用例记录第一页、中间页和最后一页的耗时，在中间页核对状态、MFA、风险及申诉筛选，并反向比对同一批账号的报表游标。单独运行后应更换全新夹具再跑完整矩阵。不要对开发演示库或共享库运行造数。实测范围见 [子系统检查](docs/subsystem-review.md)。
 
 GitHub Actions 将 `make quality-coverage` 纳入静态和单元检查，并在 MySQL 作业运行 `make coverage-integration TEST_DATABASE_DIALECT=mysql`。本地覆盖率和托管作业的执行结果分别记录。
 
@@ -402,3 +402,13 @@ python3 -B -m unittest discover -s scripts/tests -p test_rollout.py
 运行 `make test-scale` 前，按 MySQL 集成配置创建全新、已迁移、仅用于本次测试的库，设置匹配的 `AUTHOVA_TEST_DISPOSABLE_DATABASE=authova_quality_<12位小写十六进制>` 和 `AUTHOVA_TEST_MYSQL_DSN`，并使用全新主密钥及独立 Valkey。禁止使用部署库、已有开发数据和恢复副本。测试会写入合成数据，结束后由创建方清理专属实例。
 
 该目标分别验证 50 个账号的授权码登录与刷新隔离、500 个应用的仪表盘一致性和查询次数、10 万账号的目录遍历和 120 秒混合读写。它不提供生产吞吐承诺。记录机器、并发度、数据量、各项耗时与错误数，不能将客户端等待时间当成数据库执行时间。
+
+
+### 千万级单独验收
+
+仅在已验证独立磁盘容量、随机库名、运行账号和清理归属后执行以下专用命令。先按部署方式配置 MySQL 集成环境，保留默认集成门的原超时。另行监控宿主和数据库数据盘，空间不足则停止专用进程并清理其独占卷。拒绝跳过、缺少任一规模的完整遍历或最终计数不符。
+
+```sh
+AUTHOVA_TEST_DIRECTORY_SCALE=10000000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
+  go test -count=1 -v -timeout=90m -run '^TestSyntheticDirectoryProjection$' ./internal/integration
+```
