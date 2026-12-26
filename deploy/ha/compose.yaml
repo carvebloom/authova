@@ -1,0 +1,92 @@
+# One fault-domain set per project. Mount only per-role files.
+x-runtime: &runtime
+  read_only: true
+  user: "10001:10001"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+  stop_grace_period: 45s
+  pids_limit: 256
+x-router: &router
+  <<: *runtime
+  image: ${ROUTER_IMAGE:?pinned router image}
+  healthcheck: &probe
+    test: ["CMD","wget","-q","-T","2","-O","/dev/null","http://127.0.0.1:19306/readyz"]
+    interval: 5s
+    timeout: 3s
+    retries: 3
+x-valkey: &valkey
+  <<: *router
+  command: [/etc/router/valkey.json]
+  healthcheck:
+    <<: *probe
+    test: ["CMD","wget","-q","-T","2","-O","/dev/null","http://127.0.0.1:19379/readyz"]
+  volumes:
+    - ${ROUTER_DIR:?absolute config path}/valkey.json:/etc/router/valkey.json:ro
+    - ${ROUTER_DIR}/valkey.pem:/run/trust/valkey.pem:ro
+    - ${ROUTER_DIR}/sentinel-monitor:/run/secrets/sentinel-monitor:ro
+    - ${ROUTER_DIR}/role-monitor:/run/secrets/role-monitor:ro
+    - ${EPOCH_DIR:?absolute epoch path}/core:/var/lib/authova-router
+x-core: &core
+  <<: *runtime
+  image: ${CORE_IMAGE:?pinned core image}
+  network_mode: service:mysql-router
+  env_file: ${CORE_ENV:?private runtime env}
+  volumes:
+    - ${CORE_DIR:?absolute core-only secrets}:/run/authova:ro
+  environment:
+    AUTHOVA_MODE: production
+    AUTHOVA_LISTEN: :8080
+    AUTHOVA_MASTER_KEY_FILE: /run/authova/master.key
+    AUTHOVA_VALKEY_ADDRESS: 127.0.0.1:16379
+    AUTHOVA_VALKEY_TLS_SERVER_NAME: ${VALKEY_SAN:?shared data SAN}
+    SSL_CERT_FILE: /run/authova/trust-bundle.pem
+  depends_on:
+    mysql-router: {condition: service_healthy}
+    core-cache-router: {condition: service_healthy}
+services:
+  mysql-router:
+    <<: *router
+    command: [/etc/router/mysql.json]
+    extra_hosts:
+      - "${MYSQL_SAN:?shared MySQL SAN}=127.0.0.1"
+    ports: ["127.0.0.1:${CORE_PORT:-18080}:8080"]
+    volumes:
+      - ${ROUTER_DIR}/mysql.json:/etc/router/mysql.json:ro
+      - ${ROUTER_DIR}/mysql.pem:/run/trust/mysql.pem:ro
+      - ${ROUTER_DIR}/mysql-monitor:/run/secrets/mysql-monitor:ro
+  core-cache-router:
+    <<: *valkey
+    network_mode: service:mysql-router
+  core:
+    <<: *core
+    command: [serve]
+  worker:
+    <<: *core
+    command: [worker]
+  console-cache-router:
+    <<: *valkey
+    ports: ["127.0.0.1:${CONSOLE_PORT:-18090}:8090"]
+    volumes:
+      - ${ROUTER_DIR}/valkey.json:/etc/router/valkey.json:ro
+      - ${ROUTER_DIR}/valkey.pem:/run/trust/valkey.pem:ro
+      - ${ROUTER_DIR}/sentinel-monitor:/run/secrets/sentinel-monitor:ro
+      - ${ROUTER_DIR}/role-monitor:/run/secrets/role-monitor:ro
+      - ${EPOCH_DIR}/console:/var/lib/authova-router
+  console:
+    <<: *runtime
+    image: ${CONSOLE_IMAGE:?pinned console image}
+    network_mode: service:console-cache-router
+    depends_on:
+      console-cache-router: {condition: service_healthy}
+    env_file: ${CONSOLE_ENV:?private console env}
+    volumes:
+      - ${CONSOLE_DIR:?absolute console-only secrets}:/run/authova:ro
+      - ${EPOCH_DIR}/console:/var/lib/authova-router:ro
+    environment:
+      AUTHOVA_MODE: production
+      AUTHOVA_CONSOLE_LISTEN: :8090
+      AUTHOVA_CONSOLE_KEY_FILE: /run/authova/console.key
+      AUTHOVA_VALKEY_ADDRESS: 127.0.0.1:16379
+      AUTHOVA_VALKEY_TLS_SERVER_NAME: ${VALKEY_SAN}
+      AUTHOVA_VALKEY_EPOCH_FILE: /var/lib/authova-router/valkey.epoch

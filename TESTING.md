@@ -413,9 +413,9 @@ AUTHOVA_TEST_DIRECTORY_SCALE=10000000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
   go test -count=1 -v -timeout=90m -run '^TestSyntheticDirectoryProjection$' ./internal/integration
 ```
 
-### 自动故障转移（显式隔离测试）
+### 自动故障转移
 
-`make check` 覆盖 cmd/authova-router 选主、失去多数、会话代次与连接隔离的组件用例，以及 Console 的跨代密文拒绝。
-`make test-auto-failover` 单独运行 scripts/automatic-failover.py，需要本地 Docker、Go、OpenSSL 和预载的 mysql:8.4.11、valkey/valkey:9.1-alpine、alpine:3.23。仅在允许创建隔离容器的机器串行运行。
-脚本生成一次性证书与合成凭据，先跑三个独立空 tmpfs 的 MySQL 单主复制组，清理后跑两节点 Valkey 和三个 Sentinel。无宿主端口、无既有卷、无外部网络。主节点退出后经固定回环入口核新主及前后写入，再移除一个投票节点（Sentinel 移除两个），核代理仍运行、幸存节点可达、客户端失去入口。耗时从断主命令返回起算，到首次成功读回为止。失败保留退出状态，finally 仅清理本次容器、匿名卷和网络。
-此项不覆盖跨机分区、客户端业务重试或旧节点重新入组。详见 [自动切换部署](deploy/cluster.md#自动故障转移)。
+- `make check` 覆盖 cmd/authova-router 的多数票、连接隔离、租约过期、状态指标与配置模板，及 Console 跨代密文拒绝。`make test-python` 验证本地命令失败、无对应拒绝计数、请求成功、状态漂移或代理退出均不能产生拒绝通过。
+- `make test-auto-failover` 需要本地 Docker、Go、OpenSSL 和预载的 mysql:8.4.11、valkey/valkey:9.1-alpine、alpine:3.23。脚本在两个独立内网串行运行，依次验证三节点 MySQL 单主复制组、Valkey 主从与三个 Sentinel。仅使用全新匿名卷，主节点停止后保留原卷受控重新入组，验证追平、第二次选主及新写。拒绝门要求多数票不足、一次客户端失败有精确对应的代理新拒绝计数、代理存活、幸存节点可直接应答。断开两个在线 Sentinel 的网络后须按原 IP 接回并再次读写。
+- GitHub CI 的 automatic-failover 作业运行 `make test-auto-failover-browser`，包含上述全部场景。额外需要根目录 npm ci、Playwright Chromium 与新构建的 console/web/dist。唯一临时发布端口为回环随机 Console 端口。用独立 MySQL、真实 Core、Console 和合成 MFA 身份，在浏览器提交登录表单，确认新主保有原缓存记录时旧会话仍返回 401，重新登录后验证退出 204 和再次 401。动态材料不进日志。仅本地定向调试可用 `python3 -B scripts/automatic-failover.py --lane mysql` 或 `--lane valkey --browser`。
+- 两种入口均只清理本轮容器、匿名卷、网络和临时构建目录。首次故障耗时从断主命令返回起算到首次成功读回。单机 Docker 分区不等于跨物理机容灾，未证明无损、固定恢复时间或长期负载稳定。详见 [部署和恢复](deploy/ha/README.md)。

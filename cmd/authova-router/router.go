@@ -16,6 +16,7 @@ import (
 type destination struct{ address, generation string }
 type router struct {
 	mu        sync.Mutex
+	stats     metrics
 	current   destination
 	active    map[net.Conn]net.Conn
 	expiry    *time.Timer
@@ -34,13 +35,14 @@ func (r *router) publish(ctx context.Context, next destination, file string) boo
 		r.mu.Unlock()
 		// A slow disk must not block expiry of the last confirmed route.
 		if !r.writeEpoch(file, next.generation) {
-			r.switchTo(destination{})
+			r.withdraw("epoch_unavailable")
 			return false
 		}
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if ctx.Err() != nil {
+		r.stats.reason = "timeout"
 		r.replace(destination{})
 		return false
 	}
@@ -99,6 +101,12 @@ func (r *router) writeEpoch(file, next string) bool {
 	return true
 }
 
+func (r *router) withdraw(reason string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.stats.reason = reason
+	r.replace(destination{})
+}
 func (r *router) switchTo(next destination) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -109,6 +117,7 @@ func (r *router) replace(next destination) {
 	if r.expiry != nil {
 		r.expiry.Stop()
 	}
+	r.stats.transition(next, time.Now())
 	if r.current != next {
 		for conn, upstream := range r.active {
 			if upstream != nil {
@@ -118,7 +127,7 @@ func (r *router) replace(next destination) {
 			conn.Close()
 		}
 		r.current = next
-		log.Printf("writer available=%t", next.address != "")
+		log.Printf("writer available=%t reason=%s", next.address != "", r.stats.reason)
 	}
 	if next.address != "" {
 		seq := r.sequence
@@ -126,6 +135,7 @@ func (r *router) replace(next destination) {
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			if seq == r.sequence {
+				r.stats.reason = "expired"
 				r.replace(destination{})
 			}
 		})
@@ -140,6 +150,11 @@ func (r *router) serve(l net.Listener) {
 		}
 		r.mu.Lock()
 		if r.current.address == "" || len(r.active) >= 512 {
+			if r.current.address == "" {
+				r.stats.rejected++
+			} else {
+				r.stats.saturated++
+			}
 			r.mu.Unlock()
 			c.Close()
 			continue
@@ -162,6 +177,9 @@ func (r *router) forward(c net.Conn, addr string) {
 	}()
 	upstream, err := net.DialTimeout("tcp", addr, time.Second)
 	if err != nil {
+		r.mu.Lock()
+		r.stats.dialFailures++
+		r.mu.Unlock()
 		return
 	}
 	defer upstream.Close()

@@ -57,3 +57,24 @@ groups:
         annotations:
           summary: Sustained resource admission rejection
           runbook: Use App scoped security logs to identify the source; distinguish tenant quota from shared capacity.
+  - name: authova-router
+    rules:
+      - alert: AuthovaWriterUnavailable
+        expr: authova_router_writer_available == 0 or up{job="authova-router"} == 0
+        for: 45s
+        labels: {severity: critical}
+        annotations:
+          summary: Authova writer or router unavailable
+          runbook: Inspect authova_router_state and quorum. Never bootstrap or force a writer on timeout.
+      - alert: AuthovaWriterFlapping
+        expr: increase(authova_router_writer_changes_total[10m]) > 2
+        labels: {severity: warning}
+        annotations:
+          summary: Authova writer changed repeatedly
+          runbook: Check group membership, replication lag, Sentinel epochs and network before rejoining peers.
+      - alert: AuthovaRouterCapacity
+        expr: increase(authova_router_capacity_rejections_total[5m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: Authova router connection capacity exceeded
+          runbook: Check pool sizes, leaked connections and rollout overlap before raising limits.

@@ -11,6 +11,7 @@ import (
 	"io"
 	"log"
 	"net"
+	"net/http"
 	"net/netip"
 	"os"
 	"os/signal"
@@ -27,15 +28,16 @@ type credentials struct {
 }
 
 type config struct {
-	Listen      string
-	Kind        string
-	Group       string
-	Observers   []string
-	Targets     []string
-	CAFile      string
-	Monitor     credentials
-	DataMonitor credentials
-	EpochFile   string
+	Listen        string
+	MetricsListen string
+	Kind          string
+	Group         string
+	Observers     []string
+	Targets       []string
+	CAFile        string
+	Monitor       credentials
+	DataMonitor   credentials
+	EpochFile     string
 }
 
 func (c config) validate() error {
@@ -43,6 +45,12 @@ func (c config) validate() error {
 	addr, err := netip.ParseAddrPort(c.Listen)
 	if err != nil || !addr.Addr().IsLoopback() || addr.Port() == 0 || c.Group == "" || len(c.Observers) != 3 {
 		return bad
+	}
+	if c.MetricsListen != "" {
+		a, e := netip.ParseAddrPort(c.MetricsListen)
+		if e != nil || !a.Addr().IsLoopback() || a.Port() == 0 || a == addr {
+			return bad
+		}
 	}
 	seen := map[netip.AddrPort]bool{}
 	for _, list := range [][]string{c.Observers, c.Targets} {
@@ -112,15 +120,34 @@ func run(ctx context.Context) error {
 	}
 	defer listener.Close()
 	var r router
+	r.stats.reason = "starting"
+	failed := make(chan error, 2)
+	if c.MetricsListen != "" {
+		l, e := net.Listen("tcp", c.MetricsListen)
+		if e != nil {
+			return e
+		}
+		srv := &http.Server{Handler: r.status(), ReadHeaderTimeout: 2 * time.Second, WriteTimeout: 3 * time.Second, IdleTimeout: 10 * time.Second}
+		defer srv.Close()
+		go func() { failed <- srv.Serve(l) }()
+	}
 	defer r.switchTo(destination{})
-	go r.serve(listener)
+	go func() { r.serve(listener); failed <- errors.New("router listener stopped") }()
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
 		round, cancel := context.WithTimeout(ctx, 850*time.Millisecond)
-		next := probes.poll(round)
+		start := time.Now()
+		next, reason := probes.poll(round)
+		r.mu.Lock()
+		r.stats.rounds++
+		r.stats.roundTime = time.Since(start)
+		r.stats.probeClients = probes.created.Load()
+		r.mu.Unlock()
 		if round.Err() != nil {
-			r.switchTo(destination{})
+			r.withdraw("timeout")
+		} else if next.address == "" {
+			r.withdraw(reason)
 		} else {
 			r.publish(round, next, c.EpochFile)
 		}
@@ -128,6 +155,8 @@ func run(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			return nil
+		case err := <-failed:
+			return err
 		case <-ticker.C:
 		}
 	}

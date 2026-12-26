@@ -1,0 +1,28 @@
+{
+  "Kind": "valkey",
+  "Listen": "127.0.0.1:16379",
+  "Group": "authova-cache",
+  "Observers": [
+    "10.30.1.1:26379",
+    "10.30.2.1:26379",
+    "10.30.3.1:26379"
+  ],
+  "Targets": [
+    "10.30.1.2:6379",
+    "10.30.2.2:6379",
+    "10.30.3.2:6379"
+  ],
+  "CAFile": "/run/trust/valkey.pem",
+  "Monitor": {
+    "User": "sentinel_observer",
+    "PasswordFile": "/run/secrets/sentinel-monitor",
+    "ServerName": "sentinel.internal"
+  },
+  "DataMonitor": {
+    "User": "role_observer",
+    "PasswordFile": "/run/secrets/role-monitor",
+    "ServerName": "cache.internal"
+  },
+  "EpochFile": "/var/lib/authova-router/valkey.epoch",
+  "MetricsListen": "127.0.0.1:19379"
+}

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -25,9 +26,11 @@ type vote struct {
 }
 
 type probes struct {
-	cfg            config
-	databases      []*sql.DB
-	sentinel, data valkey.ClientOption
+	cfg       config
+	databases []*sql.DB
+	sentinel  [3]peer
+	data      peer
+	created   atomic.Uint64
 }
 
 func newProbes(c config, pool *x509.CertPool) (*probes, error) {
@@ -37,12 +40,14 @@ func newProbes(c config, pool *x509.CertPool) (*probes, error) {
 	}
 	p := &probes{cfg: c}
 	if c.Kind == "valkey" {
-		p.sentinel = options(c.Monitor.User, password, tc)
+		for i := range p.sentinel {
+			p.sentinel[i].opts = options(c.Monitor.User, password, tc)
+		}
 		password, tc, err = c.DataMonitor.load(pool)
 		if err != nil {
 			return nil, err
 		}
-		p.data = options(c.DataMonitor.User, password, tc)
+		p.data.opts = options(c.DataMonitor.User, password, tc)
 		return p, nil
 	}
 	for _, addr := range c.Observers {
@@ -62,6 +67,10 @@ func newProbes(c config, pool *x509.CertPool) (*probes, error) {
 }
 
 func (p *probes) close() {
+	for i := range p.sentinel {
+		p.sentinel[i].close()
+	}
+	p.data.close()
 	for _, db := range p.databases {
 		db.Close()
 	}
@@ -91,13 +100,43 @@ func options(user, password string, tc *tls.Config) valkey.ClientOption {
 		DisableRetry: true, DisableCache: true, Dialer: net.Dialer{Timeout: 250 * time.Millisecond}, ConnWriteTimeout: 300 * time.Millisecond}
 }
 
-func sentinelVote(ctx context.Context, opts valkey.ClientOption, addr, group string) vote {
-	opts.InitAddress = []string{addr}
-	client, err := valkey.NewClient(opts)
-	if err != nil {
+// Each observer owns one lazy client. poll joins its goroutines before the
+// next round. Never share a client between endpoints or retry a failed vote.
+type peer struct {
+	opts   valkey.ClientOption
+	addr   string
+	client valkey.Client
+}
+
+func (p *peer) close() {
+	if p.client != nil {
+		p.client.Close()
+		p.client = nil
+	}
+}
+
+func (p *peer) connect(addr string, count *atomic.Uint64) valkey.Client {
+	if p.addr != addr {
+		p.close()
+	}
+	if p.client == nil {
+		opts := p.opts
+		opts.InitAddress = []string{addr}
+		c, err := valkey.NewClient(opts)
+		if err != nil {
+			return nil
+		}
+		count.Add(1)
+		p.client = c
+		p.addr = addr
+	}
+	return p.client
+}
+
+func sentinelVote(ctx context.Context, client valkey.Client, group string) vote {
+	if client == nil {
 		return vote{}
 	}
-	defer client.Close()
 	id, err := client.Do(ctx, client.B().Arbitrary("SENTINEL", "MYID").Build()).ToString()
 	if err != nil {
 		return vote{}
@@ -112,13 +151,10 @@ func sentinelVote(ctx context.Context, opts valkey.ClientOption, addr, group str
 	return vote{observer: id, leader: net.JoinHostPort(m["ip"], m["port"]), generation: m["config-epoch"]}
 }
 
-func master(ctx context.Context, opts valkey.ClientOption, addr string) bool {
-	opts.InitAddress = []string{addr}
-	client, err := valkey.NewClient(opts)
-	if err != nil {
+func master(ctx context.Context, client valkey.Client) bool {
+	if client == nil {
 		return false
 	}
-	defer client.Close()
 	a, err := client.Do(ctx, client.B().Arbitrary("ROLE").Build()).ToArray()
 	if err != nil || len(a) == 0 {
 		return false
@@ -168,7 +204,7 @@ func (c config) choose(votes [3]vote) destination {
 	return destination{}
 }
 
-func (p *probes) poll(ctx context.Context) destination {
+func (p *probes) poll(ctx context.Context) (destination, string) {
 	var votes [3]vote
 	var wg sync.WaitGroup
 	for i, addr := range p.cfg.Observers {
@@ -176,14 +212,32 @@ func (p *probes) poll(ctx context.Context) destination {
 			if p.cfg.Kind == "mysql" {
 				votes[i] = mysqlVote(ctx, p.databases[i], p.cfg.Group)
 			} else {
-				votes[i] = sentinelVote(ctx, p.sentinel, addr, p.cfg.Group)
+				peer := &p.sentinel[i]
+				votes[i] = sentinelVote(ctx, peer.connect(addr, &p.created), p.cfg.Group)
+				if votes[i].observer == "" {
+					peer.close()
+				}
 			}
 		})
 	}
 	wg.Wait()
 	next := p.cfg.choose(votes)
-	if next.address != "" && p.cfg.Kind == "valkey" && !master(ctx, p.data, next.address) {
-		return destination{}
+	if next.address == "" {
+		p.data.close()
+		valid := 0
+		for _, v := range votes {
+			if v.observer != "" {
+				valid++
+			}
+		}
+		if valid < 2 {
+			return destination{}, "insufficient_votes"
+		}
+		return destination{}, "unconfirmed_writer"
 	}
-	return next
+	if p.cfg.Kind == "valkey" && !master(ctx, p.data.connect(next.address, &p.created)) {
+		p.data.close()
+		return destination{}, "role_unconfirmed"
+	}
+	return next, "ready"
 }

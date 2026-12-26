@@ -117,3 +117,7 @@ build-router:
 	go build -trimpath -o bin/authova-router ./cmd/authova-router
 test-auto-failover:
 	python3 -B scripts/automatic-failover.py
+
+.PHONY: test-auto-failover-browser
+test-auto-failover-browser:
+	python3 -B scripts/automatic-failover.py --browser

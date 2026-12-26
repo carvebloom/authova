@@ -1,0 +1,11 @@
+# Example per-set Prometheus agent. Run inside the corresponding network namespace.
+global:
+  scrape_interval: 5s
+  scrape_timeout: 2s
+scrape_configs:
+  - job_name: authova-router
+    static_configs:
+      - targets: ["127.0.0.1:19306"]
+        labels: {dependency: mysql, role: core-worker}
+      - targets: ["127.0.0.1:19379"]
+        labels: {dependency: valkey, role: core-worker}

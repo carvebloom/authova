@@ -1,5 +1,6 @@
-"""Opt-in, isolated primary loss and quorum loss campaign. No host ports."""
+"""Isolated primary loss and quorum loss. Only --browser publishes a loopback BFF."""
 
+import argparse
 import json
 import os
 import secrets
@@ -44,7 +45,7 @@ def prepare(root):
         ["go", "build", "-trimpath", "-o", root / "router", "./cmd/authova-router"],
         check=True,
         env=dict(os.environ, GOARCH=arch, GOOS="linux", CGO_ENABLED="0"),
-        timeout=180,
+        timeout=300,
     )
     (root / "openssl.cnf").write_text("""[req]
 distinguished_name=dn
@@ -85,17 +86,34 @@ subjectAltName=DNS:localhost,IP:127.0.0.1
 
 
 class Lab:
-    def __init__(self, root):
+    def __init__(self, root, browser=False):
+        self.browser = browser
         self.root = root
         self.name = "avha-" + secrets.token_hex(6)
-        self.net = docker("network", "create", "--internal", self.name)
+        # Explicit IPAM allows reconnecting a voter to its exact original IP.
+        subnet = f"10.{secrets.randbelow(240) + 10}.{secrets.randbelow(256)}.0/24"
+        self.prefix = subnet.removesuffix("0/24")
+        self.net = docker(
+            "network", "create", "--internal", "--subnet", subnet, self.name
+        )
         self.ids = {}
 
     def start(self, name, image, *args, share=None):
         network = "container:" + self.ids[share] if share else self.net
         opts = [] if share else ["--hostname", self.name + name]
-        if image == MYSQL:
-            opts.extend(["--tmpfs", "/var/lib/mysql:size=768m"])
+        # MySQL uses a fresh anonymous volume to retain the same GTID history
+        # across container restart. Cleanup removes it by the owning CID.
+        if name in ("m1", "m2", "m3", "v1", "v2", "s1", "s2", "s3"):
+            opts.extend(
+                [
+                    "--ip",
+                    self.prefix
+                    + str({"m": 10, "v": 20, "s": 30}[name[0]] + int(name[1])),
+                ]
+            )
+        if name == "vc" and self.browser:
+            opts.extend(["-p", "127.0.0.1::8090"])
+            network = "bridge"
         self.ids[name] = docker(
             "run",
             "-d",
@@ -110,6 +128,40 @@ class Lab:
             image,
             *args,
         )
+
+        if name == "vc" and self.browser:
+            docker("network", "connect", self.net, self.ids[name])
+
+    def stats(self, kind):
+        body = docker(
+            "exec", self.ids[kind], "wget", "-qO-", "http://127.0.0.1:19080/metrics"
+        )
+        return {
+            key: float(value)
+            for key, value in (line.split() for line in body.splitlines())
+        }
+
+    def refusal(self, kind, request):
+        def blocked():
+            stat = self.stats(kind)
+            return (
+                stat["authova_router_writer_available"] == 0
+                and stat.get('authova_router_state{reason="insufficient_votes"}') == 1
+            )
+
+        wait(kind + " minority closed", blocked, 12)
+        key = "authova_router_no_writer_rejections_total"
+        before = self.stats(kind)[key]
+        check(request() is None, kind + " client unexpectedly succeeded")
+        check(
+            self.stats(kind)[key] == before + 1 and blocked(),
+            kind + " missing router refusal",
+        )
+        self.router_alive(kind)
+
+    def restart(self, name, ip):
+        docker("start", self.ids[name])
+        check(self.ip(name) == ip, "private endpoint changed")
 
     def ip(self, name):
         return docker(
@@ -128,9 +180,16 @@ class Lab:
         docker("kill", self.ids[name])
 
     def close(self):
-        for ident in reversed(list(self.ids.values())):
-            docker("rm", "-fv", ident)
-        docker("network", "rm", self.net)
+        try:
+            if hasattr(self, "actor"):
+                self.actor.close()
+        finally:
+            removed = [
+                docker("rm", "-fv", i, optional=True) == i
+                for i in reversed(list(self.ids.values()))
+            ]
+            docker("network", "rm", self.net)
+            check(all(removed), "incomplete fixture cleanup")
         print("owned cleanup PASS", flush=True)
 
     def router(self, kind, group, observers, targets, client):
@@ -141,6 +200,7 @@ class Lab:
         )
         cfg = dict(
             Kind=kind,
+            MetricsListen="127.0.0.1:19080",
             Group=group,
             Observers=observers,
             Monitor=monitor,
@@ -164,6 +224,7 @@ def mysql(lab):
             "sh",
             "-ec",
             '''export MYSQL_ALLOW_EMPTY_PASSWORD=yes MYSQL_ROOT_HOST=localhost
+if [ -d /var/lib/mysql/mysql ]; then set -- "$@" --super-read-only=ON; fi
 exec docker-entrypoint.sh mysqld "$@"''',
             "sh",
             f"--server-id={i}",
@@ -207,7 +268,7 @@ exec docker-entrypoint.sh mysqld "$@"''',
 
         wait("MySQL startup " + n, started)
         # The image entrypoint records its own initialization transactions.
-        # This runs on each new, private tmpfs before it joins the group.
+        # This runs on each new, private anonymous volume before it joins the group.
         sql(n, "RESET BINARY LOGS AND GTIDS")
         sql(
             n,
@@ -256,6 +317,7 @@ GRANT SELECT,INSERT ON witness.events TO 'writer'@'%';""",
 
     wait("mysql primary", lambda: client("SELECT @@server_id") == "1")
     check(client("INSERT INTO witness.events VALUES (1)") == "", "mysql first write")
+    previous = lab.ip("m1")
     lab.kill("m1")
     wait("mysql auto-promoted", lambda: client("SELECT @@server_id") in {"2", "3"})
     check(
@@ -266,12 +328,57 @@ GRANT SELECT,INSERT ON witness.events TO 'writer'@'%';""",
         "mysql data",
     )
     promoted = int(client("SELECT @@server_id"))
-    lab.kill("m" + str(5 - promoted))
+    lab.restart("m1", previous)
     wait(
-        "mysql minority closed",
-        lambda: client("SELECT 1") is None and lab.router_alive("mysql"),
-        10,
+        "old MySQL restarted",
+        lambda: sql("m1", "SELECT @@global.skip_networking", True) == "0",
     )
+    check(
+        sql("m1", "SELECT @@global.super_read_only") == "1",
+        "returning primary not fenced",
+    )
+    sql("m1", "START GROUP_REPLICATION")
+    wait(
+        "old MySQL rejoined fenced",
+        lambda: sql(
+            "m1",
+            "SELECT COUNT(*) FROM performance_schema.replication_group_members WHERE MEMBER_ID=@@server_uuid AND MEMBER_STATE='ONLINE' AND MEMBER_ROLE='SECONDARY' AND @@super_read_only=1",
+        )
+        == "1",
+    )
+    check(
+        sql("m1", "SELECT SUM(id) FROM witness.events") == "3",
+        "old member not caught up",
+    )
+    wait(
+        "route stable after rejoin",
+        lambda: client("SELECT @@server_id") == str(promoted),
+    )
+    lab.kill("m" + str(promoted))
+    wait(
+        "second mysql election",
+        lambda: client("SELECT @@server_id") in {"1", str(5 - promoted)},
+    )
+    check(
+        client(
+            "INSERT INTO witness.events VALUES (3); SELECT SUM(id) FROM witness.events"
+        )
+        == "6",
+        "second election data",
+    )
+    promoted = int(client("SELECT @@server_id"))
+    for n in nodes:
+        if (
+            n != "m" + str(promoted)
+            and docker("inspect", lab.ids[n], "--format", "{{.State.Running}}")
+            == "true"
+        ):
+            lab.kill(n)
+    check(
+        lab.stats("mysql")["authova_router_writer_changes_total"] == 2,
+        "MySQL transition metrics",
+    )
+    lab.refusal("mysql", lambda: client("SELECT 1"))
     check(sql("m" + str(promoted), "SELECT 1") == "1", "surviving mysql unavailable")
 
 
@@ -312,7 +419,10 @@ tls-replication yes
             optional=True,
         )
 
-    start("v1", f"tls-port 6379\nrequirepass {pw}\nrepl-diskless-sync-delay 0\n")
+    start(
+        "v1",
+        f"tls-port 6379\nrequirepass {pw}\nmasterauth {pw}\nrepl-diskless-sync-delay 0\n",
+    )
     primary = lab.ip("v1")
     start(
         "v2",
@@ -359,6 +469,23 @@ sentinel failover-timeout av 12000
         ),
     )
     wait("valkey primary", lambda: client("PING") == "PONG")
+    initial = lab.stats("valkey")
+    wait(
+        "stable probes",
+        lambda: lab.stats("valkey")["authova_router_probe_rounds_total"]
+        >= initial["authova_router_probe_rounds_total"] + 4,
+    )
+    check(
+        lab.stats("valkey")["authova_router_probe_clients_total"]
+        == initial["authova_router_probe_clients_total"],
+        "client churn",
+    )
+    if lab.browser:
+        from failover_browser import Browser
+
+        browser = Browser(lab, docker, wait, check)
+        lab.actor = browser
+        browser.start()
     old = epoch()
     check(client("SET", "before", "ok") == "OK", "valkey write")
     wait("replica witness", lambda: cli("v2", 6379, "GET", "before") == "ok")
@@ -370,25 +497,91 @@ sentinel failover-timeout av 12000
         and client("GET", "after") == "new",
         "valkey promotion",
     )
-    for n in nodes[:2]:
-        lab.kill(n)
+    if lab.browser:
+        # A readback on the promoted node distinguishes epoch invalidation
+        # from the easy case where no session was replicated at all.
+        check(
+            cli(
+                "v2",
+                6379,
+                "EVAL",
+                "return #redis.call('KEYS','authova:console:*')",
+                "0",
+            )
+            == "1",
+            "replicated browser session missing",
+        )
+        browser.finish()
+    # Fence the returning node as a replica even before Sentinel sees it.
+    with (lab.root / "v1").open("a") as cfg:
+        cfg.write(f"replicaof {lab.ip('v2')} 6379\n")
+    lab.restart("v1", primary)
     wait(
-        "sentinel minority closed",
-        lambda: client("PING") is None and lab.router_alive("valkey"),
-        10,
+        "old Valkey rejoins as replica",
+        lambda: "master_link_status:up"
+        in (cli("v1", 6379, "info", "replication") or ""),
     )
-    check(cli("v2", 6379, "PING") == "PONG", "surviving Valkey unavailable")
+    check(cli("v1", 6379, "GET", "after") == "new", "old valkey replica not caught up")
+    second = epoch()
+    lab.kill("v2")
+    wait("second Valkey election", lambda: client("GET", "after") == "new")
+    check(
+        epoch() != second
+        and client("SET", "last", "ok") == "OK"
+        and client("GET", "last") == "ok",
+        "second valkey data",
+    )
+    # Disconnect two live voters without stopping their processes.
+    voter_ips = {n: lab.ip(n) for n in nodes[:2]}
+    for n in voter_ips:
+        docker("network", "disconnect", lab.net, lab.ids[n])
+        lab.router_alive(n)
+    lab.refusal("valkey", lambda: client("PING"))
+    check(cli("v1", 6379, "PING") == "PONG", "surviving Valkey unavailable")
+    for n in voter_ips:
+        docker("network", "connect", "--ip", voter_ips[n], lab.net, lab.ids[n])
+        check(lab.ip(n) == voter_ips[n], "sentinel address changed")
+    wait("partition healed", lambda: client("GET", "last") == "ok")
+    check(
+        client("SET", "healed", "yes") == "OK" and client("GET", "healed") == "yes",
+        "post-partition write",
+    )
+    stats = lab.stats("valkey")
+    check(
+        stats["authova_router_writer_changes_total"] == 2
+        and stats["authova_router_last_recovery_seconds"] > 0,
+        "valkey transition metrics",
+    )
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--browser", action="store_true")
+    parser.add_argument("--lane", choices=["all", "mysql", "valkey"], default="all")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="avha-") as folder:
         root = Path(folder) / "fixture"
         root.mkdir(mode=0o755)
         prepare(root)
+        if args.browser:
+            if args.lane == "mysql":
+                parser.error("--browser requires valkey or all")
+            from failover_browser import build_browser
+
+            build_browser(
+                root, docker("image", "inspect", TOOL, "--format", "{{.Architecture}}")
+            )
         for campaign in (mysql, valkey):
-            lab = Lab(root)
+            if args.lane not in ("all", campaign.__name__):
+                continue
+            lab = Lab(root, args.browser)
             try:
                 campaign(lab)
             finally:
                 lab.close()
-    print("automatic failover PASS")
+    print(
+        "automatic failover PASS",
+        args.lane,
+        "browser",
+        args.browser and args.lane != "mysql",
+    )

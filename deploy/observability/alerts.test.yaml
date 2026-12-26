@@ -35,3 +35,39 @@ tests:
       - eval_time: 3m
         alertname: AuthovaOutboxDelayed
         exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'authova_router_writer_available{instance="mysql"}'
+        values: '1 0 0 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: AuthovaWriterUnavailable
+        exp_alerts:
+          - exp_labels: {instance: mysql, severity: critical}
+            exp_annotations:
+              summary: Authova writer or router unavailable
+              runbook: Inspect authova_router_state and quorum. Never bootstrap or force a writer on timeout.
+      - eval_time: 3m
+        alertname: AuthovaWriterUnavailable
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'authova_router_writer_changes_total{instance="valkey"}'
+        values: '0 1 2 3 4 5 6 7 8 9 10'
+      - series: 'authova_router_capacity_rejections_total{instance="mysql"}'
+        values: '0 0 0 0 0 0 0 0 0 0 1'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AuthovaWriterFlapping
+        exp_alerts:
+          - exp_labels: {instance: valkey, severity: warning}
+            exp_annotations:
+              summary: Authova writer changed repeatedly
+              runbook: Check group membership, replication lag, Sentinel epochs and network before rejoining peers.
+      - eval_time: 10m
+        alertname: AuthovaRouterCapacity
+        exp_alerts:
+          - exp_labels: {instance: mysql, severity: warning}
+            exp_annotations:
+              summary: Authova router connection capacity exceeded
+              runbook: Check pool sizes, leaked connections and rollout overlap before raising limits.
