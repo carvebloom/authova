@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: {go-version-file: go.mod, cache: true}
       - name: Prepare pinned Go dependencies (explicit network step)
         run: go mod download
@@ -45,15 +45,26 @@ jobs:
       AUTHOVA_TEST_VALKEY_ADDRESS: 127.0.0.1:6379
       AUTHOVA_MASTER_KEY_FILE: /tmp/authova_quality_ci-test-master
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: {go-version-file: go.mod, cache: true}
       - name: Prepare pinned Go dependencies (explicit network step)
         run: go mod download
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: {node-version: '26'}
-      - uses: arduino/setup-protoc@v3
-        with: {version: '36.2', repo-token: '${{ secrets.GITHUB_TOKEN }}'}
+      - &install-protoc
+        name: Install verified protoc 36.2
+        shell: bash
+        run: |
+          test "$RUNNER_OS/$RUNNER_ARCH" = Linux/X64
+          dest="$(mktemp -d "$RUNNER_TEMP/protoc.XXXXXXXX")"
+          cd "$dest"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+            https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-linux-x86_64.zip -o protoc.zip
+          echo '121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278  protoc.zip' | sha256sum --check
+          unzip -q protoc.zip
+          test "$(bin/protoc --version)" = 'libprotoc 36.2'
+          echo "$dest/bin" >> "$GITHUB_PATH"
       - run: python3 scripts/generate-api.py --install-tools --check
       - name: Prepare owned disposable database configuration
         run: |
@@ -83,15 +94,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: {go-version-file: go.mod, cache: true}
       - name: Prepare pinned Go dependencies (explicit network step)
         run: go mod download
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: {node-version: '26', cache: npm, cache-dependency-path: console/web/package-lock.json}
-      - uses: arduino/setup-protoc@v3
-        with: {version: '36.2', repo-token: '${{ secrets.GITHUB_TOKEN }}'}
+      - *install-protoc
       - run: python3 scripts/generate-api.py --install-tools --check
       - run: make build-all ent-check
       - run: git diff --exit-code -- internal/ent
@@ -110,10 +120,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: {go-version-file: go.mod, cache: true}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: {node-version: '26', cache: npm, cache-dependency-path: console/web/package-lock.json}
       - name: Prepare isolated failover dependencies
         run: |
