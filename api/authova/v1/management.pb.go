@@ -10624,6 +10624,8 @@ func (x *OrganizationMemberPageItemsList) GetIsNull() bool {
 
 type ListOrganizationsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Search        *string                `protobuf:"bytes,3,opt,name=search,proto3,oneof" json:"search,omitempty"`
+	ActiveOnly    *bool                  `protobuf:"varint,4,opt,name=active_only,json=activeOnly,proto3,oneof" json:"active_only,omitempty"`
 	Cursor        *string                `protobuf:"bytes,1,opt,name=cursor,proto3,oneof" json:"cursor,omitempty"`
 	Limit         *int64                 `protobuf:"varint,2,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -10658,6 +10660,20 @@ func (x *ListOrganizationsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListOrganizationsRequest.ProtoReflect.Descriptor instead.
 func (*ListOrganizationsRequest) Descriptor() ([]byte, []int) {
 	return file_api_authova_v1_management_proto_rawDescGZIP(), []int{170}
+}
+
+func (x *ListOrganizationsRequest) GetSearch() string {
+	if x != nil && x.Search != nil {
+		return *x.Search
+	}
+	return ""
+}
+
+func (x *ListOrganizationsRequest) GetActiveOnly() bool {
+	if x != nil && x.ActiveOnly != nil {
+		return *x.ActiveOnly
+	}
+	return false
 }
 
 func (x *ListOrganizationsRequest) GetCursor() string {
@@ -12337,10 +12353,15 @@ const file_api_authova_v1_management_proto_rawDesc = "" +
 	"\ais_null\x18\x02 \x01(\bR\x06isNull:\x04\xd0\xf3\x18\x01\"\x83\x01\n" +
 	"\x1fOrganizationMemberPageItemsList\x12A\n" +
 	"\x06values\x18\x01 \x03(\v2).authova.management.v1.OrganizationMemberR\x06values\x12\x17\n" +
-	"\ais_null\x18\x02 \x01(\bR\x06isNull:\x04\xd0\xf3\x18\x01\"\xd0\x01\n" +
+	"\ais_null\x18\x02 \x01(\bR\x06isNull:\x04\xd0\xf3\x18\x01\"\x9d\x03\n" +
 	"\x18ListOrganizationsRequest\x12P\n" +
-	"\x06cursor\x18\x01 \x01(\tB3\xea\xf3\x18/{\"in\":\"query\",\"name\":\"cursor\",\"required\":false}H\x00R\x06cursor\x88\x01\x01\x12M\n" +
-	"\x05limit\x18\x02 \x01(\x03B2\xea\xf3\x18.{\"in\":\"query\",\"name\":\"limit\",\"required\":false}H\x01R\x05limit\x88\x01\x01B\t\n" +
+	"\x06search\x18\x03 \x01(\tB3\xea\xf3\x18/{\"in\":\"query\",\"name\":\"search\",\"required\":false}H\x00R\x06search\x88\x01\x01\x12^\n" +
+	"\vactive_only\x18\x04 \x01(\bB8\xea\xf3\x184{\"in\":\"query\",\"name\":\"active_only\",\"required\":false}H\x01R\n" +
+	"activeOnly\x88\x01\x01\x12P\n" +
+	"\x06cursor\x18\x01 \x01(\tB3\xea\xf3\x18/{\"in\":\"query\",\"name\":\"cursor\",\"required\":false}H\x02R\x06cursor\x88\x01\x01\x12M\n" +
+	"\x05limit\x18\x02 \x01(\x03B2\xea\xf3\x18.{\"in\":\"query\",\"name\":\"limit\",\"required\":false}H\x03R\x05limit\x88\x01\x01B\t\n" +
+	"\a_searchB\x0e\n" +
+	"\f_active_onlyB\t\n" +
 	"\a_cursorB\b\n" +
 	"\x06_limit\"\xda\x01\n" +
 	"\x19CreateOrganizationRequest\x12j\n" +

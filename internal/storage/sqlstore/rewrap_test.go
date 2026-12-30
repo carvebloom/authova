@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/gob"
 	"encoding/hex"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -110,10 +111,10 @@ func TestKeyRotationRehearsal(t *testing.T) {
 				if e := tx.CreateFamily("family", "client", "session", 1800000000); e != nil {
 					return e
 				}
-				if e := tx.PutRefresh(domain.Refresh{Digest: "refresh", FamilyID: "family", ClientID: "client", Generation: 1, Expires: 1800000000, Data: []byte("opaque")}); e != nil {
+				if e := tx.CreateRefresh(domain.Refresh{Digest: "refresh", FamilyID: "family", ClientID: "client", Generation: 1, Expires: 1800000000, Data: []byte("opaque")}); e != nil {
 					return e
 				}
-				if e := tx.PutToken(domain.Token{ID: "token", ClientID: "client", UserID: "user1", Subject: "user1", SessionID: "session", FamilyID: "family", Expires: 1800000000, Epoch: 7}); e != nil {
+				if e := tx.CreateToken(domain.Token{ID: "token", ClientID: "client", UserID: "user1", Subject: "user1", SessionID: "session", FamilyID: "family", Expires: 1800000000, Epoch: 7}); e != nil {
 					return e
 				}
 				if e := tx.PutChallenge(domain.Challenge{ID: "challenge", FlowID: "flow", Kind: "email", Destination: "user1@example.test", Digest: "digest", Expires: 1800000000}); e != nil {
@@ -311,6 +312,7 @@ func TestKeyRotationRehearsal(t *testing.T) {
 				_, e = tx.Idempotency("idem", "fp")
 				return e
 			}))
+			must(store.App(ctx, scope, true, func(tx ports.AppTx) error { return checkRotatedTokens(t, tx) }))
 			t.Logf("legacy codec/ciphertext upgraded across all scoped/platform table selections; %d payloads, one-row resume, corruption rollback, inventory and retirement verified", total)
 		})
 	}
@@ -353,4 +355,49 @@ func legacyGob(kind string, plain []byte) ([]byte, error) {
 	var b bytes.Buffer
 	e := gob.NewEncoder(&b).Encode(target)
 	return b.Bytes(), e
+}
+
+// The encrypted payload predates these state transitions. The relational flags
+// must remain authoritative, including after key rotation and duplicate issuance.
+func checkRotatedTokens(t *testing.T, tx ports.AppTx) error {
+	t.Helper()
+	r, err := tx.Refresh("refresh", true)
+	if err != nil {
+		return err
+	}
+	wrong := r
+	wrong.Generation++
+	if !errors.Is(tx.ConsumeRefresh(wrong), domain.ErrConflict) {
+		t.Fatal("wrong generation consumed")
+	}
+	if err := tx.ConsumeRefresh(r); err != nil {
+		return err
+	}
+	if !errors.Is(tx.ConsumeRefresh(r), domain.ErrConflict) {
+		t.Fatal("double consume")
+	}
+	other := r
+	other.Digest = "other"
+	for _, duplicate := range []domain.Refresh{r, other} {
+		if !errors.Is(tx.CreateRefresh(duplicate), domain.ErrConflict) {
+			t.Fatal("duplicate digest or generation accepted")
+		}
+	}
+	if got, err := tx.Refresh(r.Digest, false); err != nil || !got.Used {
+		t.Fatal("refresh consumption lost")
+	}
+	tok, err := tx.Token("token")
+	if err != nil {
+		return err
+	}
+	if err := tx.RevokeAccessToken(tok.ID); err != nil {
+		return err
+	}
+	if !errors.Is(tx.CreateToken(tok), domain.ErrConflict) {
+		t.Fatal("duplicate access token accepted")
+	}
+	if got, err := tx.Token(tok.ID); err != nil || !got.Revoked {
+		t.Fatal("revocation lost")
+	}
+	return nil
 }

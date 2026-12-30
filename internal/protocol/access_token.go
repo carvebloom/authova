@@ -220,8 +220,7 @@ func (p *Provider) revoke(w http.ResponseWriter, r *http.Request) {
 		if c.ClientID == id {
 			tok, e := req(ctx).Tx.Token(c.ID)
 			if e == nil {
-				tok.Revoked = true
-				dependency(ctx, req(ctx).Tx.PutToken(tok))
+				dependency(ctx, req(ctx).Tx.RevokeAccessToken(tok.ID))
 			} else if !errors.Is(e, domain.ErrNotFound) {
 				dependency(ctx, e)
 			}

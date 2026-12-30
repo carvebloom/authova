@@ -194,6 +194,28 @@ func TestOrganizationDirectoryAndOIDCLifecycle(t *testing.T) {
 		}
 		created := createTestOrganization(t, f)
 		other := createTestOrganization(t, f)
+		for _, query := range []string{"?active_only=no", "?active_only=true&active_only=false"} {
+			if code, _ := organizationHTTP(t, f, "GET", query, "", nil); code != 400 {
+				t.Fatalf("invalid organization filter status %d", code)
+			}
+		}
+		for _, tc := range []struct {
+			search string
+			active bool
+			want   int
+		}{
+			{created.Organization.Slug, false, 1}, {created.Organization.ID, false, 1}, {created.App.ID, false, 1}, {created.Organization.Slug, true, 0}, {"%", false, 0}, {"_", false, 0},
+		} {
+			query := url.Values{"search": {tc.search}}
+			if tc.active {
+				query.Set("active_only", "true")
+			}
+			status, body := organizationHTTP(t, f, "GET", "?"+query.Encode(), "", nil)
+			var page domain.Page[domain.Organization]
+			if status != 200 || json.Unmarshal(body, &page) != nil || len(page.Items) != tc.want || tc.want == 1 && page.Items[0].ID != created.Organization.ID {
+				t.Fatalf("organization filter failed, status=%d count=%d want=%d", status, len(page.Items), tc.want)
+			}
+		}
 		user := domain.User{ID: application.ID(), AppID: created.App.ID, Status: "active", Epoch: 1, CreatedAt: time.Now(), DisplayName: "Directory member", Email: "same@example.com", PasswordHash: f.user1.PasswordHash}
 		scope, _ := domain.AppScope(created.App.ID)
 		if e := f.store.App(ctx, scope, true, func(tx ports.AppTx) error {

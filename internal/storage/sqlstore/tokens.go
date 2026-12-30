@@ -76,15 +76,25 @@ func (t *tx) Token(id string) (domain.Token, error) {
 	return out, e
 }
 
-func (t *tx) PutToken(tok domain.Token) error {
+func (t *tx) CreateToken(tok domain.Token) error {
+	if !t.write || tok.Revoked {
+		return domain.ErrForbidden
+	}
 	b, e := t.seal("token", tok)
 	if e != nil {
 		return e
 	}
-	q := t.entities().AccessToken.Create().SetAppID(t.app).SetID(tok.ID).SetClientID(tok.ClientID).SetNillableUserID(optionalString(tok.UserID)).SetNillableSessionID(optionalString(tok.SessionID)).SetNillableFamilyID(optionalString(tok.FamilyID)).SetExpiresAt(tok.Expires).SetRevoked(int8(boolInt(tok.Revoked))).SetPayload(b).OnConflict(t.conflictColumns([]string{"app_id", "id"}, []string{"revoked", "payload"})...)
-	return t.typedUpsert(func() error { return q.Exec(t.ctx) }, func() (bool, error) {
-		return t.entities().AccessToken.Query().Where(accesstoken.AppIDEQ(t.app), accesstoken.IDEQ(tok.ID)).Exist(t.ctx)
-	})
+	q := t.entities().AccessToken.Create().SetAppID(t.app).SetID(tok.ID).SetClientID(tok.ClientID).SetNillableUserID(optionalString(tok.UserID)).SetNillableSessionID(optionalString(tok.SessionID)).SetNillableFamilyID(optionalString(tok.FamilyID)).SetExpiresAt(tok.Expires).SetRevoked(0).SetPayload(b)
+	return classify(q.Exec(t.ctx), "insert")
+}
+
+// Revocation only moves forward. Never reinsert a row removed by maintenance.
+func (t *tx) RevokeAccessToken(id string) error {
+	if !t.write {
+		return domain.ErrForbidden
+	}
+	_, err := t.entities().AccessToken.Update().Where(accesstoken.AppIDEQ(t.app), accesstoken.IDEQ(id)).SetRevoked(1).Save(t.ctx)
+	return classify(err)
 }
 
 // ActiveToken performs one fresh primary snapshot read, including all revocation facts.
@@ -126,16 +136,37 @@ func (t *tx) Refresh(digest string, lock bool) (domain.Refresh, error) {
 	return out, e
 }
 
-func (t *tx) PutRefresh(r domain.Refresh) error {
+func (t *tx) CreateRefresh(r domain.Refresh) error {
+	if !t.write || r.Used {
+		return domain.ErrForbidden
+	}
 	b, e := t.seal("refresh", r)
 	if e != nil {
 		return e
 	}
-	q := t.entities().RefreshToken.Create().SetAppID(t.app).SetID(r.Digest).SetFamilyID(r.FamilyID).SetGeneration(r.Generation).SetUsed(int8(boolInt(r.Used))).SetExpiresAt(r.Expires).SetPayload(b).OnConflict(t.conflictColumns([]string{"app_id", "digest"}, []string{"used", "payload"})...)
-	return t.typedUpsert(func() error { return q.Exec(t.ctx) }, func() (bool, error) {
-		return t.entities().RefreshToken.Query().Where(refreshtoken.AppIDEQ(t.app), refreshtoken.IDEQ(r.Digest)).Exist(t.ctx)
-	})
+	q := t.entities().RefreshToken.Create().SetAppID(t.app).SetID(r.Digest).SetFamilyID(r.FamilyID).SetGeneration(r.Generation).SetUsed(0).SetExpiresAt(r.Expires).SetPayload(b)
+	return classify(q.Exec(t.ctx), "insert")
 }
+
+// ConsumeRefresh runs after the family and token locks. A missing or already
+// consumed generation must not be recreated or advance the rotation.
+func (t *tx) ConsumeRefresh(r domain.Refresh) error {
+	if !t.write {
+		return domain.ErrForbidden
+	}
+	n, err := t.entities().RefreshToken.Update().Where(
+		refreshtoken.AppIDEQ(t.app), refreshtoken.IDEQ(r.Digest), refreshtoken.UsedEQ(0),
+		refreshtoken.FamilyIDEQ(r.FamilyID), refreshtoken.GenerationEQ(r.Generation),
+	).SetUsed(1).Save(t.ctx)
+	if err != nil {
+		return classify(err)
+	}
+	if n != 1 {
+		return domain.ErrConflict
+	}
+	return nil
+}
+
 func (t *tx) CreateFamily(id, client, session string, expires int64) error {
 	if !t.write {
 		return domain.ErrForbidden

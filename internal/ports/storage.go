@@ -135,6 +135,7 @@ type ExpiringBan struct {
 type UserTx interface {
 	User(string, bool) (domain.User, error)
 	FindUser(string, string) (domain.User, error)
+	IdentifierOwner(kind, digest string) (string, error)
 	Users(string, int) ([]domain.User, error)
 	Directory(DirectoryFilter) ([]DirectoryEntry, error)
 	ExpiringBans(int64, string, int64, int) ([]ExpiringBan, error)
@@ -175,12 +176,14 @@ type ProtocolTx interface {
 	Code(string, bool) (domain.Code, error)
 	PutCode(domain.Code) error
 	Token(string) (domain.Token, error)
-	PutToken(domain.Token) error
+	CreateToken(domain.Token) error
+	RevokeAccessToken(string) error
 	ActiveToken(string) (domain.Token, error)
 	// The protocol transaction fallback separately verifies required session MFA.
 	IntrospectionState(string, string) (domain.Client, domain.TokenState, bool, error)
 	Refresh(string, bool) (domain.Refresh, error)
-	PutRefresh(domain.Refresh) error
+	CreateRefresh(domain.Refresh) error
+	ConsumeRefresh(domain.Refresh) error
 	CreateFamily(string, string, string, int64) error
 	LockFamily(string) (bool, error)
 	RevokeFamily(string) error
@@ -204,6 +207,7 @@ type FederationTx interface {
 
 // SigningTx is a capability of the same App-bound transaction.
 type SigningTx interface {
+	CurrentSigningKey() (domain.SigningKey, error)
 	Keys() ([]domain.SigningKey, error)
 	VerificationKeys() ([]domain.SigningKey, error)
 	PutKey(domain.SigningKey) error

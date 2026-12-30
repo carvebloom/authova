@@ -15,6 +15,11 @@ import (
 // The issuer must separately prove that the named fresh fixture is owned.
 func disposableMySQLFixture(t *testing.T) (*fixture, *sql.DB) {
 	t.Helper()
+	return disposableMySQLWithBudget(t, 0)
+}
+
+func disposableMySQLWithBudget(t *testing.T, managedSlots int) (*fixture, *sql.DB) {
+	t.Helper()
 	name := os.Getenv("AUTHOVA_TEST_DISPOSABLE_DATABASE")
 	dsn := os.Getenv("AUTHOVA_TEST_MYSQL_DSN")
 	if name == "" && dsn == "" && os.Getenv("AUTHOVA_TEST_DATABASE_DIALECT") == "" {
@@ -33,5 +38,5 @@ func disposableMySQLFixture(t *testing.T) (*fixture, *sql.DB) {
 			t.Error("disposable store close failed")
 		}
 	})
-	return setup(t, "mysql", dsn), db
+	return setupWithLoginBudget(t, "mysql", dsn, false, false, "", managedSlots), db
 }

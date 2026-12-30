@@ -16,6 +16,7 @@ import (
 
 type transactionKey struct{}
 type requestContext struct {
+	signer                *parsedSigner
 	OrganizationAdmission *domain.OrganizationAdmission
 	Tx                    ports.AppTx
 	Introspection         ports.IntrospectionReader

@@ -148,3 +148,16 @@ func TestInvalidOrFailedPolicyFailsClosed(t *testing.T) {
 		}
 	}
 }
+
+func TestKDFSharedAdmissionIsDistinctFromAppLimit(t *testing.T) {
+	m := New(8, 1, 8, nil)
+	ctx := context.Background()
+	release, err := m.Acquire(ctx, "", KDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if _, err = m.Acquire(ctx, "", KDF); !errors.Is(err, domain.ErrKDFCapacity) || !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatal("missing KDF overload signal", err)
+	}
+}

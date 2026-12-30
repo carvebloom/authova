@@ -16,6 +16,7 @@ import (
 
 	"github.com/carvebloom/authova/internal/diagnostic"
 	"github.com/carvebloom/authova/internal/domain"
+	"github.com/carvebloom/authova/internal/ent"
 	"github.com/carvebloom/authova/internal/ent/app"
 	migrationcatalog "github.com/carvebloom/authova/internal/migrations"
 	"github.com/carvebloom/authova/internal/observability"
@@ -40,6 +41,7 @@ func (s *Store) now() time.Time {
 
 type Store struct {
 	introspection      atomic.Pointer[sql.Stmt]
+	routeReader        *ent.AppClient
 	clock              func() time.Time
 	ObserveTransaction func(bool, time.Duration, error)
 	Admission          *resource.Manager
@@ -87,6 +89,7 @@ func Open(ctx context.Context, dialect, dsn, baseURL string, vault *secure.Vault
 	db.SetConnMaxLifetime(30 * time.Minute)
 	db.SetConnMaxIdleTime(5 * time.Minute)
 	s := &Store{db: db, dialect: dialect, baseURL: strings.TrimRight(baseURL, "/"), vault: vault}
+	s.routeReader = s.newRouteReader()
 	connect, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if e = db.PingContext(connect); e != nil {
@@ -200,7 +203,10 @@ func (s *Store) runTransaction(ctx context.Context, app string, write bool, lock
 			s.ObserveTransaction(write, time.Since(started), err)
 		}
 	}()
-	level := sql.LevelRepeatableRead
+	// Open pins REPEATABLE-READ on every pooled connection. MySQL's
+	// per-transaction write override expires at commit or rollback, so
+	// reads do not need a second SET TRANSACTION round trip.
+	level := sql.LevelDefault
 	if write {
 		level = sql.LevelReadCommitted
 	}
@@ -216,6 +222,9 @@ func (s *Store) runTransaction(ctx context.Context, app string, write bool, lock
 	}()
 
 	u := &tx{store: s, sql: t, ctx: ctx, app: app, write: write}
+	// All scoped views retain the same SQL transaction and write capability.
+	// Lazily install the driver and mutation hooks once per transaction.
+	u.entityClient = sync.OnceValue(u.newEntityClient)
 	if write && app != "" {
 		if e = u.lockOrganization(lock); e != nil {
 			return e
@@ -283,25 +292,23 @@ func (s *Store) RouteApp(ctx context.Context, key string) (domain.App, error) {
 		}
 		defer release()
 	}
-	var out domain.App
-	err := s.transaction(ctx, "", false, func(t *tx) error {
-		row, e := t.entities().App.Query().Where(app.AppKeyEQ(key)).Only(ctx)
-		if e != nil {
-			return classify(e)
-		}
-		out, e = appDomain(row)
-		return e
-	})
-	return out, err
+	// One autocommit SELECT is a consistent snapshot. Never reuse the
+	// returned row for a subsequent authorization decision.
+	row, err := s.routeReader.Query().Where(app.AppKeyEQ(key)).Only(ctx)
+	if err != nil {
+		return domain.App{}, classify(err)
+	}
+	return appDomain(row)
 }
 
 type tx struct {
-	org   string
-	store *Store
-	sql   *sql.Tx
-	ctx   context.Context
-	app   string
-	write bool
+	entityClient func() *ent.Client
+	org          string
+	store        *Store
+	sql          *sql.Tx
+	ctx          context.Context
+	app          string
+	write        bool
 }
 
 func (t *tx) exec(q string, args ...any) error {

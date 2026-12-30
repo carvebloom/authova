@@ -22,8 +22,15 @@ function requireAck(valid: unknown): asserts valid {
     })
 }
 
-export function listOrganizations(cursor?: string) {
-  return apiFetch<Schema['OrganizationPage']>(root, { query: { cursor, limit: 20 } })
+export function listOrganizations(cursor?: string, search = '', activeOnly = false) {
+  return apiFetch<Schema['OrganizationPage']>(root, {
+    query: {
+      cursor,
+      limit: 20,
+      search: search || undefined,
+      active_only: activeOnly ? 'true' : undefined,
+    },
+  })
 }
 export async function createOrganization(
   body: Schema['OrganizationCreate'],

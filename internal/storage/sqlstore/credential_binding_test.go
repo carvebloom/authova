@@ -72,3 +72,39 @@ func TestUserPayloadBoundToRecord(t *testing.T) {
 		}
 	}
 }
+
+func TestCurrentSigningKeyMySQL(t *testing.T) {
+	s, _ := outboxFixture(t, "mysql")
+	ctx := t.Context()
+	for _, app := range []string{"first", "second"} {
+		if _, err := s.db.ExecContext(ctx, "INSERT INTO apps(id,app_key,slug,name,status,config_version,created_at) VALUES(?,?,?,?,'active',1,0)", app, app, app, app); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.transaction(ctx, app, true, func(x *tx) error {
+			if _, e := x.CurrentSigningKey(); !errors.Is(e, domain.ErrUnavailable) {
+				t.Fatal("accepted missing or cross-app signer")
+			}
+			key := domain.SigningKey{AppID: app, ID: "live", Current: true, Private: []byte("synthetic")}
+			if err := x.PutKey(key); err != nil {
+				return err
+			}
+			if err := x.exec("INSERT INTO signing_keys(app_id,id,current_key,retire_at,revoked_at,payload) VALUES(?, 'history',0,0,1,?)", app, []byte("unreadable")); err != nil {
+				return err
+			}
+			got, err := x.CurrentSigningKey()
+			if err != nil || got.ID != key.ID || got.AppID != app || !got.Current {
+				t.Fatal("live signer selection failed", err)
+			}
+			key.RevokedAt = 1
+			if err := x.PutKey(key); err != nil {
+				return err
+			}
+			if _, err = x.CurrentSigningKey(); !errors.Is(err, domain.ErrUnavailable) {
+				t.Fatal("accepted revoked key")
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

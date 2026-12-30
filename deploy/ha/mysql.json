@@ -13,5 +13,12 @@
     "PasswordFile": "/run/secrets/mysql-monitor",
     "ServerName": "writer.db.internal"
   },
-  "MetricsListen": "127.0.0.1:19306"
+  "MetricsListen": "127.0.0.1:19306",
+  "Policy": {
+    "MaxConnections": 512,
+    "ProbeIntervalMS": 1000,
+    "ProbeTimeoutMS": 850,
+    "LeaseMS": 2500,
+    "DrainMS": 15000
+  }
 }

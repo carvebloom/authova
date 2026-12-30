@@ -364,12 +364,25 @@ go test -count=1 -parallel=2 -run '^TestLoginAndRefreshIsolation$' -v ./internal
 当全部成功且样本数达到 100 时按最近秩报告分位数。普通 CI 不设机器相关的延迟断言。
 本项使用回环 HTTP、进程内限流和真实 MySQL；浏览器、TLS 和 Valkey 路径须另验。
 
-并发上限由 `-login-workers`（默认 2，范围 1 到 8）、Go 的 `-parallel` 和账号数共同决定。
-例如八路抽样使用以下命令，每档用新的独占库，避免把前一档的登录状态和限流计数带入下一档。
+常规无拒绝测试的并发上限由 `-login-workers`（默认 2，范围 1 到 8）、Go 的 `-parallel` 和账号数共同决定。
+例如八路抽样使用以下命令，常规容量基准每档用新的独占库，避免把前一档的登录状态和限流计数带入下一档。
 
 ```sh
 go test -count=1 -parallel=8 -run '^TestLoginAndRefreshIsolation$' -v ./internal/integration -args -login-samples=100 -login-workers=8
 ```
+
+### 两个应用的突发过载检查
+
+在已迁移、仅用于本次测试的 MySQL 库设置 `AUTHOVA_TEST_MYSQL_DSN` 和 `AUTHOVA_TEST_DISPOSABLE_DATABASE` 后运行 `make test-login-burst`。按 50、100、200 路串行执行，每档 200 个独立账号。三档可共用该一次性库，每档重新创建应用、用户、进程内限流器和连接池。每次均使用独立 Cookie、PKCE、令牌链，校验轮换、用户归属及内省。
+
+- 仅启用 `-login-burst` 才允许 9 到 200 路。必须达到请求并发，两个应用都须有成功流程。密码步骤过载只允许对应 KDF 准入拒绝的 503 且带 `Retry-After: 1`。不自动重放写请求。检查拒绝计数、连接归还和关闭后 goroutine 增量。
+- `make test-login-burst` 复用原始对照组，两个 KDF 计算槽，单独测登录有界队列。
+- `make test-login-managed` 接入与 Core 相同的 HTTP、DB、KDF 资源管理器，每实例使用 32 条 MySQL 连接、4 个 KDF 计算槽，给管理请求保留 1 个，默认每个应用最多同时使用 2 个。
+- `make test-login-latency` 在资源充足的独占测试机上使用 GOMAXPROCS=8、每实例 5 个 KDF 槽（含 1 个管理预留）、每应用 2 槽，200 个账号并发完成，任何拒绝或登录 P95 超过 5 秒均失败。此门按需运行，耗时包含客户端和本地回环开销。自选档位可用 `-login-strict` 单独要求零拒绝。
+- `make test-login-latency-pair` 串行测单实例和双实例，每档 200 并发、200 个独立账号。登录 P95 ≤ 5 秒，刷新 P95 ≤ 250 毫秒，任意拒绝均失败。用专属测试库，运行账号 DSN 显式设置 `charset=utf8mb4&collation=utf8mb4_bin&interpolateParams=true`，不启用多语句。保留现有 TLS 和身份设置。单实例 5 个 KDF 槽，每应用 2 个；双实例各 4 个，每应用每实例 1 个。GOMAXPROCS=8、GOGC=100，每实例连接上限 32。本地验证使用 MySQL 8.4.11（4 CPU、2 GiB 上限）。重复五轮检查波动，分别保留超限和失败。两档的应用配额仅写入当次生成的测试应用。
+- `make test-login-replicas` 在同一进程运行两个独立的 Core HTTP 服务，各自持有连接池和资源管理器，共享同一 MySQL 数据库、签名材料和进程内限流器。每位用户的连续请求交替投递到两个真实回环监听端口，保持原 issuer、Host 和 cookie。记录两端密码请求数、排队结果和合计等池时间。
+- `make test-login-sustained` 在一个受管实例、两应用和同一连接池上用 50 路闭环连续完成 2000 个不同账号的全流程。每 250 次记录累计墙钟时间，任何拒绝均失败。此项衡量固定工作量下的持续吞吐，不能替代长时间稳定性测试。
+- 每档按成功样本延迟、拒绝率、整体完成吞吐分别看。检查通过仅表示过载行为符合约束。生产的跨机网络、TLS、共享 Valkey 限流以及完整资源竞争仍需单独测量。
 
 `peak` 记录同时占用客户端槽的最大数量。`completedPerSecond` 按创建账号之后到所有客户端完成的墙钟时间计算，包含调度、登录、刷新和两次 userinfo，单位为完整流程每秒。
 
@@ -417,5 +430,13 @@ AUTHOVA_TEST_DIRECTORY_SCALE=10000000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
 
 - `make check` 覆盖 cmd/authova-router 的多数票、连接隔离、租约过期、状态指标与配置模板，及 Console 跨代密文拒绝。`make test-python` 验证本地命令失败、无对应拒绝计数、请求成功、状态漂移或代理退出均不能产生拒绝通过。
 - `make test-auto-failover` 需要本地 Docker、Go、OpenSSL 和预载的 mysql:8.4.11、valkey/valkey:9.1-alpine、alpine:3.23。脚本在两个独立内网串行运行，依次验证三节点 MySQL 单主复制组、Valkey 主从与三个 Sentinel。仅使用全新匿名卷，主节点停止后保留原卷受控重新入组，验证追平、第二次选主及新写。拒绝门要求多数票不足、一次客户端失败有精确对应的代理新拒绝计数、代理存活、幸存节点可直接应答。断开两个在线 Sentinel 的网络后须按原 IP 接回并再次读写。
+- `make test-ha-template` 额外需要 Compose、nginx:1.30.6-alpine 和已构建的 console/web/dist。使用随机项目、独立内网、回环临时端口及专用卷，把新构建的 Linux 二进制挂载到 Alpine，以生产模式启动模板三代理与 Core、Worker、Console。检查三代理健康、应用就绪与相互独立的两个代次文件，再成组重建并核对新容器 ID 和代次内容。此项不检验已发布镜像，工作流中与选主及浏览器演练串行。
 - GitHub CI 的 automatic-failover 作业运行 `make test-auto-failover-browser`，包含上述全部场景。额外需要根目录 npm ci、Playwright Chromium 与新构建的 console/web/dist。唯一临时发布端口为回环随机 Console 端口。用独立 MySQL、真实 Core、Console 和合成 MFA 身份，在浏览器提交登录表单，确认新主保有原缓存记录时旧会话仍返回 401，重新登录后验证退出 204 和再次 401。动态材料不进日志。仅本地定向调试可用 `python3 -B scripts/automatic-failover.py --lane mysql` 或 `--lane valkey --browser`。
 - 两种入口均只清理本轮容器、匿名卷、网络和临时构建目录。首次故障耗时从断主命令返回起算到首次成功读回。单机 Docker 分区不等于跨物理机容灾，未证明无损、固定恢复时间或长期负载稳定。详见 [部署和恢复](deploy/ha/README.md)。
+
+
+### 一次性 MySQL 生命周期检查
+
+`make test-mysql-lifecycle` 需要本地 Go、Docker 和预载的 mysql:8.4.11。它只在新建容器上使用随机回环端口和临时账号，运行迁移、限量清理、密钥轮换以及备份前建样、备份后变更、第二库恢复验证。每个指定用例都必须实际运行，跳过或缺失算失败。备份仅在内存传递，临时身份材料在私有目录内，结束后按本次容器 ID 清除匿名卷。此检查覆盖逻辑恢复与凭据隔离，未测跨主机恢复或时间点恢复。
+
+需要十分钟真实令牌周期检查时运行 `python3 -B scripts/mysql_lifecycle.py --soak`。该选项在上述步骤后使用原库持续内省，验证跨越原五分钟令牌寿命和至少两次轮换。

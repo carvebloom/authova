@@ -52,8 +52,15 @@ func (p *platformTx) Organization(id string, lock bool) (domain.Organization, er
 	}
 	return organizationDomain(r), nil
 }
-func (p *platformTx) Organizations(after string, n int) ([]domain.Organization, error) {
-	rows, e := p.entities().Organization.Query().Where(organization.IDGT(after)).Order(ent.Asc(organization.FieldID)).Limit(n).All(p.ctx)
+func (p *platformTx) Organizations(after string, n int, search string, activeOnly bool) ([]domain.Organization, error) {
+	q := p.entities().Organization.Query().Where(organization.IDGT(after))
+	if activeOnly {
+		q.Where(organization.StatusEQ("active"))
+	}
+	if search != "" {
+		q.Where(organization.Or(organization.IDEQ(search), organization.AppIDEQ(search), organization.NameHasPrefix(search), organization.SlugHasPrefix(search)))
+	}
+	rows, e := q.Order(ent.Asc(organization.FieldID)).Limit(n).All(p.ctx)
 	if e != nil {
 		return nil, classify(e)
 	}

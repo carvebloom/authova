@@ -105,7 +105,7 @@ quality-code: boundaries
 quality-coverage:
 	python3 -B scripts/quality/coverage.py
 benchmark:
-	go test -run '^$$' -bench '^(BenchmarkJobPage|BenchmarkReportBatch|BenchmarkTokenProfileCPU)$$' -benchmem -count=3 -p=1 ./internal/application ./internal/protocol
+	go test -run '^$$' -bench '^(BenchmarkJobPage|BenchmarkReportBatch|BenchmarkTokenProfileCPU|BenchmarkSignerPair)$$' -benchmem -count=3 -p=1 ./internal/application ./internal/protocol
 
 # Dedicated, opt-in campaign. The Go tests verify ownership before any fixture write.
 .PHONY: test-scale
@@ -121,3 +121,37 @@ test-auto-failover:
 .PHONY: test-auto-failover-browser
 test-auto-failover-browser:
 	python3 -B scripts/automatic-failover.py --browser
+
+.PHONY: test-ha-template test-login-burst test-mysql-lifecycle
+test-mysql-lifecycle:
+	python3 -B scripts/mysql_lifecycle.py
+
+test-ha-template:
+	python3 -B scripts/automatic-failover.py --lane template
+
+.PHONY: test-login-managed test-login-replicas
+test-login-managed: LOGIN_PROFILE = -login-managed
+test-login-replicas: LOGIN_PROFILE = -login-managed -login-peer
+test-login-burst test-login-managed test-login-replicas:
+	@test -n "$$AUTHOVA_TEST_MYSQL_DSN" && test -n "$$AUTHOVA_TEST_DISPOSABLE_DATABASE"
+	@set -e; for clients in 50 100 200; do \
+		go test -count=1 -v -parallel=$$clients -run '^TestLoginAndRefreshIsolation$$' ./internal/integration -args -login-samples=200 -login-burst -login-workers=$$clients $(LOGIN_PROFILE); \
+	done
+
+.PHONY: test-login-latency
+test-login-latency:
+	@test -n "$$AUTHOVA_TEST_MYSQL_DSN" && test -n "$$AUTHOVA_TEST_DISPOSABLE_DATABASE"
+	GOMAXPROCS=8 go test -count=1 -v -parallel=200 -run '^TestLoginAndRefreshIsolation$$' ./internal/integration -args -login-samples=200 -login-workers=200 -login-burst -login-managed -login-slots=5 -login-app-slots=2 -login-p95-limit=5s
+
+# Opt-in, serial only. Use the pinned utf8mb4 test DSN from TESTING.md.
+.PHONY: test-login-latency-pair
+test-login-latency-pair:
+	@test -n "$$AUTHOVA_TEST_MYSQL_DSN" && test -n "$$AUTHOVA_TEST_DISPOSABLE_DATABASE"
+	@set -e; for profile in '-login-slots=5 -login-app-slots=2' '-login-peer -login-slots=4 -login-app-slots=1'; do \
+		GOMAXPROCS=8 GOGC=100 go test -count=1 -v -parallel=200 -run '^TestLoginAndRefreshIsolation$$' ./internal/integration -args -login-samples=200 -login-workers=200 -login-burst -login-managed -login-p95-limit=5s -refresh-p95-limit=250ms $$profile; \
+	done
+
+.PHONY: test-login-sustained
+test-login-sustained:
+	@test -n "$$AUTHOVA_TEST_MYSQL_DSN" && test -n "$$AUTHOVA_TEST_DISPOSABLE_DATABASE"
+	go test -count=1 -v -parallel=50 -run '^TestLoginAndRefreshIsolation$$' ./internal/integration -args -login-samples=2000 -login-workers=50 -login-burst -login-managed -login-sustained

@@ -57,7 +57,11 @@ func (s *Server) loginAction(w http.ResponseWriter, r *http.Request, scope domai
 		if meta := securityMeta(r); meta != nil {
 			meta.SubjectRef = s.Service.Digest(app.ID, "security-subject", value)
 		}
+		start := time.Now()
 		e = s.Service.Authentication().PasswordLogin(r.Context(), scope, id, kind, value, r.Form.Get("password"))
+		if s.Metrics != nil {
+			s.Metrics.ObservePasswordLogin(time.Since(start), e)
+		}
 	case "challenges":
 		kind := r.Form.Get("channel")
 		value, normalErr := secure.Normalize(kind, r.Form.Get("destination"))

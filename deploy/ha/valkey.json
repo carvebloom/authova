@@ -24,5 +24,12 @@
     "ServerName": "cache.internal"
   },
   "EpochFile": "/var/lib/authova-router/valkey.epoch",
-  "MetricsListen": "127.0.0.1:19379"
+  "MetricsListen": "127.0.0.1:19379",
+  "Policy": {
+    "MaxConnections": 512,
+    "ProbeIntervalMS": 1000,
+    "ProbeTimeoutMS": 850,
+    "LeaseMS": 2500,
+    "DrainMS": 15000
+  }
 }

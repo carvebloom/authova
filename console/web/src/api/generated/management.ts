@@ -5271,6 +5271,8 @@ export interface operations {
     list_organizations: {
         parameters: {
             query?: {
+                search?: string;
+                active_only?: boolean;
                 cursor?: string;
                 limit?: number;
             };

@@ -48,6 +48,18 @@ func decodeProtoQuery(r *http.Request, in any) error {
 			if meta["in"] == "header" {
 				message.Set(field, protoreflect.ValueOfString(r.Header.Get(meta["name"].(string))))
 			} else if meta["in"] == "query" {
+				if field.Kind() == protoreflect.BoolKind {
+					values, present := r.URL.Query()[meta["name"].(string)]
+					if !present {
+						continue
+					}
+					if len(values) != 1 || (values[0] != "true" && values[0] != "false") {
+						*r = *r.WithContext(context.WithValue(r.Context(), queryDecodeError{}, domain.ErrInvalid))
+						continue
+					}
+					message.Set(field, protoreflect.ValueOfBool(values[0] == "true"))
+					continue
+				}
 				switch field.Name() {
 				case "limit":
 					message.Set(field, protoreflect.ValueOfInt64(int64(limit)))

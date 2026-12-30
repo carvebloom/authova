@@ -35,7 +35,7 @@ func (s AuthenticationService) PasswordLogin(ctx context.Context, scope domain.S
 	if e != nil && !errors.Is(e, domain.ErrNotFound) {
 		return e
 	}
-	if e2 := s.deps.CheckPassword(ctx, password, u.PasswordHash); e2 != nil {
+	if e2 := s.deps.checkLoginPassword(ctx, password, u.PasswordHash); e2 != nil {
 		if errors.Is(e2, domain.ErrUnauthenticated) {
 			// Never persist the submitted identifier or credentials. Audit failure cannot allow a login.
 			if err := s.store.App(ctx, scope, true, func(tx ports.AppTx) error {

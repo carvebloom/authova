@@ -67,3 +67,58 @@ func TestMetadataHasIndependentBoundAndDeadline(t *testing.T) {
 		t.Fatal("metadata wait ignored its caller deadline", err)
 	}
 }
+
+func TestPolicyReloadHasBusinessHeadroom(t *testing.T) {
+	m := New(1024, 4, 32, nil)
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	for i := 0; i < 27; i++ {
+		release, err := m.Acquire(ctx, "app", Database)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer release()
+	}
+	queued := queuedDatabaseAcquire(m, ctx, "app")
+	waitDatabaseQueue(t, m, 1)
+	metadata, err := m.AcquireMetadata(ctx)
+	if err != nil {
+		t.Fatal("policy reload starved", err)
+	}
+	defer metadata()
+	for i := 0; i < 4; i++ {
+		release, err := m.Acquire(WithManagement(ctx), "", Database)
+		if err != nil {
+			t.Fatal("lost management reserve", err)
+		}
+		defer release()
+	}
+	cancel()
+	if result := <-queued; result.release != nil || !errors.Is(result.err, context.Canceled) {
+		t.Fatal("queued request escaped its budget")
+	}
+}
+
+func TestPolicyTimeoutDoesNotPoisonNextRequest(t *testing.T) {
+	calls := 0
+	m := New(1024, 4, 32, func(context.Context, string) (domain.ResourceLimits, error) {
+		calls++
+		if calls == 1 {
+			return domain.ResourceLimits{}, domain.ErrUnavailable
+		}
+		return domain.DefaultResourceLimits(), nil
+	})
+	if _, err := m.Acquire(t.Context(), "app", HTTP); !errors.Is(err, domain.ErrUnavailable) || calls != 1 {
+		t.Fatal("missing fail-closed rejection")
+	}
+	for i := 0; i < 2; i++ {
+		release, err := m.Acquire(t.Context(), "app", HTTP)
+		if err != nil {
+			t.Fatal(err)
+		}
+		release()
+	}
+	if calls != 2 {
+		t.Fatal("successful policy was not cached")
+	}
+}

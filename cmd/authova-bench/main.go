@@ -86,7 +86,7 @@ func prepare(ctx context.Context, store *sqlstore.Store, f fixture, lifetime tim
 				return e
 			}
 			token := domain.Token{ID: application.ID(), ClientID: f.ClientID, UserID: id, Subject: id, SessionID: session.ID, Created: now.Unix(), Expires: now.Add(lifetime).Unix(), Epoch: user.Epoch, Scopes: []string{"api.read"}, Audiences: client.Audiences}
-			if e = t.PutToken(token); e != nil {
+			if e = t.CreateToken(token); e != nil {
 				return e
 			}
 			payload, e := json.Marshal(map[string]any{"iss": f.App.Issuer, "sub": id, "client_id": f.ClientID, "aud": client.Audiences, "scope": "api.read", "principal_type": "user", "sid": session.ID, "jti": token.ID, "iat": token.Created, "exp": token.Expires})

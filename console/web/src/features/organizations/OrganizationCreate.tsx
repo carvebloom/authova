@@ -7,18 +7,24 @@ import { randomIdempotencyKey, isReplayWindowOpen } from '../../shared/utils/ide
 import { Button } from '../../shared/components/Button'
 import { ErrorNotice } from '../../shared/components/ErrorNotice'
 import { TextField, TextAreaField } from '../../shared/components/Field'
+import { useOrganizationSearch } from './useOrganizationSearch'
 import { Dialog } from '../../shared/components/Dialog'
+
+function newAttempt() {
+  return { at: Date.now(), key: randomIdempotencyKey() }
+}
 
 export function Create({
   onClose,
   done,
-  sources,
 }: {
-  sources: Organization[]
   onClose: () => void
   done: (org: Organization) => void
 }) {
   const [sourceID, setSourceID] = useState('')
+  const { list, query, setQuery, pending: searching } = useOrganizationSearch(true)
+  const needsSelection = !sourceID && !!query.trim()
+  const sources = list.items.filter((item) => item.status === 'active')
   const source = sources.find((item) => item.id === sourceID)
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
@@ -31,7 +37,7 @@ export function Create({
   useProtection(busy || uncertain)
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (pending.current || (sourceID && !source)) return
+    if (pending.current || needsSelection || (sourceID && !source)) return
     if (
       new TextEncoder().encode(name.trim()).length > 200 ||
       !name.trim() ||
@@ -47,7 +53,7 @@ export function Create({
       )
       return
     }
-    const attempt = retry ?? { at: Date.now(), key: randomIdempotencyKey() }
+    const attempt = retry ?? newAttempt()
     if (!isReplayWindowOpen(attempt.at)) {
       setError(new ApiError({ status: 409, detail: '已超出核对窗口，请返回目录刷新。' }))
       return
@@ -85,6 +91,19 @@ export function Create({
         <p>创建后需明确添加普通用户为所有者才能启用。不会自动继承成员或项目授权。</p>
         <fieldset className="submission-fields" disabled={busy || uncertain}>
           <label>
+            查找共享组织
+            <input
+              className="input"
+              type="search"
+              placeholder="名称或标识前缀、完整 ID"
+              value={query}
+              onChange={(e) => {
+                setSourceID('')
+                setQuery(e.target.value)
+              }}
+            />
+          </label>
+          <label>
             身份域
             <select
               className="input"
@@ -99,10 +118,32 @@ export function Create({
               ))}
             </select>
           </label>
+          <div role="status">
+            {searching || list.loading
+              ? '正在查找启用组织…'
+              : !sources.length && !list.error
+                ? '没有匹配的启用组织。'
+                : null}
+          </div>
+          {(list.error || list.loadMoreError) && (
+            <ErrorNotice error={list.error || list.loadMoreError} />
+          )}
+          {list.error && (
+            <Button type="button" onClick={() => void list.reload()}>
+              重新查找
+            </Button>
+          )}
+          {list.nextCursor && (
+            <Button type="button" loading={list.loadingMore} onClick={list.loadMore}>
+              加载更多启用组织
+            </Button>
+          )}
           <p className="form-help">
             {sourceID
               ? '将共用账号、登录策略和发行者。每个客户端只归属一个组织。'
-              : '使用独立账号和发行者。共享选项仅列出目录已加载的启用组织。'}
+              : needsSelection
+                ? '请选择共享来源，或清空搜索后使用独立身份域。'
+                : '使用独立账号和发行者。如需共享，请先查找并选择启用组织。'}
           </p>
           <TextField
             label="组织名称"
@@ -133,7 +174,12 @@ export function Create({
           <Button type="button" disabled={busy} onClick={onClose}>
             {uncertain ? '返回目录核对' : '取消'}
           </Button>
-          <Button type="submit" variant="primary" loading={busy}>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={needsSelection || (!!sourceID && !source)}
+            loading={busy}
+          >
             {uncertain ? '原键核对' : '创建'}
           </Button>
         </div>

@@ -125,6 +125,7 @@ jobs:
           docker pull mysql:8.4.11
           docker pull valkey/valkey:9.1-alpine
           docker pull alpine:3.23
+          docker pull nginx:1.30.6-alpine
       - name: Validate router deployment and alert rules
         env:
           PROMTOOL_IMAGE: prom/prometheus:v3.15.0
@@ -132,4 +133,5 @@ jobs:
           sh deploy/ha/check-template.sh
           docker pull "$PROMTOOL_IMAGE"
           sh deploy/ha/check-alerts.sh
+      - run: make test-ha-template
       - run: make test-auto-failover-browser

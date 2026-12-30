@@ -122,7 +122,7 @@ func (s *Storage) CreateAccessToken(ctx context.Context, r op.TokenRequest) (id 
 	if e != nil {
 		return "", exp, e
 	}
-	e = req(ctx).Tx.PutToken(tok)
+	e = req(ctx).Tx.CreateToken(tok)
 	if e == nil && req(ctx).OrganizationAdmission != nil {
 		e = req(ctx).Tx.BindOrganizationToken(tok.ID, *req(ctx).OrganizationAdmission)
 	}
@@ -162,8 +162,7 @@ func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, r op.TokenRe
 	// Parameter/authorization rejection must not consume a still-valid refresh
 	// token. Actual reuse is handled separately by TokenRequestByRefreshToken.
 	if previous != nil {
-		previous.Used = true
-		if e = t.PutRefresh(*previous); e != nil {
+		if e = t.ConsumeRefresh(*previous); e != nil {
 			return "", "", exp, dependency(ctx, e)
 		}
 	}
@@ -172,7 +171,7 @@ func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, r op.TokenRe
 			return "", "", exp, dependency(ctx, e)
 		}
 	}
-	if e = t.PutToken(tok); e != nil {
+	if e = t.CreateToken(tok); e != nil {
 		return "", "", exp, dependency(ctx, e)
 	}
 	if proof := req(ctx).OrganizationAdmission; proof != nil {
@@ -191,7 +190,7 @@ func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, r op.TokenRe
 	newToken = secure.Random(32)
 	data, _ := json.Marshal(&Request{OrganizationAdmission: req(ctx).OrganizationAdmission, AgentInstallationID: agentInstallation(req(ctx).AgentBinding), AgentGrantID: agentGrant(req(ctx).AgentBinding), ClientID: tok.ClientID, UserID: tok.UserID, SessionID: tok.SessionID, FamilyID: family, Scopes: tok.Scopes, Audiences: tok.Audiences, AMR: tok.AMR, AuthTime: tok.AuthTime, Epoch: tok.Epoch})
 	refresh := domain.Refresh{Digest: s.Service.Digest(req(ctx).App.ID, "refresh", newToken), FamilyID: family, ClientID: tok.ClientID, Generation: generation, Expires: expires, Data: data}
-	if e = t.PutRefresh(refresh); e != nil {
+	if e = t.CreateRefresh(refresh); e != nil {
 		return "", "", exp, dependency(ctx, e)
 	}
 	return tok.ID, newToken, time.Unix(tok.Expires, 0), nil
@@ -248,8 +247,7 @@ func (s *Storage) RevokeToken(ctx context.Context, token, user, clientID string)
 		if tok.ClientID != clientID {
 			return nil
 		}
-		tok.Revoked = true
-		if e = t.PutToken(tok); e != nil {
+		if e = t.RevokeAccessToken(tok.ID); e != nil {
 			return oidc.ErrServerError().WithParent(dependency(ctx, e))
 		}
 		return nil

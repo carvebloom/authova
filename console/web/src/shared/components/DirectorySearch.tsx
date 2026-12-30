@@ -9,9 +9,21 @@ interface Props {
   shown: number
   total: number
   more: boolean
+  remote?: boolean
+  loading?: boolean
 }
 
-export function DirectorySearch({ label, hint, value, change, shown, total, more }: Props) {
+export function DirectorySearch({
+  label,
+  hint,
+  value,
+  change,
+  shown,
+  total,
+  more,
+  remote,
+  loading,
+}: Props) {
   return (
     <div className="directory-filter">
       <label className="directory-search">
@@ -30,8 +42,18 @@ export function DirectorySearch({ label, hint, value, change, shown, total, more
         </Button>
       )}
       <span role="status">
-        {more ? '仅搜索已加载项 · ' : ''}
-        {value.trim() ? `匹配 ${shown} / ${total} 项` : `共 ${total} 项`}
+        {remote ? (
+          loading ? (
+            '正在搜索…'
+          ) : (
+            '已显示 ' + shown + ' 项' + (more ? '，可加载更多' : '')
+          )
+        ) : (
+          <>
+            {more ? '仅搜索已加载项 · ' : ''}
+            {value.trim() ? `匹配 ${shown} / ${total} 项` : `共 ${total} 项`}
+          </>
+        )}
       </span>
     </div>
   )

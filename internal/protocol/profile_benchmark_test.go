@@ -19,7 +19,8 @@ type profileFacts struct {
 	signing domain.SigningKey
 }
 
-func (t profileFacts) Keys() ([]domain.SigningKey, error) { return t.VerificationKeys() }
+func (t profileFacts) CurrentSigningKey() (domain.SigningKey, error) { return t.signing, nil }
+func (t profileFacts) Keys() ([]domain.SigningKey, error)            { return t.VerificationKeys() }
 func (t profileFacts) VerificationKeys() ([]domain.SigningKey, error) {
 	return []domain.SigningKey{t.signing}, nil
 }
@@ -88,6 +89,7 @@ func BenchmarkTokenProfileCPU(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
+		req(ctx).signer = nil
 		rec := httptest.NewRecorder()
 		rec.Body.Write(response)
 		if e := p.profile(ctx, rec); e != nil {
@@ -100,6 +102,7 @@ func BenchmarkTokenProfileCPU(b *testing.B) {
 func TestOrdinaryTokenProfileAllocations(t *testing.T) {
 	ctx, p, response := signedProfileFixture(t, "token")
 	n := testing.AllocsPerRun(10, func() {
+		req(ctx).signer = nil
 		rec := httptest.NewRecorder()
 		rec.Body.Write(response)
 		if e := p.profile(ctx, rec); e != nil {
@@ -109,5 +112,62 @@ func TestOrdinaryTokenProfileAllocations(t *testing.T) {
 	t.Logf("%.0f allocations per profile", n)
 	if n > 700 {
 		t.Fatalf("allocation budget exceeded: %.0f > 700", n)
+	}
+}
+
+func TestSignerRechecksCurrentKeyWithinRequest(t *testing.T) {
+	base, p, _ := signedProfileFixture(t, "token")
+	facts := req(base).Tx.(profileFacts)
+	original := facts.signing
+	ctx := WithTransaction(t.Context(), &facts, req(base).App, "client", "")
+	first, err := p.storage.SigningKey(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := p.storage.SigningKey(ctx)
+	if err != nil || first.Key() != second.Key() {
+		t.Fatal("unchanged signer parsed twice")
+	}
+	for _, change := range []func(*domain.SigningKey){
+		func(k *domain.SigningKey) { k.Current = false },
+		func(k *domain.SigningKey) { k.RevokedAt = 1 },
+		func(k *domain.SigningKey) { k.AppID = "other" },
+		func(k *domain.SigningKey) { k.Private = []byte("invalid") },
+	} {
+		facts.signing = original
+		req(ctx).Failure = nil
+		change(&facts.signing)
+		if k, err := p.storage.SigningKey(ctx); err == nil || k != nil || TransactionFailure(ctx) == nil {
+			t.Fatal("stale signer accepted")
+		}
+	}
+	facts.signing = original
+	next := WithTransaction(t.Context(), &facts, req(base).App, "client", "")
+	fresh, err := p.storage.SigningKey(next)
+	if err != nil || fresh.Key() == first.Key() {
+		t.Fatal("signer shared by independent transactions")
+	}
+}
+
+// BenchmarkSignerPair isolates two key lookups during one token response.
+// Both variants recheck the same storage facts. Neither includes DB or signing.
+func BenchmarkSignerPair(b *testing.B) {
+	ctx, p, _ := signedProfileFixture(b, "token")
+	for _, mode := range []string{"parse-each", "request-reuse"} {
+		b.Run(mode, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				req(ctx).signer = nil
+				if _, err := p.storage.SigningKey(ctx); err != nil {
+					b.Fatal(err)
+				}
+				if mode == "parse-each" {
+					req(ctx).signer = nil
+				}
+				if _, err := p.storage.SigningKey(ctx); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }

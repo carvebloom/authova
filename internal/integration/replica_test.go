@@ -23,7 +23,12 @@ import (
 // its own pool, service, limiter, provider and key cache.
 func startReplica(t *testing.T, f *fixture) (*httptest.Server, *sqlstore.Store) {
 	t.Helper()
-	store, err := sqlstore.Open(t.Context(), "mysql", os.Getenv("AUTHOVA_TEST_MYSQL_DSN"), f.server.URL, f.service.Vault, 8)
+	return startReplicaSized(t, f, 8, 2, nil)
+}
+
+func startReplicaSized(t *testing.T, f *fixture, connections, slots int, configure func(*transport.Server, *sqlstore.Store)) (*httptest.Server, *sqlstore.Store) {
+	t.Helper()
+	store, err := sqlstore.Open(t.Context(), "mysql", os.Getenv("AUTHOVA_TEST_MYSQL_DSN"), f.server.URL, f.service.Vault, connections)
 	if err != nil {
 		t.Fatal("open replica pool")
 	}
@@ -35,7 +40,7 @@ func startReplica(t *testing.T, f *fixture) (*httptest.Server, *sqlstore.Store) 
 	if err = store.CheckRuntime(t.Context()); err != nil {
 		t.Fatal("invalid replica runtime")
 	}
-	service, err := application.New(store, f.service.Vault, f.server.URL, true, 2)
+	service, err := application.New(store, f.service.Vault, f.server.URL, true, slots)
 	if err != nil {
 		t.Fatal("create replica service")
 	}
@@ -45,7 +50,11 @@ func startReplica(t *testing.T, f *fixture) (*httptest.Server, *sqlstore.Store) 
 		t.Fatal("create replica provider")
 	}
 	service.ChallengeLimiter = transport.NewLocalLimiter()
-	server := httptest.NewServer((&transport.Server{Service: service, Provider: provider, Limiter: service.ChallengeLimiter}).Handler())
+	api := &transport.Server{Service: service, Provider: provider, Limiter: service.ChallengeLimiter}
+	if configure != nil {
+		configure(api, store)
+	}
+	server := httptest.NewServer(api.Handler())
 	t.Cleanup(server.Close)
 	return server, store
 }

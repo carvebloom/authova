@@ -128,6 +128,10 @@ func setupChannels(t *testing.T, dialect, dsn string, production, phone bool, wr
 // serving requests. localhost exercises WebAuthn eligibility without changing
 // any running fixture's origin or weakening its Origin/CSRF checks.
 func setupChannelsHostname(t *testing.T, dialect, dsn string, production, phone bool, hostname string, wrap ...func(http.Handler) http.Handler) *fixture {
+	return setupWithLoginBudget(t, dialect, dsn, production, phone, hostname, 0, wrap...)
+}
+
+func setupWithLoginBudget(t *testing.T, dialect, dsn string, production, phone bool, hostname string, managedSlots int, wrap ...func(http.Handler) http.Handler) *fixture {
 	t.Helper()
 	ctx := context.Background()
 	key, e := os.ReadFile(os.Getenv("AUTHOVA_MASTER_KEY_FILE"))
@@ -166,7 +170,11 @@ func setupChannelsHostname(t *testing.T, dialect, dsn string, production, phone 
 	if e = store.CheckRuntime(ctx); e != nil {
 		t.Fatal(fixtureFailure("SCHEMA_CHECK", e))
 	}
-	service, e := application.New(store, v, base, !production, 2)
+	kdfSlots := 2
+	if managedSlots > 0 {
+		kdfSlots = managedSlots
+	}
+	service, e := application.New(store, v, base, !production, kdfSlots)
 	if e != nil {
 		t.Fatal(fixtureFailure("SERVICE_CREATE", e))
 	}
@@ -203,7 +211,7 @@ func setupChannelsHostname(t *testing.T, dialect, dsn string, production, phone 
 			f.app2, f.scope2, f.user2 = app, scope, u
 		}
 	}
-	c := domain.Client{Name: "Integration RP", Kind: "confidential", RedirectURIs: []string{base + "/test-callback"}, Scopes: []string{"openid", "email", "profile", "offline_access", "api.read"}, Audiences: []string{"urn:authova:integration"}, IntrospectionAudiences: []string{"urn:authova:integration"}, Grants: []string{"authorization_code", "refresh_token", "client_credentials"}}
+	c := integrationClient(base)
 	f.client, f.secret, e = service.Clients().CreateClient(ctx, token, f.scope1, c, "idem-"+application.ID())
 	if e != nil {
 		t.Fatal(fixtureFailure("CLIENT_CREATE", e))
@@ -215,6 +223,9 @@ func setupChannelsHostname(t *testing.T, dialect, dsn string, production, phone 
 	limiter := transport.NewLocalLimiter()
 	service.ChallengeLimiter = limiter
 	api := &transport.Server{Service: service, Provider: provider, Limiter: limiter, EmailConfigured: true, PhoneConfigured: phone}
+	if managedSlots > 0 {
+		configureLoginAdmission(t, api, store, kdfSlots)
+	}
 	server.Config.Handler = runtimehttp.NewServer(&http.Server{Handler: api.Handler()})
 	for _, wrapper := range wrap {
 		server.Config.Handler = wrapper(server.Config.Handler)
@@ -239,6 +250,11 @@ func setupChannelsHostname(t *testing.T, dialect, dsn string, production, phone 
 }
 func (f *fixture) post(path string, form url.Values, basic bool) (int, []byte) {
 	f.t.Helper()
+	status, body, _ := f.postWithHeader(path, form, basic)
+	return status, body
+}
+func (f *fixture) postWithHeader(path string, form url.Values, basic bool) (int, []byte, http.Header) {
+	f.t.Helper()
 	r, e := http.NewRequest("POST", path, strings.NewReader(form.Encode()))
 	if e != nil {
 		f.t.Fatal(e)
@@ -254,7 +270,7 @@ func (f *fixture) post(path string, form url.Values, basic bool) (int, []byte) {
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(resp.Body)
-	return resp.StatusCode, b
+	return resp.StatusCode, b, resp.Header
 }
 
 var csrfPattern = regexp.MustCompile(`name="_csrf" value="([^"]+)"`)
@@ -264,6 +280,15 @@ func (f *fixture) code() (string, string) {
 }
 
 func (f *fixture) codeWithScopes(scopes string) (string, string) {
+	f.t.Helper()
+	code, verifier, status := f.attemptLogin(scopes)
+	if status != 200 {
+		f.t.Fatalf("password login status %d", status)
+	}
+	return code, verifier
+}
+
+func (f *fixture) attemptLogin(scopes string) (string, string, int) {
 	f.t.Helper()
 	verifier := secure.Random(32)
 	hash := sha256.Sum256([]byte(verifier))
@@ -279,9 +304,12 @@ func (f *fixture) codeWithScopes(scopes string) (string, string) {
 		f.t.Fatalf("login UI did not provide CSRF (status %d)", resp.StatusCode)
 	}
 	flow := resp.Request.URL.String()
-	status, b := f.post(flow+"/password", url.Values{"_csrf": {string(csrf[1])}, "kind": {"email"}, "identifier": {f.user1.Email}, "password": {password}}, false)
+	status, b, header := f.postWithHeader(flow+"/password", url.Values{"_csrf": {string(csrf[1])}, "kind": {"email"}, "identifier": {f.user1.Email}, "password": {password}}, false)
+	if status == 503 && header.Get("Retry-After") != "1" {
+		f.t.Fatal("unexpected password failure without backoff")
+	}
 	if status != 200 {
-		f.t.Fatalf("password login status %d", status)
+		return "", "", status
 	}
 	csrf = csrfPattern.FindSubmatch(b)
 	if len(csrf) < 2 {
@@ -306,7 +334,7 @@ func (f *fixture) codeWithScopes(scopes string) (string, string) {
 	if code == "" || location.Query().Get("state") != "test-state" {
 		f.t.Fatal("code/state missing")
 	}
-	return code, verifier
+	return code, verifier, status
 }
 
 type tokens struct {
@@ -536,4 +564,8 @@ func TestDatabases(t *testing.T) {
 	if !configured {
 		t.Skip("set AUTHOVA_TEST_MYSQL_DSN for real database tests")
 	}
+}
+
+func integrationClient(base string) domain.Client {
+	return domain.Client{Name: "Integration RP", Kind: "confidential", RedirectURIs: []string{base + "/test-callback"}, Scopes: []string{"openid", "email", "profile", "offline_access", "api.read"}, Audiences: []string{"urn:authova:integration"}, IntrospectionAudiences: []string{"urn:authova:integration"}, Grants: []string{"authorization_code", "refresh_token", "client_credentials"}}
 }

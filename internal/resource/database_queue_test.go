@@ -10,16 +10,16 @@ import (
 	"github.com/carvebloom/authova/internal/domain"
 )
 
-type databaseAdmission struct {
+type admissionResult struct {
 	release func()
 	err     error
 }
 
-func queuedDatabaseAcquire(m *Manager, ctx context.Context, app string) <-chan databaseAdmission {
-	result := make(chan databaseAdmission, 1)
+func queuedDatabaseAcquire(m *Manager, ctx context.Context, app string) <-chan admissionResult {
+	result := make(chan admissionResult, 1)
 	go func() {
 		r, err := m.Acquire(ctx, app, Database)
-		result <- databaseAdmission{r, err}
+		result <- admissionResult{r, err}
 	}()
 	return result
 }
@@ -54,7 +54,7 @@ func TestDatabaseQueueBoundsPeerAndManagementReserve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pending := make([]<-chan databaseAdmission, 4)
+	pending := make([]<-chan admissionResult, 4)
 	for index := range pending {
 		pending[index] = queuedDatabaseAcquire(m, ctx, "noisy")
 		waitDatabaseQueue(t, m, index+1)
@@ -80,7 +80,7 @@ func TestDatabaseQueueBoundsPeerAndManagementReserve(t *testing.T) {
 	hold()
 	peer()
 	admin()
-	if m.total[Database] != 0 || m.dbQueue.Len() != 0 || len(m.dbWaiting) != 0 {
+	if m.total[Database] != 0 || m.dbQueue.Len() != 0 || len(m.dbQueue.waiting) != 0 {
 		t.Fatal("waiting or active resources leaked")
 	}
 }
@@ -126,7 +126,7 @@ func TestDatabaseQueueGlobalWaitingBound(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	pending := make([]<-chan databaseAdmission, 64)
+	pending := make([]<-chan admissionResult, 64)
 	for index := range pending {
 		pending[index] = queuedDatabaseAcquire(m, ctx, string(rune('a'+index/4)))
 		waitDatabaseQueue(t, m, index+1)
@@ -162,9 +162,17 @@ func TestDatabaseQueueAbsorbsBoundedBurstWithoutBorrowingControlCapacity(t *test
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	if m.Effective(domain.ResourceLimits{DBConcurrency: 56}).DBConcurrency != 55 {
+		t.Fatal("effective limit does not account for the routing slot")
+	}
 	holds := make([]func(), 56)
-	for index := range holds {
-		var err error
+	// Saturate all 56 business connections, including the reserved lookup.
+	metadata, err := m.AcquireMetadata(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	holds[0] = metadata
+	for index := 1; index < len(holds); index++ {
 		holds[index], err = m.Acquire(ctx, "noisy", Database)
 		if err != nil {
 			t.Fatal(err)
@@ -172,7 +180,7 @@ func TestDatabaseQueueAbsorbsBoundedBurstWithoutBorrowingControlCapacity(t *test
 	}
 	// A bounded HTTP worker burst can reach one temporarily stalled replica.
 	// Waiting must not create connections or consume the control-plane reserve.
-	pending := make([]<-chan databaseAdmission, 200)
+	pending := make([]<-chan admissionResult, 200)
 	for index := range pending {
 		pending[index] = queuedDatabaseAcquire(m, ctx, "noisy")
 	}
@@ -234,7 +242,7 @@ func TestDatabaseQueueTimeoutAndGrantCancellationRace(t *testing.T) {
 			out.release()
 			out.release()
 		}
-		if m.total[Database] != 0 || m.dbQueue.Len() != 0 || len(m.dbWaiting) != 0 {
+		if m.total[Database] != 0 || m.dbQueue.Len() != 0 || len(m.dbQueue.waiting) != 0 {
 			t.Fatal("grant/cancellation race leaked a permit")
 		}
 	}

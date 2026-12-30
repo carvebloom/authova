@@ -41,3 +41,17 @@ docker --context desktop-linux run --rm --network none \
 ```
 
 Go observability tests check real protobuf OTLP export, failure status, omission of sensitive fields, exporter unavailability, Prometheus text/gzip parsing and outbox poll shutdown/freshness. The Collector configuration is also validated using its pinned binary. These are local functional checks, not a production monitoring acceptance or capacity certification.
+
+The HA panels use the same deployment variable as Core. Set deployment, replica,
+role and dependency at scrape time. The password step measures PasswordLogin only,
+after request validation and identifier rate limiting. A successful password does
+not imply MFA, consent or token issuance. Idle periods have no success fraction.
+The warning requires at least 100 attempts in five minutes and a failure fraction
+above 20% for five minutes. Adjust after measuring normal traffic. Router saturation
+warns at 85% for five minutes. Three dial failures in five minutes and any dropped
+or failed security event are also actionable. Replica lag and edge certificate
+expiry need upstream collectors with access to those systems.
+
+### Login backlog
+
+The password queue panels separate wait time for admitted calls from the rate of queue exits. Only contended calls enter these histograms. A missing series can mean that every request acquired a permit immediately. Compare `queue_full` and `timeout` with the password step success fraction, SQL wait time and the load balancer's per-instance traffic. A policy change or cancelled client is recorded separately. Capacity rejections also increment the existing resource rejection counter, so avoid summing those two series.

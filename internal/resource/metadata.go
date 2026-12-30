@@ -18,7 +18,7 @@ func (m *Manager) AcquireMetadata(ctx context.Context) (func(), error) {
 	capacity := max(1, m.business[Database]/8)
 	m.mu.Lock()
 	if m.rejectionLocked(metadataScope, Database, capacity) != "" {
-		return m.waitDatabaseLocked(ctx, metadataScope, capacity, "metadata")
+		return m.waitLocked(ctx, &m.dbQueue, metadataScope, capacity, "metadata")
 	}
 	m.acquireLocked(metadataScope, Database)
 	m.mu.Unlock()

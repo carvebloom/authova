@@ -1051,6 +1051,8 @@ message OrganizationMemberPage {
 message OrganizationAdmissionItemsList { option(authova.wire.unwrapped_list)=true; repeated OrganizationClientAdmission values=1; bool is_null=2; }
 message OrganizationMemberPageItemsList { option(authova.wire.unwrapped_list)=true; repeated OrganizationMember values=1; bool is_null=2; }
 message ListOrganizationsRequest {
+ optional string search=3 [(authova.wire.parameter)="{\"in\":\"query\",\"name\":\"search\",\"required\":false}"];
+ optional bool active_only=4 [(authova.wire.parameter)="{\"in\":\"query\",\"name\":\"active_only\",\"required\":false}"];
  optional string cursor=1 [(authova.wire.parameter)="{\"in\":\"query\",\"name\":\"cursor\",\"required\":false}"];
  optional int64 limit=2 [(authova.wire.parameter)="{\"in\":\"query\",\"name\":\"limit\",\"required\":false}"];
 }

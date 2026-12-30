@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/x509"
 	"errors"
 	"slices"
@@ -13,21 +14,32 @@ import (
 	"github.com/zitadel/oidc/v3/pkg/op"
 )
 
+type parsedSigner struct {
+	digest [32]byte
+	key    key
+}
+
+// Token issuance and profile rewriting share only the parsed representation.
+// Read the current authorization on every call, even within one transaction.
 func (s *Storage) SigningKey(ctx context.Context) (op.SigningKey, error) {
-	keys, e := req(ctx).Tx.Keys()
-	if e != nil {
-		return nil, dependency(ctx, e)
+	r := req(ctx)
+	k, err := r.Tx.CurrentSigningKey()
+	if err != nil {
+		return nil, dependency(ctx, err)
 	}
-	for _, k := range keys {
-		if k.Current && k.RevokedAt == 0 {
-			priv, e := x509.ParsePKCS1PrivateKey(k.Private)
-			if e != nil {
-				return nil, e
-			}
-			return key{id: k.ID, private: priv}, nil
-		}
+	if r.App.ID == "" || k.AppID != r.App.ID || k.ID == "" || !k.Current || k.RevokedAt != 0 {
+		return nil, dependency(ctx, domain.ErrUnavailable)
 	}
-	return nil, dependency(ctx, domain.ErrUnavailable)
+	digest := sha256.Sum256(k.Private)
+	if cached := r.signer; cached != nil && cached.key.id == k.ID && cached.digest == digest {
+		return cached.key, nil
+	}
+	priv, err := x509.ParsePKCS1PrivateKey(k.Private)
+	if err != nil {
+		return nil, dependency(ctx, err)
+	}
+	r.signer = &parsedSigner{digest: digest, key: key{id: k.ID, private: priv}}
+	return r.signer.key, nil
 }
 func (s *Storage) SignatureAlgorithms(context.Context) ([]jose.SignatureAlgorithm, error) {
 	return []jose.SignatureAlgorithm{jose.RS256}, nil

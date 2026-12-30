@@ -53,7 +53,7 @@ x509_extensions=ext
 [dn]
 [ext]
 basicConstraints=critical,CA:TRUE
-subjectAltName=DNS:localhost,IP:127.0.0.1
+subjectAltName=DNS:localhost,DNS:edge,IP:127.0.0.1
 """)
     subprocess.run(
         [
@@ -213,7 +213,7 @@ class Lab:
         self.start(kind, TOOL, "/lab/router", "/lab/" + kind, share=client)
 
 
-def mysql(lab):
+def mysql(lab, template=False):
     group = str(uuid.uuid4())
     nodes = ["m1", "m2", "m3"]
     seeds = ",".join(lab.name + n + ":33061" for n in nodes)
@@ -317,6 +317,12 @@ GRANT SELECT,INSERT ON witness.events TO 'writer'@'%';""",
 
     wait("mysql primary", lambda: client("SELECT @@server_id") == "1")
     check(client("INSERT INTO witness.events VALUES (1)") == "", "mysql first write")
+    if template:
+        from ha_template import exercise
+
+        valkey(lab, template=True)
+        exercise(lab, sql, docker, wait, check, TOOL)
+        return
     previous = lab.ip("m1")
     lab.kill("m1")
     wait("mysql auto-promoted", lambda: client("SELECT @@server_id") in {"2", "3"})
@@ -382,7 +388,7 @@ GRANT SELECT,INSERT ON witness.events TO 'writer'@'%';""",
     check(sql("m" + str(promoted), "SELECT 1") == "1", "surviving mysql unavailable")
 
 
-def valkey(lab):
+def valkey(lab, template=False):
     pw = (lab.root / "pw").read_text()
     tls = """port 0
 tls-cert-file /lab/crt
@@ -395,6 +401,16 @@ tls-replication yes
     def start(n, cfg, sentinel=False):
         grants = "+sentinel|master +sentinel|myid" if sentinel else "+role"
         acl = f"user probe on >{pw} -@all +hello +ping +client|setinfo {grants}\n"
+        if template and not sentinel:
+            for row in Path("deploy/valkey.acl.example").read_text().splitlines():
+                if row.startswith("user authova_"):
+                    acl += (
+                        " ".join(
+                            ">" + pw if x.startswith("#REPLACE_") else x
+                            for x in row.split()
+                        )
+                        + "\n"
+                    )
         (lab.root / n).write_text(tls + cfg + acl)
         lab.start(
             n,
@@ -469,6 +485,8 @@ sentinel failover-timeout av 12000
         ),
     )
     wait("valkey primary", lambda: client("PING") == "PONG")
+    if template:
+        return
     initial = lab.stats("valkey")
     wait(
         "stable probes",
@@ -557,13 +575,17 @@ sentinel failover-timeout av 12000
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--browser", action="store_true")
-    parser.add_argument("--lane", choices=["all", "mysql", "valkey"], default="all")
+    parser.add_argument(
+        "--lane", choices=["all", "mysql", "valkey", "template"], default="all"
+    )
     args = parser.parse_args()
+    if args.lane == "template" and args.browser:
+        parser.error("use --browser with the valkey or all lane")
     with tempfile.TemporaryDirectory(prefix="avha-") as folder:
         root = Path(folder) / "fixture"
         root.mkdir(mode=0o755)
         prepare(root)
-        if args.browser:
+        if args.browser or args.lane == "template":
             if args.lane == "mysql":
                 parser.error("--browser requires valkey or all")
             from failover_browser import build_browser
@@ -571,6 +593,12 @@ if __name__ == "__main__":
             build_browser(
                 root, docker("image", "inspect", TOOL, "--format", "{{.Architecture}}")
             )
+        if args.lane == "template":
+            lab = Lab(root)
+            try:
+                mysql(lab, template=True)
+            finally:
+                lab.close()
         for campaign in (mysql, valkey):
             if args.lane not in ("all", campaign.__name__):
                 continue

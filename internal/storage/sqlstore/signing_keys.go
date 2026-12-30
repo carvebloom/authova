@@ -1,10 +1,33 @@
 package sqlstore
 
 import (
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ent"
 	"github.com/carvebloom/authova/internal/ent/signingkey"
 )
+
+// CurrentSigningKey reads only the live signer. Fetch a second match to
+// detect an ambiguous rotation instead of silently picking one key.
+func (t *tx) CurrentSigningKey() (domain.SigningKey, error) {
+	rows, err := t.entities().SigningKey.Query().Where(
+		signingkey.AppIDEQ(t.app), signingkey.CurrentKeyEQ(1), signingkey.RevokedAtEQ(0),
+		// This generated column is the unique lookup path in MySQL. It is
+		// deliberately not writable through the generated Ent model.
+		func(s *entsql.Selector) { s.Where(entsql.EQ(s.C("current_app_id"), t.app)) },
+	).Limit(2).All(t.ctx)
+	if err != nil {
+		return domain.SigningKey{}, classify(err)
+	}
+	if len(rows) != 1 {
+		return domain.SigningKey{}, domain.ErrUnavailable
+	}
+	keys, err := t.signingKeyRows(rows, nil)
+	if err != nil {
+		return domain.SigningKey{}, err
+	}
+	return keys[0], nil
+}
 
 func (t *tx) Keys() ([]domain.SigningKey, error) { return t.signingKeys(false) }
 

@@ -37,7 +37,7 @@ type OrganizationTx interface {
 type OrganizationPlatformTx interface {
 	RealmSize(string) (int, error)
 	Organization(string, bool) (domain.Organization, error)
-	Organizations(string, int) ([]domain.Organization, error)
+	Organizations(string, int, string, bool) ([]domain.Organization, error)
 	CreateOrganization(domain.Organization) error
 }
 

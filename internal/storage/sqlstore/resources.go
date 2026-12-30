@@ -3,9 +3,9 @@ package sqlstore
 import (
 	"context"
 	"encoding/json"
-	appentity "github.com/carvebloom/authova/internal/ent/app"
 
 	"github.com/carvebloom/authova/internal/domain"
+	appentity "github.com/carvebloom/authova/internal/ent/app"
 )
 
 func decodeAppConfiguration(a *domain.App, policy, resources string) error {
@@ -43,18 +43,11 @@ func (s *Store) LoadResourceLimits(ctx context.Context, app string) (domain.Reso
 		}
 		defer release()
 	}
-	var raw string
-	err := s.transaction(ctx, "", false, func(t *tx) error {
-		row, e := t.entities().App.Query().Where(appentity.IDEQ(app)).Only(ctx)
-		if e != nil {
-			return classify(e)
-		}
-		raw = row.ResourceLimits
-		return nil
-	})
+	row, err := s.routeReader.Query().Where(appentity.IDEQ(app)).Select(appentity.FieldResourceLimits).Only(ctx)
 	if err != nil {
-		return domain.ResourceLimits{}, err
+		return domain.ResourceLimits{}, classify(err)
 	}
+	raw := row.ResourceLimits
 	var limits domain.ResourceLimits
 	if json.Unmarshal([]byte(raw), &limits) != nil || !limits.Valid() {
 		return limits, domain.ErrUnavailable

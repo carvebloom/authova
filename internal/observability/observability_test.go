@@ -29,10 +29,14 @@ func TestHistogramsAreValidAndRetainFailureOutcomes(t *testing.T) {
 	m := NewMetrics()
 	m.ObserveHTTP("secret-method", "authentication.passkey", 503, 25*time.Millisecond)
 	m.ObserveKDF(time.Millisecond, errors.New("password SECRET"))
+	m.ObservePasswordLogin(time.Second, nil)
+	m.ObservePasswordLogin(time.Second, errors.New("SECRET"))
 	m.ObserveDB(true, time.Millisecond, nil)
 	m.ObserveReport(time.Millisecond, errors.New("SECRET"))
 	m.ObserveDelivery("phone", "ack_failed", time.Millisecond)
 	m.ObserveRejection("kdf", "app")
+	m.ObserveResourceWait("kdf", "admitted", time.Second)
+	m.ObserveResourceWait("kdf", "queue_full", 0)
 	r := httptest.NewRequest("GET", "/metrics", nil)
 	r.Header.Set("Accept-Encoding", "gzip")
 	w := httptest.NewRecorder()
@@ -57,6 +61,12 @@ func TestHistogramsAreValidAndRetainFailureOutcomes(t *testing.T) {
 	families, e := parser.TextToMetricFamilies(strings.NewReader(string(raw)))
 	if e != nil {
 		t.Fatal(e)
+	}
+	if len(families["authova_resource_wait_duration_seconds"].GetMetric()) != 2 {
+		t.Fatal("missing KDF queue outcomes")
+	}
+	if len(families["authova_password_login_seconds"].Metric) != 2 {
+		t.Fatal("missing password outcomes")
 	}
 	h := families["authova_http_request_duration_seconds"].Metric[0].Histogram
 	if h.GetSampleCount() != 1 || h.GetSampleSum() != .025 {

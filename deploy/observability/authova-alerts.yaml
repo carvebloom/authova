@@ -78,3 +78,31 @@ groups:
         annotations:
           summary: Authova router connection capacity exceeded
           runbook: Check pool sizes, leaked connections and rollout overlap before raising limits.
+      - alert: AuthovaUpstreamDialFailures
+        expr: increase(authova_router_dial_failures_total[5m]) >= 3
+        labels: {severity: warning}
+        annotations:
+          summary: Repeated router connection failures
+          runbook: Check upstream reachability and listener capacity before increasing limits.
+      - alert: AuthovaRouterNearCapacity
+        expr: authova_router_connections / authova_router_connection_limit > 0.85
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Sustained router pressure
+          runbook: Check connection lifetimes and rollout overlap before raising capacity.
+  - name: authova-authentication
+    rules:
+      - alert: AuthovaPasswordStepFailures
+        expr: sum by (deployment) (increase(authova_password_login_seconds_count{outcome="error"}[5m])) / sum by (deployment) (increase(authova_password_login_seconds_count[5m])) > 0.2 and sum by (deployment) (increase(authova_password_login_seconds_count[5m])) >= 100
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Elevated password step failure fraction
+          runbook: Compare admission, login and storage errors without inspecting passwords.
+      - alert: AuthovaAuditLoss
+        expr: increase(authova_security_events_dropped_total[5m]) > 0 or increase(authova_security_events_write_failed_total[5m]) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: Security event delivery loss
+          runbook: Check queue saturation and persistence failures. Preserve the gap in audit evidence.

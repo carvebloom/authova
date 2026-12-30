@@ -364,11 +364,15 @@ func ProtectOrganizationOwner(t ownerGuard, user string) error {
 	return nil
 }
 
-func (s OrganizationsService) ListOrganizations(ctx context.Context, cursor string, limit int) (domain.Page[domain.Organization], error) {
+func (s OrganizationsService) ListOrganizations(ctx context.Context, cursor string, limit int, search string, activeOnly bool) (domain.Page[domain.Organization], error) {
+	search = strings.TrimSpace(search)
+	if len(search) > 200 || strings.ContainsRune(search, 0) {
+		return domain.Page[domain.Organization]{}, domain.ErrInvalid
+	}
 	var rows []domain.Organization
 	err := s.store.Platform(ctx, false, func(tx ports.PlatformTx) error {
 		var e error
-		rows, e = tx.Organizations(cursor, limit+1)
+		rows, e = tx.Organizations(cursor, limit+1, search, activeOnly)
 		return e
 	})
 	return domain.PageFromRows(rows, limit, func(o domain.Organization) string { return o.ID }), err

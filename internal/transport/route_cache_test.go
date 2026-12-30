@@ -90,3 +90,30 @@ func TestRoutingWaiterCancellationDoesNotCancelLoader(t *testing.T) {
 		t.Fatal("route flight leaked")
 	}
 }
+
+func TestLoginJoinsOnlyAnInflightRead(t *testing.T) {
+	store := &routeProbeStore{release: make(chan struct{})}
+	close(store.release)
+	s := &Server{Service: &application.Service{Store: store}}
+	s.routes = map[string]routeEntry{"key": {app: domain.App{ID: "stale"}, expires: time.Now().Add(time.Minute)}}
+	inFlight := &routeLoad{done: make(chan struct{}), app: domain.App{ID: "concurrent"}}
+	s.routeLoads = map[string]*routeLoad{"key": inFlight}
+	r := httptest.NewRequest("GET", "/a/key/authorize", nil)
+	r.SetPathValue("app_key", "key")
+	ctx, cancel := context.WithCancel(r.Context())
+	cancel()
+	if _, err := s.routeApp(r.WithContext(ctx)); !errors.Is(err, context.Canceled) {
+		t.Fatal("login ignored cancellation", err)
+	}
+	close(inFlight.done)
+	if a, err := s.routeApp(r); err != nil || a.ID != "concurrent" || store.calls.Load() != 0 {
+		t.Fatal("did not join pending read")
+	}
+	delete(s.routeLoads, "key")
+	for i := 1; i <= 2; i++ {
+		a, err := s.routeApp(r)
+		if err != nil || a.ID != "app" || store.calls.Load() != int64(i) || len(s.routeLoads) != 0 {
+			t.Fatal("login reused cached routing state", i)
+		}
+	}
+}

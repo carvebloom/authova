@@ -76,3 +76,54 @@ func TestCallbackFailureNeverCommits(t *testing.T) {
 		t.Fatal("failed callback committed", err)
 	}
 }
+
+// Force connection reuse after both write outcomes. A concurrent writer
+// advances the committed value while the read snapshot must stay unchanged.
+func TestReadSnapshotAfterWriteMySQL(t *testing.T) {
+	s, dsn := emptyMySQLFixture(t, "mysql")
+	ctx := t.Context()
+	s.db.SetMaxOpenConns(1)
+	other, err := Open(ctx, "mysql", dsn, s.baseURL, s.vault, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	if _, err = other.db.ExecContext(ctx, "CREATE TABLE snapshot_probe (id INT PRIMARY KEY, n INT NOT NULL) ENGINE=InnoDB"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = other.db.ExecContext(ctx, "INSERT INTO snapshot_probe VALUES(1,0)"); err != nil {
+		t.Fatal(err)
+	}
+	rollback := errors.New("intentional rollback")
+	for _, outcome := range []error{nil, rollback} {
+		err = s.transaction(ctx, "", true, func(tx *tx) error {
+			if err := tx.exec("UPDATE snapshot_probe SET n=n+1 WHERE id=1"); err != nil {
+				return err
+			}
+			return outcome
+		})
+		if !errors.Is(err, outcome) {
+			t.Fatal("unexpected write result", err)
+		}
+		err = s.transaction(ctx, "", false, func(tx *tx) error {
+			var before, after int
+			const read = "SELECT n FROM snapshot_probe WHERE id=1"
+			if e := tx.one(read).Scan(&before); e != nil {
+				return e
+			}
+			if _, e := other.db.ExecContext(ctx, "UPDATE snapshot_probe SET n=n+1 WHERE id=1"); e != nil {
+				return e
+			}
+			if e := tx.one(read).Scan(&after); e != nil {
+				return e
+			}
+			if before != after {
+				return errors.New("read snapshot changed")
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}

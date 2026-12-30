@@ -86,6 +86,61 @@ describe('组织管理', () => {
       share_realm_with: 'source',
     })
   })
+  it('查找未加载的组织，过期的搜索结果不能覆盖当前目录', async () => {
+    const user = userEvent.setup()
+    let release!: (value: Response) => void
+    const delayed = new Promise<Response>((resolve) => {
+      release = resolve
+    })
+    const { calls } = stubFetch((c) => {
+      const term = new URL(c.url, 'https://test.invalid').searchParams.get('search')
+      if (term === 'old') return delayed
+      return jsonResponse({
+        items: [{ ...org, name: term === 'latest' ? '目标组织' : '首屏' }],
+        next_cursor: null,
+      })
+    })
+    show()
+    const input = await screen.findByRole('searchbox', { name: '搜索组织' })
+    await user.type(input, 'old')
+    await vi.waitFor(() => expect(calls.some((c) => c.url.includes('search=old'))).toBe(true))
+    await user.clear(input)
+    await user.type(input, 'latest')
+    await screen.findByText('目标组织')
+    release(jsonResponse({ items: [{ ...org, name: '迟到组织' }], next_cursor: null }))
+    await user.tab()
+    expect(screen.queryByText('迟到组织')).toBeNull()
+    expect(screen.getByText('目标组织')).toBeVisible()
+  })
+  it('跨页查找共享来源，失败可重试，分页不会提交创建', async () => {
+    const user = userEvent.setup()
+    let attempt = 0
+    const { calls } = stubFetch((c) => {
+      const params = new URL(c.url, 'https://test.invalid').searchParams
+      if (params.get('search') !== 'ops') return jsonResponse({ items: [], next_cursor: null })
+      if (++attempt === 1) return errorResponse(503)
+      return jsonResponse(
+        params.has('cursor')
+          ? {
+              items: [{ ...org, id: 'ops2', name: '运维二组', status: 'active' }],
+              next_cursor: null,
+            }
+          : {
+              items: [{ ...org, id: 'ops1', name: '运维一组', status: 'active' }],
+              next_cursor: 'next',
+            },
+      )
+    })
+    show()
+    await user.click(screen.getByText('创建组织'))
+    await user.type(screen.getByRole('searchbox', { name: '查找共享组织' }), 'ops')
+    await user.click(await screen.findByText('重新查找'))
+    await user.click(await screen.findByText('加载更多启用组织'))
+    await screen.findByRole('option', { name: /运维二组/ })
+    expect(calls.at(-1)?.url).toContain('active_only=true')
+    expect(calls.at(-1)?.url).toContain('cursor=next')
+    expect(calls.every((c) => c.method === 'GET')).toBe(true)
+  })
   it('组织与身份域不符时不拉取成员', async () => {
     const { calls } = stubFetch(() => jsonResponse({ organization: org, app: { id: 'other' } }))
     show('/organizations/org')

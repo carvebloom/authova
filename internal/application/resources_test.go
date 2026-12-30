@@ -32,7 +32,7 @@ func TestKDFAdmissionAndCancellation(t *testing.T) {
 	if len(service.kdfQueue) != 4 {
 		t.Fatal("bounded queue did not fill")
 	}
-	if err := service.withKDF(context.Background(), func() error { t.Error("overloaded work executed"); return nil }); !errors.Is(err, domain.ErrUnavailable) {
+	if err := service.withKDF(context.Background(), func() error { t.Error("overloaded work executed"); return nil }); !errors.Is(err, domain.ErrUnavailable) || !errors.Is(err, domain.ErrKDFCapacity) {
 		t.Fatal("overload did not fail promptly")
 	}
 	cancel()

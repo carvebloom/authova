@@ -13,6 +13,7 @@ func TestOrganizationRoutesAuthenticateBeforeMalformedBody(t *testing.T) {
 	handler := api.protoQueryRouter(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("organization route bypassed generated binding") }))
 	for _, tc := range []struct{ method, path string }{
 		{"GET", "/api/v1/organizations?limit=bad"},
+		{"GET", "/api/v1/organizations?active_only=no"},
 		{"POST", "/api/v1/organizations"},
 		{"GET", "/api/v1/organizations/org"},
 		{"PUT", "/api/v1/organizations/org"},

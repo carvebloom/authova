@@ -312,51 +312,56 @@ type routeLoad struct {
 func (s *Server) routeApp(r *http.Request) (domain.App, error) {
 	key := r.PathValue("app_key")
 	cachedPath := strings.HasSuffix(r.URL.Path, "/oauth/introspect")
+	// Login requests may join an in-flight read, but must never reuse
+	// completed metadata. Only introspection has a persistent cache.
+	s.routeMu.Lock()
 	if cachedPath {
-		s.routeMu.Lock()
 		cached, ok := s.routes[key]
 		if ok && cached.expires.After(time.Now()) {
 			s.routeMu.Unlock()
 			return cached.app, nil
 		}
-		if load := s.routeLoads[key]; load != nil {
-			s.routeMu.Unlock()
-			select {
-			case <-load.done:
-				return load.app, load.err
-			case <-r.Context().Done():
-				return domain.App{}, r.Context().Err()
-			}
-		}
-		if len(s.routeLoads) >= 2048 {
-			s.routeMu.Unlock()
-			return domain.App{}, domain.ErrUnavailable
-		}
-		if s.routeLoads == nil {
-			s.routeLoads = map[string]*routeLoad{}
-		}
-		load := &routeLoad{done: make(chan struct{})}
-		s.routeLoads[key] = load
-		s.routeMu.Unlock()
-		app, err := s.Service.Store.RouteApp(r.Context(), key)
-		s.routeMu.Lock()
-		if err == nil {
-			if s.routes == nil {
-				s.routes = map[string]routeEntry{}
-			}
-			s.routes[key] = routeEntry{app: app, expires: time.Now().Add(time.Minute)}
-			for len(s.routes) > 2048 {
-				for old := range s.routes {
-					delete(s.routes, old)
-					break
-				}
-			}
-		}
-		load.app, load.err = app, err
-		delete(s.routeLoads, key)
-		close(load.done)
-		s.routeMu.Unlock()
-		return app, err
 	}
-	return s.Service.Store.RouteApp(r.Context(), key)
+	if load := s.routeLoads[key]; load != nil {
+		s.routeMu.Unlock()
+		select {
+		case <-load.done:
+			return load.app, load.err
+		case <-r.Context().Done():
+			return domain.App{}, r.Context().Err()
+		}
+	}
+	if len(s.routeLoads) >= 2048 {
+		s.routeMu.Unlock()
+		return domain.App{}, domain.ErrUnavailable
+	}
+	if s.routeLoads == nil {
+		s.routeLoads = map[string]*routeLoad{}
+	}
+	load := &routeLoad{done: make(chan struct{}), err: domain.ErrUnavailable}
+	s.routeLoads[key] = load
+	s.routeMu.Unlock()
+	// Always release followers, including when the request panic guard runs.
+	defer s.finishRoute(key, load, cachedPath)
+	load.app, load.err = s.Service.Store.RouteApp(r.Context(), key)
+	return load.app, load.err
+}
+
+func (s *Server) finishRoute(key string, load *routeLoad, cache bool) {
+	s.routeMu.Lock()
+	defer s.routeMu.Unlock()
+	if cache && load.err == nil {
+		if s.routes == nil {
+			s.routes = map[string]routeEntry{}
+		}
+		s.routes[key] = routeEntry{app: load.app, expires: time.Now().Add(time.Minute)}
+		for len(s.routes) > 2048 {
+			for old := range s.routes {
+				delete(s.routes, old)
+				break
+			}
+		}
+	}
+	delete(s.routeLoads, key)
+	close(load.done)
 }

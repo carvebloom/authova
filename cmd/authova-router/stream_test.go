@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -70,5 +71,74 @@ func TestRepeatedRouteChanges(t *testing.T) {
 	m, n, ok := r.snapshot()
 	if m.changes != rounds-1 || n != 0 || ok {
 		t.Fatal("unaccounted writer change or active connection")
+	}
+}
+
+func TestDrainFencesAndTimeout(t *testing.T) {
+	for _, mode := range []string{"normal", "quorum", "timeout"} {
+		t.Run(mode, func(t *testing.T) {
+			l, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer l.Close()
+			a, b := net.Pipe()
+			defer a.Close()
+			defer b.Close()
+			r := router{policy: policy{DrainMS: 500}}
+			r.switchTo(destination{"test", "1"})
+			defer r.switchTo(destination{})
+			r.active = map[net.Conn]net.Conn{a: nil}
+			done := make(chan struct{})
+			go func() { r.drain(l); close(done) }()
+			deadline := time.Now().Add(time.Second)
+			for {
+				if _, _, up := r.snapshot(); !up {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("still admitting")
+				}
+				time.Sleep(time.Millisecond)
+			}
+			b.SetReadDeadline(time.Now().Add(20 * time.Millisecond))
+			if _, err = b.Read(make([]byte, 1)); !os.IsTimeout(err) {
+				t.Fatal("closed before drain")
+			}
+			switch mode {
+			case "normal":
+				a.Close()
+				r.mu.Lock()
+				delete(r.active, a)
+				r.mu.Unlock()
+			case "quorum":
+				r.withdraw("insufficient_votes")
+			}
+			select {
+			case <-done:
+			case <-time.After(time.Second):
+				t.Fatal("did not drain")
+			}
+			b.SetReadDeadline(time.Now().Add(time.Second))
+			if _, err = b.Read(make([]byte, 1)); err != io.EOF {
+				t.Fatal("leaked stream")
+			}
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			if (r.stats.reason == "drain_timeout") != (mode == "timeout") {
+				t.Fatal("incorrect drain outcome")
+			}
+		})
+	}
+}
+
+func TestPolicyBounds(t *testing.T) {
+	for _, p := range []policy{{MaxConnections: -1}, {MaxConnections: 4097}, {ProbeIntervalMS: 850}, {ProbeTimeoutMS: 1001}, {LeaseMS: 1850}, {LeaseMS: 2501}, {DrainMS: 30001}} {
+		if p.validate() == nil {
+			t.Fatalf("accepted %v", p)
+		}
+	}
+	if (policy{}).validate() != nil || (policy{MaxConnections: 80, ProbeIntervalMS: 600, ProbeTimeoutMS: 400, LeaseMS: 1200}).validate() != nil {
+		t.Fatal("valid policy refused")
 	}
 }

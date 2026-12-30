@@ -28,6 +28,7 @@ type credentials struct {
 }
 
 type config struct {
+	Policy        policy
 	Listen        string
 	MetricsListen string
 	Kind          string
@@ -74,7 +75,7 @@ func (c config) validate() error {
 	default:
 		return bad
 	}
-	return nil
+	return c.Policy.validate()
 }
 
 func (c credentials) load(pool *x509.CertPool) (string, *tls.Config, error) {
@@ -119,7 +120,8 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer listener.Close()
-	var r router
+	budgets := c.Policy.defaults()
+	r := router{policy: budgets}
 	r.stats.reason = "starting"
 	failed := make(chan error, 2)
 	if c.MetricsListen != "" {
@@ -132,11 +134,20 @@ func run(ctx context.Context) error {
 		go func() { failed <- srv.Serve(l) }()
 	}
 	defer r.switchTo(destination{})
-	go func() { r.serve(listener); failed <- errors.New("router listener stopped") }()
-	ticker := time.NewTicker(time.Second)
+	go func() {
+		r.serve(listener)
+		if ctx.Err() == nil {
+			failed <- errors.New("router listener stopped")
+		}
+	}()
+	probeCtx, stopProbes := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopProbes()
+	stopDrain := context.AfterFunc(ctx, func() { r.drain(listener); stopProbes() })
+	defer stopDrain()
+	ticker := time.NewTicker(time.Duration(budgets.ProbeIntervalMS) * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		round, cancel := context.WithTimeout(ctx, 850*time.Millisecond)
+		round, cancel := context.WithTimeout(probeCtx, time.Duration(budgets.ProbeTimeoutMS)*time.Millisecond)
 		start := time.Now()
 		next, reason := probes.poll(round)
 		r.mu.Lock()
@@ -153,7 +164,7 @@ func run(ctx context.Context) error {
 		}
 		cancel()
 		select {
-		case <-ctx.Done():
+		case <-probeCtx.Done():
 			return nil
 		case err := <-failed:
 			return err

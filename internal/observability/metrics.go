@@ -16,7 +16,7 @@ type Metrics struct {
 	registry                                                *prometheus.Registry
 	httpDuration, kdfDuration, dbDuration, deliveryDuration *prometheus.HistogramVec
 	rejections                                              *prometheus.CounterVec
-	resourceWait, reportDuration                            *prometheus.HistogramVec
+	passwordDuration, resourceWait, reportDuration          *prometheus.HistogramVec
 }
 
 func NewMetrics() *Metrics {
@@ -31,9 +31,10 @@ func NewMetrics() *Metrics {
 		dbDuration:       hist("authova_db_transaction_duration_seconds", "Database transaction duration, not SQL text.", []string{"mode", "outcome"}),
 		deliveryDuration: hist("authova_delivery_duration_seconds", "Outbox processing including provider and acknowledgement.", []string{"channel", "outcome"}),
 		rejections:       prometheus.NewCounterVec(prometheus.CounterOpts{Name: "authova_resource_rejections_total", Help: "Rejected resource admissions without unbounded App labels."}, []string{"resource", "reason"})}
+	m.passwordDuration = hist("authova_password_login_seconds", "Password step only, including admission and storage. Success does not imply MFA or token issuance.", []string{"outcome"})
 	m.reportDuration = hist("authova_report_batch_duration_seconds", "Report worker transaction time including claim and checkpoint.", []string{"outcome"})
 	m.resourceWait = hist("authova_resource_wait_duration_seconds", "Bounded admission wait before owning a DB connection or permit.", []string{"resource", "outcome"})
-	r.MustRegister(m.reportDuration, m.httpDuration, m.kdfDuration, m.dbDuration, m.deliveryDuration, m.rejections, m.resourceWait, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	r.MustRegister(m.passwordDuration, m.reportDuration, m.httpDuration, m.kdfDuration, m.dbDuration, m.deliveryDuration, m.rejections, m.resourceWait, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	return m
 }
 func (m *Metrics) Register(cs ...prometheus.Collector) { m.registry.MustRegister(cs...) }
@@ -80,4 +81,8 @@ func outcome(err error) string {
 
 func (m *Metrics) ObserveReport(d time.Duration, err error) {
 	m.reportDuration.WithLabelValues(outcome(err)).Observe(d.Seconds())
+}
+
+func (m *Metrics) ObservePasswordLogin(d time.Duration, err error) {
+	m.passwordDuration.WithLabelValues(outcome(err)).Observe(d.Seconds())
 }

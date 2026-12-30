@@ -33,7 +33,7 @@ type passwordTools interface {
 type authenticationTools interface {
 	OrganizationLogin(teamSessionReader, domain.Scope, domain.Flow, string) (OrganizationLogin, error)
 	loginTools
-	passwordTools
+	checkLoginPassword(context.Context, string, string) error
 	HashPassword(context.Context, string) (string, error)
 }
 

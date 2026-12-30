@@ -39,11 +39,22 @@ func (t *tx) decodeUser(id string, payload []byte, epoch int64, status string) (
 }
 
 func (t *tx) FindUser(kind, digest string) (domain.User, error) {
-	row, e := t.entities().Identifier.Query().Where(identifier.AppIDEQ(t.app), identifier.KindEQ(kind), identifier.IDEQ(digest)).Only(t.ctx)
+	owner, e := t.IdentifierOwner(kind, digest)
 	if e != nil {
-		return domain.User{}, classify(e)
+		return domain.User{}, e
 	}
-	return t.User(row.UserID, false)
+	return t.User(owner, false)
+}
+
+func (t *tx) IdentifierOwner(kind, digest string) (string, error) {
+	row, err := t.entities().Identifier.Query().Where(identifier.AppIDEQ(t.app), identifier.KindEQ(kind), identifier.IDEQ(digest)).Select(identifier.FieldUserID).Only(t.ctx)
+	if err != nil {
+		return "", classify(err)
+	}
+	if row.UserID == "" {
+		return "", domain.ErrUnavailable
+	}
+	return row.UserID, nil
 }
 
 func (t *tx) Users(after string, n int) ([]domain.User, error) {

@@ -32,6 +32,7 @@ func TestSecurityLifecycle(t *testing.T) {
 		}
 		configured = true
 		t.Run(dialect, func(t *testing.T) {
+			t.Run("password-proof-rechecks-ban", func(t *testing.T) { setup(t, dialect, dsn).banDuringPasswordProof(t) })
 			t.Run("app-policy-current-flows-and-scope", func(t *testing.T) { setup(t, dialect, dsn).policyLifecycle(t) })
 			t.Run("policy-aware-safe-unlink", func(t *testing.T) { setup(t, dialect, dsn).policyUnlink(t) })
 			t.Run("user-restore-never-revives-session", func(t *testing.T) { setup(t, dialect, dsn).enableLifecycle(t) })
@@ -55,6 +56,40 @@ func (f *fixture) securityFlow(t *testing.T, purpose string) domain.Flow {
 	}
 	return flow
 }
+
+// Commit a ban after successful password work but before the login write.
+// A queued proof must not authorize the stale user read or advance the flow.
+func (f *fixture) banDuringPasswordProof(t *testing.T) {
+	ctx := t.Context()
+	flow := f.securityFlow(t, "authorize")
+	banned := false
+	f.service.ObserveKDF = func(_ time.Duration, err error) {
+		if err != nil {
+			t.Fatal("expected a valid password before ban")
+		}
+		if err := f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error {
+			return f.service.Accounts().DisableUser(tx, "test", f.app1.ID, f.user1.ID)
+		}); err != nil {
+			t.Fatal("ban failed", err)
+		}
+		banned = true
+	}
+	err := f.service.Authentication().PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, password)
+	if !banned || !errors.Is(err, domain.ErrUnauthenticated) {
+		t.Fatal("stale password proof accepted", err)
+	}
+	err = f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
+		current, e := tx.Flow(flow.ID, false)
+		if e == nil && (current.UserID != "" || current.Step != flow.Step || current.Completed) {
+			t.Error("login advanced despite ban")
+		}
+		return e
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (f *fixture) policyLifecycle(t *testing.T) {
 	ctx := context.Background()
 	flow := f.securityFlow(t, "authorize")

@@ -3,16 +3,16 @@ package sqlstore
 import (
 	"context"
 	"errors"
-	"github.com/carvebloom/authova/internal/domain"
 	"time"
 
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
+	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ent"
 )
 
-// boundDriver has no pool: all generated Ent queries and native SQL share the
-// caller's exact transaction, connection, isolation level and App scope.
+// boundDriver binds to the supplied executor. Transactional clients always
+// use the caller's exact transaction, connection, isolation level and App scope.
 // Nested transactions, close, commit and rollback remain owned by transaction().
 type boundDriver struct {
 	dialect string
@@ -31,6 +31,23 @@ func (*boundDriver) Tx(context.Context) (dialect.Tx, error) {
 }
 func (*boundDriver) Close() error { return errors.New("repository transaction is caller-owned") }
 func (t *tx) entities() *ent.Client {
+	if t.entityClient != nil {
+		return t.entityClient()
+	}
+	return t.newEntityClient()
+}
+
+// Single-statement routing and quota lookups share this pool-backed reader.
+// It retains no row or transaction.
+func (s *Store) newRouteReader() *ent.AppClient {
+	client := ent.NewClient(ent.Driver(&boundDriver{dialect: s.dialect, conn: entsql.Conn{ExecQuerier: s.db}}))
+	client.Use(func(ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(context.Context, ent.Mutation) (ent.Value, error) { return nil, domain.ErrForbidden })
+	})
+	return client.App
+}
+
+func (t *tx) newEntityClient() *ent.Client {
 	client := ent.NewClient(ent.Driver(&boundDriver{dialect: t.store.dialect, conn: entsql.Conn{ExecQuerier: t.sql}}))
 	client.Use(func(next ent.Mutator) ent.Mutator {
 		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {

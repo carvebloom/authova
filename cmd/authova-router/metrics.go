@@ -37,7 +37,11 @@ func (m *metrics) transition(next destination, now time.Time) {
 func (r *router) snapshot() (metrics, int, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.stats, len(r.active), r.current.address != ""
+	s := r.stats
+	if r.draining {
+		s.reason = "draining"
+	}
+	return s, len(r.active), r.current.address != "" && !r.draining
 }
 
 func (r *router) status() http.Handler {
@@ -55,6 +59,7 @@ func (r *router) status() http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		fmt.Fprintf(w, `authova_router_writer_available %d
+authova_router_connection_limit %d
 authova_router_connections %d
 authova_router_no_writer_rejections_total %d
 authova_router_capacity_rejections_total %d
@@ -65,7 +70,7 @@ authova_router_probe_rounds_total %d
 authova_router_last_probe_seconds %g
 authova_router_probe_clients_total %d
 authova_router_state{reason="%s"} 1
-`, available, n, s.rejected, s.saturated, s.dialFailures, s.changes, s.recovery.Seconds(), s.rounds, s.roundTime.Seconds(), s.probeClients, s.reason)
+`, available, r.policy.defaults().MaxConnections, n, s.rejected, s.saturated, s.dialFailures, s.changes, s.recovery.Seconds(), s.rounds, s.roundTime.Seconds(), s.probeClients, s.reason)
 	})
 	return mux
 }

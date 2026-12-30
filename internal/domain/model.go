@@ -3,6 +3,7 @@ package domain
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -15,6 +16,7 @@ var (
 	ErrExpired         = errors.New("expired")
 	ErrRateLimit       = errors.New("rate limit")
 	ErrUnavailable     = errors.New("dependency unavailable")
+	ErrKDFCapacity     = fmt.Errorf("password capacity exhausted: %w", ErrUnavailable)
 	ErrLeaseLost       = errors.New("delivery lease lost")
 	ErrCommitUnknown   = errors.New("commit outcome unknown")
 )

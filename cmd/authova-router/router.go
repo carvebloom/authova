@@ -15,6 +15,8 @@ import (
 
 type destination struct{ address, generation string }
 type router struct {
+	policy    policy
+	draining  bool
 	mu        sync.Mutex
 	stats     metrics
 	current   destination
@@ -131,7 +133,7 @@ func (r *router) replace(next destination) {
 	}
 	if next.address != "" {
 		seq := r.sequence
-		r.expiry = time.AfterFunc(2500*time.Millisecond, func() {
+		r.expiry = time.AfterFunc(time.Duration(r.policy.defaults().LeaseMS)*time.Millisecond, func() {
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			if seq == r.sequence {
@@ -149,7 +151,12 @@ func (r *router) serve(l net.Listener) {
 			return
 		}
 		r.mu.Lock()
-		if r.current.address == "" || len(r.active) >= 512 {
+		if r.draining {
+			r.mu.Unlock()
+			c.Close()
+			continue
+		}
+		if r.current.address == "" || len(r.active) >= r.policy.defaults().MaxConnections {
 			if r.current.address == "" {
 				r.stats.rejected++
 			} else {

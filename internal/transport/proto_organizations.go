@@ -22,6 +22,9 @@ func (s *organizationService) authorize(ctx context.Context, write bool) (contex
 	if o.AppID != "" || o.Role != "owner" {
 		return ctx, r, domain.ErrForbidden
 	}
+	if err, ok := r.Context().Value(queryDecodeError{}).(error); ok {
+		return ctx, r, err
+	}
 	if write {
 		if e, ok := r.Context().Value(bodyDecodeError{}).(error); ok {
 			return ctx, r, e
@@ -81,7 +84,7 @@ func (s *organizationService) ListOrganizations(ctx context.Context, in *v1.List
 	if e != nil {
 		return nil, e
 	}
-	result, e := s.server.Service.Organizations().ListOrganizations(ctx, in.GetCursor(), organizationLimit(in.GetLimit()))
+	result, e := s.server.Service.Organizations().ListOrganizations(ctx, in.GetCursor(), organizationLimit(in.GetLimit()), in.GetSearch(), in.GetActiveOnly())
 	if e != nil {
 		return nil, e
 	}

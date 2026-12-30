@@ -251,7 +251,39 @@ for (const width of [375, 1280]) {
       if (width < 800)
         await page.getByRole("button", { name: "打开导航" }).click();
       await page.getByRole("link", { name: "团队组织" }).click();
+      await page.route("**/bff/organizations?*", (route) => {
+        const query = new URL(route.request().url()).searchParams;
+        const found = query.get("search") === "west";
+        return route.fulfill({
+          json: {
+            items: found
+              ? [
+                  {
+                    id: "west-id",
+                    slug: "west",
+                    name: "西区团队",
+                    status: "active",
+                    identity_app_id: "realm",
+                  },
+                ]
+              : [],
+            next_cursor: null,
+          },
+        });
+      });
+      const search = page.getByRole("searchbox", { name: "搜索组织" });
+      await search.fill("west");
+      await expect(page.getByText("西区团队", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "创建组织" }).click();
+      await page.getByRole("searchbox", { name: "查找共享组织" }).fill("west");
+      const realm = page.getByRole("combobox", { name: "身份域" });
+      await realm.selectOption("west-id");
+      await expect(realm).toHaveValue("west-id");
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
       const slug = page.getByLabel("组织标识");
       await slug.fill("invalid slug");
       expect(

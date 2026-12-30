@@ -102,6 +102,9 @@ func (s AuthenticationService) LoadLogin(ctx context.Context, scope domain.Scope
 			}
 			result.NeedsMFASetup = u.TOTPSecret == ""
 		}
+		if !result.App.AuthenticationPolicy().FederationEnabled {
+			return nil
+		}
 		result.Connections, e = t.Connections()
 		active := result.Connections[:0]
 		for _, c := range result.Connections {

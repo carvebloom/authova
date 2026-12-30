@@ -137,8 +137,17 @@ func allowedExternal(layer, dep string) bool {
 			return false
 		}
 		return !strings.Contains(root, ".")
-	case "internal/application":
-		for _, prefix := range []string{"database/", "entgo.io/", "github.com/go-sql-driver/", "github.com/valkey-io/"} {
+	case "internal/application", "internal/protocol", "internal/transport":
+		// Process access and SQL belong to composition and storage. Only the
+		// HTTP adapter owns the Valkey limiter in these three layers.
+		root, _, _ := strings.Cut(dep, "/")
+		if root == "os" || root == "syscall" || root == "unsafe" || root == "C" {
+			return false
+		}
+		if layer != "internal/transport" && strings.HasPrefix(dep, "github.com/valkey-io/") {
+			return false
+		}
+		for _, prefix := range []string{"database/", "entgo.io/", "github.com/go-sql-driver/"} {
 			if strings.HasPrefix(dep, prefix) {
 				return false
 			}

@@ -29,6 +29,7 @@ type Service struct {
 	Insecure              bool
 	kdf                   chan struct{}
 	kdfQueue              chan struct{}
+	localLogin            *resource.Manager
 	now                   func() time.Time
 	dummy                 string
 }
@@ -41,7 +42,7 @@ func New(store ports.Store, vault *secure.Vault, base string, insecure bool, bud
 	if e != nil {
 		return nil, e
 	}
-	service := &Service{Store: store, Vault: vault, BaseURL: strings.TrimRight(base, "/"), ConsoleOrigin: "http://127.0.0.1:18090", Insecure: insecure, kdf: make(chan struct{}, budget), kdfQueue: make(chan struct{}, budget*4), dummy: dummy, UpstreamClient: secure.PublicHTTPClient(insecure)}
+	service := &Service{localLogin: resource.NewLocalLoginBudget(budget), Store: store, Vault: vault, BaseURL: strings.TrimRight(base, "/"), ConsoleOrigin: "http://127.0.0.1:18090", Insecure: insecure, kdf: make(chan struct{}, budget), kdfQueue: make(chan struct{}, budget*4), dummy: dummy, UpstreamClient: secure.PublicHTTPClient(insecure)}
 	for _, option := range options {
 		option(service)
 	}
@@ -51,15 +52,27 @@ func ID() string { return uuid.Must(uuid.NewV7()).String() }
 func (s *Service) Digest(app, purpose, value string) string {
 	return s.Vault.Digest(app+":"+purpose, value)
 }
-func (s *Service) withKDF(ctx context.Context, fn func() error) (err error) {
+func (s *Service) withKDF(ctx context.Context, fn func() error) error {
+	return s.runKDF(ctx, false, fn)
+}
+func (s *Service) runKDF(ctx context.Context, login bool, fn func() error) (err error) {
 	started := time.Now()
 	defer func() {
 		if s.ObserveKDF != nil {
 			s.ObserveKDF(time.Since(started), err)
 		}
 	}()
-	if s.Resources != nil {
-		release, err := s.Resources.Acquire(ctx, resource.App(ctx), resource.KDF)
+	manager := s.Resources
+	if login && manager == nil {
+		manager = s.localLogin
+	}
+	if manager != nil {
+		var release func()
+		if login {
+			release, err = manager.AcquireLogin(ctx, resource.App(ctx))
+		} else {
+			release, err = manager.Acquire(ctx, resource.App(ctx), resource.KDF)
+		}
 		if err != nil {
 			return err
 		}
@@ -72,7 +85,7 @@ func (s *Service) withKDF(ctx context.Context, fn func() error) (err error) {
 	case s.kdfQueue <- struct{}{}:
 		defer func() { <-s.kdfQueue }()
 	default:
-		return domain.ErrUnavailable
+		return domain.ErrKDFCapacity
 	}
 	select {
 	case s.kdf <- struct{}{}:
@@ -93,10 +106,16 @@ func (s *Service) HashPassword(ctx context.Context, p string) (h string, e error
 	return
 }
 func (s *Service) CheckPassword(ctx context.Context, p, h string) error {
+	return s.verifyPassword(ctx, p, h, false)
+}
+func (s *Service) checkLoginPassword(ctx context.Context, p, h string) error {
+	return s.verifyPassword(ctx, p, h, true)
+}
+func (s *Service) verifyPassword(ctx context.Context, p, h string, login bool) error {
 	if h == "" {
 		h = s.dummy
 	}
-	return s.withKDF(ctx, func() error {
+	return s.runKDF(ctx, login, func() error {
 		if !secure.CheckPassword(p, h) {
 			return domain.ErrUnauthenticated
 		}

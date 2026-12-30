@@ -184,6 +184,10 @@ func (s *Server) renderLoginResult(w http.ResponseWriter, r *http.Request, scope
 	if meta := securityMeta(r); meta != nil {
 		meta.Reason = securityFailure(e)
 	}
+	if action == "password" && errors.Is(e, domain.ErrKDFCapacity) && !errors.Is(e, domain.ErrCommitUnknown) {
+		// Only admission failures before password work can suggest backoff.
+		w.Header().Set("Retry-After", "1")
+	}
 	if errors.Is(e, domain.ErrUnavailable) || errors.Is(e, domain.ErrCommitUnknown) || errors.Is(e, domain.ErrRateLimit) {
 		problem(w, r, e)
 		return
