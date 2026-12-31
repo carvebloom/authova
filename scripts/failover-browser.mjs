@@ -32,6 +32,38 @@ try {
       await page.locator('form button[type="submit"]').click();
       assert.equal((await response).status(), 200);
       assert.equal(await me(), 200);
+    } else if (action === "recover-read" || action === "mysql-read") {
+      // Only Valkey reauthentication injects a response. MySQL loses its real primary.
+      const apps = origin + "/bff/apps?limit=20";
+      if (action === "recover-read") {
+        await page.route(
+          apps,
+          (route) =>
+            route.fulfill({
+              status: 503,
+              json: { code: "dependency_unavailable" },
+            }),
+          { times: 1 },
+        );
+      }
+      page.setDefaultTimeout(30000);
+      const [failed] = await Promise.all([
+        page.waitForResponse((r) => r.url() === apps),
+        page.goto(origin + "/#/apps"),
+      ]);
+      assert.equal(failed.status(), 503);
+      assert.equal(failed.request().method(), "GET");
+      const notice = page.getByText(/正在重新读取数据/);
+      const [recovered, body] = await Promise.all([
+        page.waitForResponse((r) => r.url() === apps && r.status() === 200),
+        failed.json(),
+        notice.waitFor(),
+      ]);
+      assert.equal(body.code, "dependency_unavailable");
+      assert.equal(recovered.request().method(), "GET");
+      page.setDefaultTimeout(12000);
+      await notice.waitFor({ state: "hidden" });
+      assert.equal(await me(), 200);
     } else if (action === "expired") {
       assert.equal(await me(), 401);
       await page.reload();

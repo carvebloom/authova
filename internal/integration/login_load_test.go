@@ -19,6 +19,19 @@ import (
 	"github.com/carvebloom/authova/internal/ports"
 )
 
+var loginHot = flag.Int("login-hot-percent", 50, "first app traffic share (50, 90 or 100)")
+
+func loginAppIndex(i int) int {
+	switch *loginHot {
+	case 100:
+		return 0
+	case 90:
+		return i % 10 / 9
+	default:
+		return i % 2
+	}
+}
+
 var loginSamples = flag.Int("login-samples", 4, "distinct disposable users for the login and rotation test (2..500)")
 
 var loginWorkers = flag.Int("login-workers", 2, "parallel browser limit (1..200, also bounded by -parallel)")
@@ -81,7 +94,17 @@ func TestLoginAndRefreshIsolation(t *testing.T) {
 	if *loginManaged {
 		slotsPerCore = *loginSlots
 	}
-	f, _ := disposableMySQLWithBudget(t, slotsPerCore)
+	if *loginHot != 50 && (!burst || (*loginHot != 90 && *loginHot != 100)) {
+		t.Fatal("invalid hot profile")
+	}
+	var edge *processEdge
+	if *processCore != "" {
+		if !*loginManaged || !burst || *loginPeer || !*loginStrict {
+			t.Fatal("process profile requires managed strict burst without peer")
+		}
+		edge = &processEdge{}
+	}
+	f, _ := disposableMySQLWithEdge(t, slotsPerCore, edge)
 	if *loginManaged {
 		configureLoginLimits(t, f)
 	}
@@ -105,11 +128,16 @@ func TestLoginAndRefreshIsolation(t *testing.T) {
 			t.Fatal("second application client")
 		}
 	}
+	var a, b *coreChild
+	if edge != nil {
+		a = edge.launch(t, f, 0)
+		b = edge.launch(t, f, 1)
+	}
 	probe := newLoginProbe(t, f)
 	actors := make([]fixture, n)
 	for i := range actors {
 		actor := *f
-		if burst && i%2 == 1 {
+		if burst && loginAppIndex(i) == 1 {
 			actor = other
 		}
 		actor.user1.ID = application.ID()
@@ -128,7 +156,9 @@ func TestLoginAndRefreshIsolation(t *testing.T) {
 		actors[i] = actor
 	}
 	login, refresh := make([]time.Duration, n), make([]time.Duration, n)
-	probe.measure(t)
+	if edge == nil {
+		probe.measure(t)
+	}
 	before := probe.stats()
 	slots := make(chan struct{}, *loginWorkers)
 	var running, peak atomic.Int32
@@ -168,7 +198,7 @@ func TestLoginAndRefreshIsolation(t *testing.T) {
 				if status != 200 || json.Unmarshal(body, &next) != nil || next.Refresh == "" || next.Refresh == first.Refresh || next.Access == "" || next.Access == first.Access {
 					t.Fatalf("rotation failed with status %d", status)
 				}
-				byApp[i%2].Add(1)
+				byApp[loginAppIndex(i)].Add(1)
 				actor.assertOwnSubject(t, first.Access)
 				actor.assertOwnSubject(t, next.Access)
 				if burst && !actor.active(next.Access) {
@@ -193,21 +223,27 @@ func TestLoginAndRefreshIsolation(t *testing.T) {
 		t.Fatalf("KDF rejections %d vs HTTP unavailable %d", unavailable.Load(), rejected.Load())
 	}
 	if burst {
-		if byApp[0].Load() == 0 || byApp[1].Load() == 0 || int(peak.Load()) != *loginWorkers {
+		if byApp[0].Load() == 0 || (*loginHot != 100 && byApp[1].Load() == 0) || int(peak.Load()) != *loginWorkers {
 			t.Error("burst did not exercise both applications at requested concurrency")
 		}
 		t.Logf("twoAppCompletions=%d,%d", byApp[0].Load(), byApp[1].Load())
 		f.http.CloseIdleConnections()
-		probe.verify(t, n)
-		t.Logf("poolWait observation open=%d idle=%d inUse=%d", after.Open, after.Idle, after.InUse)
-		if after.InUse != 0 {
-			t.Fatal("pool still in use after completed clients")
+		if edge == nil {
+			probe.verify(t, n)
+			t.Logf("poolWait observation open=%d idle=%d inUse=%d", after.Open, after.Idle, after.InUse)
+			if after.InUse != 0 {
+				t.Fatal("pool still in use after completed clients")
+			}
 		}
 	}
-	t.Logf("timing=proof_including_wait mean=%v", time.Duration(proofTime.Load()/int64(completed)))
+	if edge == nil {
+		t.Logf("timing=proof_including_wait mean=%v", time.Duration(proofTime.Load()/int64(completed)))
+	}
 	t.Logf("rejected=%d completed=%d", rejected.Load(), completed)
 	t.Logf("peak=%d completedPerSecond=%.2f", peak.Load(), float64(completed)/elapsed.Seconds())
-	t.Logf("samples=%d poolWaitCount=%d poolWaitSeconds=%.6f", n, after.WaitCount-before.WaitCount, after.WaitSeconds-before.WaitSeconds)
+	if edge == nil {
+		t.Logf("samples=%d poolWaitCount=%d poolWaitSeconds=%.6f", n, after.WaitCount-before.WaitCount, after.WaitSeconds-before.WaitSeconds)
+	}
 	if n >= 100 {
 		for stage, times := range map[string][]time.Duration{"login": login, "refresh": refresh} {
 			times = slices.DeleteFunc(times, func(v time.Duration) bool { return v == 0 })
@@ -225,6 +261,9 @@ func TestLoginAndRefreshIsolation(t *testing.T) {
 				t.Errorf("%s p95 %v exceeds %v", stage, percentile(95), limit)
 			}
 		}
+	}
+	if edge != nil && !t.Failed() {
+		edge.lifecycle(t, f, a, b)
 	}
 }
 

@@ -1,6 +1,8 @@
 """Isolated primary loss and quorum loss. Only --browser publishes a loopback BFF."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import threading
 import json
 import os
 import secrets
@@ -134,7 +136,7 @@ class Lab:
 
     def stats(self, kind):
         body = docker(
-            "exec", self.ids[kind], "wget", "-qO-", "http://127.0.0.1:19080/metrics"
+            "exec", self.ids[kind], "wget", "-qO-", f"http://{self.metrics_address(kind)}/metrics"
         )
         return {
             key: float(value)
@@ -192,6 +194,10 @@ class Lab:
             check(all(removed), "incomplete fixture cleanup")
         print("owned cleanup PASS", flush=True)
 
+    def metrics_address(self, kind):
+        # Browser mode puts both routers in the Console network namespace.
+        return "127.0.0.1:19081" if self.browser and kind == "mysql" else "127.0.0.1:19080"
+
     def router(self, kind, group, observers, targets, client):
         monitor = dict(
             User="probe",
@@ -200,8 +206,9 @@ class Lab:
         )
         cfg = dict(
             Kind=kind,
-            MetricsListen="127.0.0.1:19080",
+            MetricsListen=self.metrics_address(kind),
             Group=group,
+            Policy=dict(ProbeIntervalMS=400, ProbeTimeoutMS=330, LeaseMS=1200),
             Observers=observers,
             Monitor=monitor,
             CAFile="/lab/crt",
@@ -211,6 +218,44 @@ class Lab:
             cfg.update(Targets=targets, DataMonitor=monitor, EpochFile="/tmp/epoch")
         (self.root / kind).write_text(json.dumps(cfg))
         self.start(kind, TOOL, "/lab/router", "/lab/" + kind, share=client)
+
+
+def fail_under_reads(lab, node, read, expected, promoted):
+    # Only disposable read probes may retry. Never replay a mutation on loss.
+    stop = threading.Event()
+    started = [threading.Event() for _ in range(4)]
+
+    def reader(ready):
+        success = refused = 0
+        while not stop.is_set():
+            value = read()
+            if value is None:
+                refused += 1
+            elif value == expected:
+                success += 1
+                ready.set()
+            else:
+                raise RuntimeError("incorrect failover witness")
+            stop.wait(0.08)
+        return success, refused
+
+    with ThreadPoolExecutor(max_workers=len(started) + 1) as pool:
+        futures = [pool.submit(reader, ready) for ready in started]
+        try:
+            check(all(event.wait(10) for event in started), "concurrent readers")
+            lab.kill(node)
+            recovery = None
+            if node == "m1" and lab.browser:
+                recovery = pool.submit(lab.actor.command, "mysql-read")
+            promoted()
+            check(read() == expected, "post-election witness")
+        finally:
+            stop.set()
+        if recovery:
+            recovery.result()
+        results = [f.result() for f in futures]
+        print(node, "concurrent reads", sum(r[0] for r in results),
+              "unavailable", sum(r[1] for r in results), flush=True)
 
 
 def mysql(lab, template=False):
@@ -300,8 +345,10 @@ CREATE DATABASE witness; CREATE TABLE witness.events (id INT PRIMARY KEY);
 CREATE USER 'writer'@'%' IDENTIFIED BY '{pw}' REQUIRE SSL;
 GRANT SELECT,INSERT ON witness.events TO 'writer'@'%';""",
     )
-    lab.start("mc", MYSQL, "sleep", "600")
-    lab.router("mysql", group, [lab.ip(n) + ":3306" for n in nodes], None, "mc")
+    if lab.browser:
+        valkey(lab, template=True)
+    lab.start("mc", MYSQL, "sleep", "600", share="vc" if lab.browser else None)
+    lab.router("mysql", group, [lab.ip(n) + ":3306" for n in nodes], None, "vc" if lab.browser else "mc")
 
     def client(query):
         return docker(
@@ -323,9 +370,31 @@ GRANT SELECT,INSERT ON witness.events TO 'writer'@'%';""",
         valkey(lab, template=True)
         exercise(lab, sql, docker, wait, check, TOOL)
         return
+    if lab.browser:
+        from failover_browser import Browser
+
+        lab.actor = Browser(lab, docker, wait, check)
+        lab.actor.start(replicated=True)
+
+    def first_promotion():
+        # Observe one surviving member separately. It cannot authorize routing:
+        # require the existing quorum router and verified TLS client too.
+        def observed():
+            return sql("m2", f"""SELECT COUNT(*) FROM performance_schema.replication_group_members
+                WHERE MEMBER_ROLE='PRIMARY' AND MEMBER_STATE='ONLINE'
+                AND MEMBER_ID<>'{original_uuid}'""", True) == "1"
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            election = pool.submit(wait, "mysql secondary observed new primary", observed)
+            wait("mysql auto-promoted", lambda: client("SELECT @@server_id") in {"2", "3"})
+            election.result()
+
+    original_uuid = str(uuid.UUID(sql("m1", "SELECT @@server_uuid")))
     previous = lab.ip("m1")
-    lab.kill("m1")
-    wait("mysql auto-promoted", lambda: client("SELECT @@server_id") in {"2", "3"})
+    fail_under_reads(
+        lab, "m1", lambda: client("SELECT id FROM witness.events WHERE id=1"), "1",
+        first_promotion,
+    )
     check(
         client(
             "INSERT INTO witness.events VALUES (2); SELECT SUM(id) FROM witness.events"
@@ -333,6 +402,8 @@ GRANT SELECT,INSERT ON witness.events TO 'writer'@'%';""",
         == "3",
         "mysql data",
     )
+    if lab.browser:
+        lab.actor.logout()
     promoted = int(client("SELECT @@server_id"))
     lab.restart("m1", previous)
     wait(
@@ -507,8 +578,10 @@ sentinel failover-timeout av 12000
     old = epoch()
     check(client("SET", "before", "ok") == "OK", "valkey write")
     wait("replica witness", lambda: cli("v2", 6379, "GET", "before") == "ok")
-    lab.kill("v1")
-    wait("valkey auto-promoted", lambda: client("GET", "before") == "ok")
+    fail_under_reads(
+        lab, "v1", lambda: client("GET", "before"), "ok",
+        lambda: wait("valkey auto-promoted", lambda: client("GET", "before") == "ok"),
+    )
     check(
         old != epoch()
         and client("SET", "after", "new") == "OK"
@@ -580,14 +653,12 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     if args.lane == "template" and args.browser:
-        parser.error("use --browser with the valkey or all lane")
+        parser.error("use --browser with mysql, valkey or all")
     with tempfile.TemporaryDirectory(prefix="avha-") as folder:
         root = Path(folder) / "fixture"
         root.mkdir(mode=0o755)
         prepare(root)
         if args.browser or args.lane == "template":
-            if args.lane == "mysql":
-                parser.error("--browser requires valkey or all")
             from failover_browser import build_browser
 
             build_browser(
@@ -611,5 +682,5 @@ if __name__ == "__main__":
         "automatic failover PASS",
         args.lane,
         "browser",
-        args.browser and args.lane != "mysql",
+        args.browser,
     )

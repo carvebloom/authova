@@ -1,8 +1,9 @@
-import { apiFetch, ApiError } from './client'
+import { readView } from './recoverableRead'
+import { ApiError } from './client'
 import { endpoint, type RecordRow, type Detail } from './accountTypes'
 import type { AuditEvent } from './types'
 export async function accountDetail(app: string, id: string, signal: AbortSignal) {
-  const d = await apiFetch<Detail>(endpoint(app), {
+  const d = await readView<Detail>(endpoint(app), {
     signal,
     query: { view: 'detail', user: id },
   })
@@ -22,7 +23,7 @@ export async function listAccounts(
   filters: { cursor: string; status: string; from: string; to: string; limit: number },
   signal: AbortSignal,
 ) {
-  const page = await apiFetch<{ items: RecordRow[]; next: string }>(path, {
+  const page = await readView<{ items: RecordRow[]; next: string }>(path, {
     signal,
     query: { view: 'users', ...filters },
   })
@@ -43,7 +44,7 @@ export async function readAudit(
   cursor: string,
   signal: AbortSignal,
 ) {
-  const page = await apiFetch<{ items: AuditEvent[]; next_cursor: string | null }>(endpoint(app), {
+  const page = await readView<{ items: AuditEvent[]; next_cursor: string | null }>(endpoint(app), {
     signal,
     query: { ...filters, view: 'audit', cursor },
   })
@@ -76,7 +77,7 @@ export async function timeline(
   query: Record<string, string | undefined>,
   signal: AbortSignal,
 ) {
-  const page = await apiFetch<{ items: (Device | EventRow)[]; next: string }>(path, {
+  const page = await readView<{ items: (Device | EventRow)[]; next: string }>(path, {
     query,
     signal,
   })
@@ -98,7 +99,7 @@ type ProjectPage = {
 }
 
 export async function userProjects(app: string, user: string, cursor: string, signal: AbortSignal) {
-  const page = await apiFetch<ProjectPage>(endpoint(app), {
+  const page = await readView<ProjectPage>(endpoint(app), {
     signal,
     query: { view: 'projects', user, cursor },
   })

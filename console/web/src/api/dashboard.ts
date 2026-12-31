@@ -1,4 +1,5 @@
-import { apiFetch, ApiError } from './client'
+import { readView } from './recoverableRead'
+import { ApiError } from './client'
 import { listApps } from './endpoints'
 import type { App } from './types'
 type Day = {
@@ -113,13 +114,13 @@ async function fetchReports(group: App[], days: number, signal: AbortSignal) {
   const ids = group.map((a) => a.id)
   if (group.length === 1) {
     const id = ids[0]!
-    const report = await apiFetch<Report>('/apps/' + encodeURIComponent(id) + '/operations', {
+    const report = await readView<Report>('/apps/' + encodeURIComponent(id) + '/operations', {
       signal,
       query: { view: 'summary', days },
     })
     return { [id]: report }
   }
-  const result = await apiFetch<Record<string, Report>>('/apps/dashboard/summary', {
+  const result = await readView<Record<string, Report>>('/apps/dashboard/summary', {
     signal,
     query: { ids: ids.join(','), days },
   })

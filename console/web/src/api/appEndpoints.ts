@@ -1,3 +1,4 @@
+import { readView } from './recoverableRead'
 import { apiFetch, ApiError } from './client'
 import type {
   App,
@@ -16,7 +17,7 @@ import { unknownAcknowledgement, type ListOptions } from './endpointShared'
 // ---- 应用 ----
 
 export function listApps(options: ListOptions = {}, signal?: AbortSignal) {
-  return apiFetch<ListResponse<App>>('/apps', {
+  return readView<ListResponse<App>>('/apps', {
     ...(signal ? { signal } : {}),
     query: { cursor: options.cursor, limit: options.limit },
   })

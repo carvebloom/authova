@@ -95,7 +95,7 @@ Valkey 配置示例
 - Monitor 只给 HELLO、PING、CLIENT SETINFO、SENTINEL MYID 和 SENTINEL MASTER，DataMonitor 只给 HELLO、PING、CLIENT SETINFO 和 ROLE。各密码文件及 CA 使用分离的只读挂载。探针使用服务器证书校验和密码认证，需要双向 TLS 的探针端点目前不适用。应用与探针 ACL 独立，保留原应用客户端证书与私钥。
 - 所有应用将 AUTHOVA_VALKEY_ADDRESS 指向 127.0.0.1:16379，AUTHOVA_VALKEY_TLS_SERVER_NAME 取 cache.internal。所有 Console 必须同步设置 AUTHOVA_VALKEY_EPOCH_FILE 指向上述 EpochFile。每个代理独占自己的持久目录，Console 用相同 UID 只读挂载整个目录，不能绑定单个文件。代理在开放新主前原子写入代次。代次回退、同代改址、文件异常时禁止转发。切换模式、换主都会使先前的 Console 会话及未完成登录失效，用户须重新登录。切勿删除代次文件绕过保护，切回非代理模式前先隔离旧会话命名空间并轮换 Console 会话密钥。
 
-代理每秒并行核对，单轮有效期 850 ms。核对失败、选主变化或超过 2.5 秒没有续期时关闭旧连接，直到选主重新满足条件。每进程最多 512 个转发连接。监控 writer available 日志和各应用 /readyz。故障期间请求可能失败，禁止在未知提交状态下自动重放。Valkey 异步复制仍可能损失最近限流计数。部署前需按目标网络实测误摘率、失联恢复时间及跨机分区行为。
+代理缺省每秒并行核对，单轮有效期 850 ms，租约 2.5 秒。低延迟私网示例采用 400 ms 间隔、330 ms 单轮和 1200 ms 租约。核对失败、选主变化或租约到期时关闭旧连接，直到选主重新满足条件。每进程最多 512 个转发连接。监控 writer available 日志和各应用 /readyz。故障期间请求可能失败，禁止在未知提交状态下自动重放。Valkey 异步复制仍可能损失最近限流计数。部署前需按目标网络实测误摘率、失联恢复时间及跨机分区行为。
 
 [按故障域部署的 Compose 模板、监控与恢复手册](ha/README.md)提供独立的 MySQL 和 Valkey 配置样例、健康门及报警处理顺序。MetricsListen 可选，仅允许独立的回环端口。观测客户端按投票节点复用，目标变化、失去共识或角色核验失败时释放对应数据探针。
 
@@ -123,3 +123,16 @@ AUTHOVA_HTTP_CONCURRENCY=1024
 - 业务 HTTP 至少 512 时，数据库全局繁忙可排队最多 2 秒，应用限额、路由元数据和小规格实例仍为 1 秒。等待不延长请求本身的截止时间。
 - 只有明确的密码计算容量拒绝才在密码步骤返回 503 和 `Retry-After: 1`。客户端可结合抖动提示再次提交。超时、结果未知的写入、授权码和 refresh token 不能据此自动重放。
 - 同时观察 `authova_resource_wait_duration_seconds{resource="kdf"}` 的 admitted、queue_full、timeout、cancelled、policy_changed 与完整成功吞吐。持续过载时优先分散请求到独立资源的 Core 副本，并复核 MySQL 总连接预算、内存和管理预留。扩大队列会推高尾延迟。
+
+### 登录与轮换定位
+
+先看客户端从授权到换码的完整耗时，再对照以下直方图。不同阶段的分位数不能相加或相减。按 deployment 聚合时保留 le，按阶段另保留 grant、resource、mode 或 outcome。不要将用户、应用 ID、令牌、请求体或原始授权类型写入标签。
+
+- `authova_resource_wait_duration_seconds` 只记录进入队列的请求。按 kdf 和 database 对比 admitted 等待与超时、队满、取消次数。没有排队样本不代表没有请求。
+- `authova_kdf_work_seconds` 仅计算取得许可后的密码函数，`authova_kdf_duration_seconds` 包含等待和拒绝。先核 CPU、内存和各实例的实际配额。
+- `authova_token_grant_seconds` 从进入协议处理到事务结束，按 authorization_code、refresh_token、client_credentials 或 other 及状态类聚合。入口提前拒绝另看 HTTP 和资源拒绝计数。
+- `authova_db_transaction_duration_seconds` 对比读写事务。连接池未耗尽时也可能在业务准入队列中等待。先核事务延迟、锁等待与存储，再调整连接数。
+
+新增四条告警要求五分钟至少 100 次观测且持续超限五分钟。初始 P95 阈值依次为准入 500 ms、密码计算 250 ms、成功令牌请求 250 ms、成功事务 100 ms。低流量通过合成登录和现有可用性告警补充。用 `sh deploy/ha/check-alerts.sh` 和本地 PROMTOOL_IMAGE 检查规则、正负例及面板表达式。
+
+进程测试的 HTTPS 在前端终止，内部使用开发模式回环，测试驱动显式摘除故障进程。MySQL 和 Valkey 自动选主另由 `make test-auto-failover-browser` 验证。主节点退出期间四个并发读者必须只得到指定见证或不可用，记录不可用次数并在选主后复核。切换存在短时不可用，禁止自动重放结果不明的写入。

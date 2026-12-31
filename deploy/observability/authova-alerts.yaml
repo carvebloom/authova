@@ -106,3 +106,31 @@ groups:
         annotations:
           summary: Security event delivery loss
           runbook: Check queue saturation and persistence failures. Preserve the gap in audit evidence.
+      - alert: AuthovaGrantLatency
+        expr: histogram_quantile(0.95, sum by (deployment, grant, le) (rate(authova_token_grant_seconds_bucket{status_class="2xx"}[5m]))) > 0.25 and on (deployment, grant) sum by (deployment, grant) (increase(authova_token_grant_seconds_count{status_class="2xx"}[5m])) >= 100
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Successful token grant p95 above budget
+          runbook: Compare code exchange and refresh with write latency and pool waits.
+      - alert: AuthovaAdmissionLatency
+        expr: histogram_quantile(0.95, sum by (deployment, resource, le) (rate(authova_resource_wait_duration_seconds_bucket{outcome="admitted"}[5m]))) > 0.5 and on (deployment, resource) sum by (deployment, resource) (increase(authova_resource_wait_duration_seconds_count{outcome="admitted"}[5m])) >= 100
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Resource admission p95 above budget
+          runbook: Inspect per-resource queues and rejection rates before increasing concurrency.
+      - alert: AuthovaPasswordWorkLatency
+        expr: histogram_quantile(0.95, sum by (deployment, outcome, le) (rate(authova_kdf_work_seconds_bucket{outcome="success"}[5m]))) > 0.25 and on (deployment, outcome) sum by (deployment, outcome) (increase(authova_kdf_work_seconds_count{outcome="success"}[5m])) >= 100
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Password compute p95 above budget
+          runbook: Check CPU and memory pressure while preserving password parameters.
+      - alert: AuthovaTransactionLatency
+        expr: histogram_quantile(0.95, sum by (deployment, mode, le) (rate(authova_db_transaction_duration_seconds_bucket{outcome="success"}[5m]))) > 0.1 and on (deployment, mode) sum by (deployment, mode) (increase(authova_db_transaction_duration_seconds_count{outcome="success"}[5m])) >= 100
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Successful transaction p95 above budget
+          runbook: Check row lock waits and storage latency using the isolated query profile.

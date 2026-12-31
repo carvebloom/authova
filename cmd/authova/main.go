@@ -220,6 +220,7 @@ func runRuntime(ctx context.Context, command string, c config.Config, store *sql
 	}()
 	store.ObserveTransaction = metrics.ObserveDB
 	service.ObserveKDF = metrics.ObserveKDF
+	service.ObserveKDFWork = metrics.ObserveKDFWork
 	service.ObserveReport = metrics.ObserveReport
 	var email, phone delivery.Sender
 	if c.SMTPAddress != "" {

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { recoveringReads } from '../api/recoverableRead'
+import { useState, useSyncExternalStore } from 'react'
 import { NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { useSession } from '../features/session/useSession'
@@ -15,6 +16,7 @@ import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../layout/them
  * 账号区：邮箱/角色、主题切换、退出登录（失败显式报错且不离开当前页）。
  */
 export function ConsoleShell() {
+  const recovering = useSyncExternalStore(recoveringReads.subscribe, recoveringReads.active)
   const session = useSession()
   const { operator, signOut, unknownRole } = session
   const navigate = useNavigate()
@@ -133,6 +135,11 @@ export function ConsoleShell() {
 
         <main className="content">
           {signOutError ? <ErrorNotice error={signOutError} onRetry={handleSignOut} /> : null}
+          {recovering && (
+            <div className="notice notice-warn" role="status">
+              服务暂时不可用，正在重新读取数据，最多等待 25 秒。
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

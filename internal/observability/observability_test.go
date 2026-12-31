@@ -29,6 +29,10 @@ func TestHistogramsAreValidAndRetainFailureOutcomes(t *testing.T) {
 	m := NewMetrics()
 	m.ObserveHTTP("secret-method", "authentication.passkey", 503, 25*time.Millisecond)
 	m.ObserveKDF(time.Millisecond, errors.New("password SECRET"))
+	m.ObserveKDFWork(time.Millisecond, nil)
+	m.ObserveGrant("SECRET", 400, time.Millisecond)
+	m.ObserveGrant("refresh_token", 200, time.Millisecond)
+	m.ObserveGrant("authorization_code", 200, time.Millisecond)
 	m.ObservePasswordLogin(time.Second, nil)
 	m.ObservePasswordLogin(time.Second, errors.New("SECRET"))
 	m.ObserveDB(true, time.Millisecond, nil)
@@ -61,6 +65,9 @@ func TestHistogramsAreValidAndRetainFailureOutcomes(t *testing.T) {
 	families, e := parser.TextToMetricFamilies(strings.NewReader(string(raw)))
 	if e != nil {
 		t.Fatal(e)
+	}
+	if len(families["authova_token_grant_seconds"].GetMetric()) != 3 || len(families["authova_kdf_work_seconds"].GetMetric()) != 1 {
+		t.Fatal("missing grant or KDF computation")
 	}
 	if len(families["authova_resource_wait_duration_seconds"].GetMetric()) != 2 {
 		t.Fatal("missing KDF queue outcomes")

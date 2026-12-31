@@ -15,11 +15,31 @@ import (
 )
 
 type transactionKey struct{}
+
+// issuedProfile exists only in the transaction that inserted this token.
+// Never use it for subsequent requests or for a token supplied by a caller.
+type issuedProfile struct {
+	id, client string
+	audiences  []string
+	binding    *domain.AgentTokenBinding
+}
+
+func (r *requestContext) recordIssued(tok domain.Token) {
+	issued := &issuedProfile{id: tok.ID, client: tok.ClientID, audiences: slices.Clone(tok.Audiences)}
+	if r.AgentBinding != nil {
+		b := *r.AgentBinding
+		issued.binding = &b
+	}
+	r.issued = issued
+}
+
 type requestContext struct {
+	issued                *issuedProfile
 	signer                *parsedSigner
 	OrganizationAdmission *domain.OrganizationAdmission
 	Tx                    ports.AppTx
 	Introspection         ports.IntrospectionReader
+	Userinfo              ports.UserinfoReader
 	App                   domain.App
 	ClientID              string
 	Cookie                string
@@ -87,7 +107,23 @@ func (a *Request) GetState() string                   { return a.State }
 func (a *Request) GetSubject() string                 { return a.UserID }
 func (a *Request) Done() bool                         { return a.Ready }
 
-type RefreshRequest struct{ Value Request }
+type RefreshRequest struct {
+	Value Request
+	// Only the request which locked this generation can consume it.
+	owner  *requestContext
+	locked domain.Refresh
+}
+
+func (r *RefreshRequest) takeLocked(ctx context.Context, digest string) (domain.Refresh, error) {
+	owner := req(ctx)
+	old := r.locked
+	if r.owner != owner || digest == "" || old.Digest != digest || old.Used || old.ClientID != owner.ClientID || old.ClientID != r.Value.ClientID || old.FamilyID != r.Value.FamilyID {
+		return domain.Refresh{}, domain.ErrUnauthenticated
+	}
+	r.owner = nil
+	r.locked = domain.Refresh{}
+	return old, nil
+}
 
 func (r *RefreshRequest) GetAMR() []string                 { return r.Value.AMR }
 func (r *RefreshRequest) GetAudience() []string            { return r.Value.Audiences }

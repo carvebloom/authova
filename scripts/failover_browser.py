@@ -1,4 +1,4 @@
-"""Browser actor for the owned Valkey campaign. No inputs from running services."""
+"""Browser actor for the owned failover campaigns. No inputs from running services."""
 
 import base64
 import hashlib
@@ -19,18 +19,25 @@ class Browser:
         self.lab, self.docker, self.wait, self.check = lab, docker, wait, check
         self.child = None
 
-    def start(self):
+    def start(self, replicated=False):
         lab, docker = self.lab, self.docker
         origin = "http://" + docker("port", lab.ids["vc"], "8090/tcp")
         self.check(origin.startswith("http://127.0.0.1:"), "nonlocal BFF")
-        lab.start(
-            "appdb",
-            "mysql:8.4.11",
-            "sh",
-            "-ec",
-            "export MYSQL_ROOT_HOST=localhost MYSQL_ALLOW_EMPTY_PASSWORD=yes; exec docker-entrypoint.sh mysqld",
-        )
-        db = lab.ids["appdb"]
+        if replicated:
+            db = lab.ids["m1"]
+            target = "127.0.0.1:13306"
+            tls = "&tls=true"
+        else:
+            lab.start(
+                "appdb",
+                "mysql:8.4.11",
+                "sh",
+                "-ec",
+                "export MYSQL_ROOT_HOST=localhost MYSQL_ALLOW_EMPTY_PASSWORD=yes; exec docker-entrypoint.sh mysqld",
+            )
+            db = lab.ids["appdb"]
+            target = lab.ip("appdb") + ":3306"
+            tls = ""
         self.wait(
             "browser MySQL",
             lambda: docker(
@@ -65,9 +72,11 @@ GRANT SELECT,INSERT,UPDATE,DELETE ON authova.* TO 'runtime'@'%';""",
         common = f"""export AUTHOVA_MODE=development AUTHOVA_BASE_URL=http://127.0.0.1:8080 AUTHOVA_CONSOLE_URL={origin}
 export AUTHOVA_MASTER_KEY_FILE=/lab/master AUTHOVA_LISTEN=127.0.0.1:8080
 export AUTHOVA_VALKEY_ADDRESS=127.0.0.1:16379 AUTHOVA_VALKEY_TLS=true AUTHOVA_VALKEY_TLS_SERVER_NAME=localhost AUTHOVA_VALKEY_TLS_CA_FILE=/lab/crt AUTHOVA_VALKEY_PASSWORD_FILE=/lab/pw
-export AUTHOVA_DATABASE_URL="$1:$(cat /lab/dbpw)@tcp({lab.ip("appdb")}:3306)/authova?parseTime=true&charset=utf8mb4&collation=utf8mb4_bin"
+export SSL_CERT_FILE=/lab/crt
+export AUTHOVA_DATABASE_URL="$1:$(cat /lab/dbpw)@tcp({target})/authova?parseTime=true&charset=utf8mb4&collation=utf8mb4_bin{tls}"
 """
         for action, role in [("migrate", "migrator"), ("bootstrap", "runtime")]:
+            began = time.monotonic()
             docker(
                 "exec",
                 "-i",
@@ -79,7 +88,7 @@ export AUTHOVA_DATABASE_URL="$1:$(cat /lab/dbpw)@tcp({lab.ip("appdb")}:3306)/aut
                 role,
                 stdin=json.dumps(self.operator) if action == "bootstrap" else "",
             )
-            print("browser", action, "PASS", flush=True)
+            print("browser", action, "PASS", round(time.monotonic() - began, 3), flush=True)
         docker(
             "exec",
             "-d",
@@ -130,6 +139,7 @@ exec /lab/console""",
         self.login()
 
     def command(self, action, payload=None):
+        began = time.monotonic()
         self.child.stdin.write(json.dumps(dict(action=action, payload=payload)) + "\n")
         self.child.stdin.flush()
         with selectors.DefaultSelector() as sel:
@@ -138,7 +148,7 @@ exec /lab/console""",
                 sel.select(45) and self.child.stdout.readline().strip() == "OK",
                 "browser " + action,
             )
-        print("browser", action, "PASS", flush=True)
+        print("browser", action, "PASS", round(time.monotonic() - began, 3), flush=True)
 
     def login(self):
         if time.time() % 30 > 23:
@@ -161,6 +171,10 @@ exec /lab/console""",
         self.command("expired")
         time.sleep(max(0, (self.step + 1) * 30 + 1 - time.time()))
         self.login()
+        self.command("recover-read")
+        self.logout()
+
+    def logout(self):
         self.command("logout")
         self.child.stdin.close()
         self.check(self.child.wait(timeout=15) == 0, "browser exit")

@@ -3,6 +3,7 @@ package sqlstore
 import (
 	"context"
 	"database/sql"
+	"sync/atomic"
 	"time"
 
 	"github.com/carvebloom/authova/internal/domain"
@@ -51,18 +52,22 @@ func (s *Store) ReadIntrospection(ctx context.Context, scope domain.Scope, clien
 // Never cache an error or block a caller on another request's context. A DB
 // statement is concurrency-safe and database/sql re-prepares on new connections.
 func (s *Store) introspectionStatement(ctx context.Context) (*sql.Stmt, error) {
-	if stmt := s.introspection.Load(); stmt != nil {
+	return s.prepareRead(ctx, &s.introspection, introspectionQuery)
+}
+
+func (s *Store) prepareRead(ctx context.Context, slot *atomic.Pointer[sql.Stmt], query string) (*sql.Stmt, error) {
+	if stmt := slot.Load(); stmt != nil {
 		return stmt, nil
 	}
-	stmt, err := s.db.PrepareContext(ctx, introspectionQuery)
+	stmt, err := s.db.PrepareContext(ctx, query)
 	if err != nil {
 		return nil, err
 	}
-	if s.introspection.CompareAndSwap(nil, stmt) {
+	if slot.CompareAndSwap(nil, stmt) {
 		return stmt, nil
 	}
 	if err = stmt.Close(); err != nil {
 		return nil, err
 	}
-	return s.introspection.Load(), nil
+	return slot.Load(), nil
 }

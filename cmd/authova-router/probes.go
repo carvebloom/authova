@@ -53,7 +53,7 @@ func newProbes(c config, pool *x509.CertPool) (*probes, error) {
 	for _, addr := range c.Observers {
 		cfg := mysql.NewConfig()
 		cfg.User, cfg.Passwd, cfg.Net, cfg.Addr, cfg.TLS = c.Monitor.User, password, "tcp", addr, tc.Clone()
-		cfg.Timeout = 500 * time.Millisecond
+		cfg.Timeout = c.Policy.mysqlDialBudget()
 		connector, e := mysql.NewConnector(cfg)
 		if e != nil {
 			p.close()

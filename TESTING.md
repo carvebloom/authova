@@ -431,7 +431,7 @@ AUTHOVA_TEST_DIRECTORY_SCALE=10000000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
 - `make check` 覆盖 cmd/authova-router 的多数票、连接隔离、租约过期、状态指标与配置模板，及 Console 跨代密文拒绝。`make test-python` 验证本地命令失败、无对应拒绝计数、请求成功、状态漂移或代理退出均不能产生拒绝通过。
 - `make test-auto-failover` 需要本地 Docker、Go、OpenSSL 和预载的 mysql:8.4.11、valkey/valkey:9.1-alpine、alpine:3.23。脚本在两个独立内网串行运行，依次验证三节点 MySQL 单主复制组、Valkey 主从与三个 Sentinel。仅使用全新匿名卷，主节点停止后保留原卷受控重新入组，验证追平、第二次选主及新写。拒绝门要求多数票不足、一次客户端失败有精确对应的代理新拒绝计数、代理存活、幸存节点可直接应答。断开两个在线 Sentinel 的网络后须按原 IP 接回并再次读写。
 - `make test-ha-template` 额外需要 Compose、nginx:1.30.6-alpine 和已构建的 console/web/dist。使用随机项目、独立内网、回环临时端口及专用卷，把新构建的 Linux 二进制挂载到 Alpine，以生产模式启动模板三代理与 Core、Worker、Console。检查三代理健康、应用就绪与相互独立的两个代次文件，再成组重建并核对新容器 ID 和代次内容。此项不检验已发布镜像，工作流中与选主及浏览器演练串行。
-- GitHub CI 的 automatic-failover 作业运行 `make test-auto-failover-browser`，包含上述全部场景。额外需要根目录 npm ci、Playwright Chromium 与新构建的 console/web/dist。唯一临时发布端口为回环随机 Console 端口。用独立 MySQL、真实 Core、Console 和合成 MFA 身份，在浏览器提交登录表单，确认新主保有原缓存记录时旧会话仍返回 401，重新登录后验证退出 204 和再次 401。动态材料不进日志。仅本地定向调试可用 `python3 -B scripts/automatic-failover.py --lane mysql` 或 `--lane valkey --browser`。
+- GitHub CI 的 automatic-failover 作业运行 `make test-auto-failover-browser`，包含上述全部场景。额外需要根目录 npm ci、Playwright Chromium 与新构建的 console/web/dist。唯一临时发布端口为回环随机 Console 端口。MySQL 场景用真实 Core、Console 和合成 MFA 身份登录，强停主库后由浏览器访问应用列表，必须观察到真实 503、恢复提示、同一会话内 GET 200、提示消失和退出后 401。分别记录副本观察到新主及客户端经路由访问新主的时间。Valkey 场景使用独立 MySQL，确认新主保有原缓存记录时旧会话仍返回 401，重新登录后注入一次只读 503 并验证恢复、退出 204 和再次 401。动态材料不进日志。仅本地定向调试可用 `python3 -B scripts/automatic-failover.py --lane mysql --browser` 或 `--lane valkey --browser`。
 - 两种入口均只清理本轮容器、匿名卷、网络和临时构建目录。首次故障耗时从断主命令返回起算到首次成功读回。单机 Docker 分区不等于跨物理机容灾，未证明无损、固定恢复时间或长期负载稳定。详见 [部署和恢复](deploy/ha/README.md)。
 
 
@@ -440,3 +440,34 @@ AUTHOVA_TEST_DIRECTORY_SCALE=10000000 AUTHOVA_TEST_DIRECTORY_LOAD=120s \
 `make test-mysql-lifecycle` 需要本地 Go、Docker 和预载的 mysql:8.4.11。它只在新建容器上使用随机回环端口和临时账号，运行迁移、限量清理、密钥轮换以及备份前建样、备份后变更、第二库恢复验证。每个指定用例都必须实际运行，跳过或缺失算失败。备份仅在内存传递，临时身份材料在私有目录内，结束后按本次容器 ID 清除匿名卷。此检查覆盖逻辑恢复与凭据隔离，未测跨主机恢复或时间点恢复。
 
 需要十分钟真实令牌周期检查时运行 `python3 -B scripts/mysql_lifecycle.py --soak`。该选项在上述步骤后使用原库持续内省，验证跨越原五分钟令牌寿命和至少两次轮换。
+
+### 隔离登录回归与容量验收
+
+下列目标从本地预载的 MySQL 8.4.11 镜像启动新实例，进程测试还需要 valkey/valkey:9.1-alpine。各轮使用独立账号、随机回环端口和临时密钥。脚本不接收部署 DSN，退出时清理自有容器和匿名卷。串行执行，保留失败轮次。
+
+| 入口 | 负载与判定 |
+| --- | --- |
+| `make test-login-smoke` | 100 个账号、24 并发，零重试、零拒绝。另跑当前 MFA 要求与会话撤销后的 UserInfo 拒绝、并发刷新重放、授权拒绝后凭据仍可用、组织签名准入和 Agent 委托刷新撤权。随 push main 和 PR 执行。 |
+| `make test-login-processes` | 两个编译后的 Core 进程共享 MySQL、Valkey 和签名材料。100 个独立账号经 TLS 入口登录并刷新，检查两端流量及指标，跨进程换码，强杀和优雅停止后验证幸存端，重启后验证全端退出、封禁与刷新拒绝。 |
+| `make test-login-capacity` | 依次限制 MySQL 为 2、4、8 CPU，每档单进程双应用均分 200 并发，再测 90% 与 100% 热点各 100 并发，最后测同进程双实例 200 并发。每组 200 账号，失败即停。允许用 `python3 -B scripts/login_performance.py --lane capacity --cpus 4` 单独取样。 |
+| `make test-login-release` | 在专用机器上先跑 50 并发、2000 个独立账号以及 10 万人目录投影，再在新库执行单、双实例 200 并发。沿用登录 5 秒、刷新 250 毫秒 P95 上限。仅测持续负载可用 `make test-login-endurance`。 |
+
+所有档位的 MySQL 内存上限为 1450 MiB。CPU 数是 Docker 配额上限，不能当作机器独占核数。禁止把热点 100 并发、双进程 24 并发与均分 200 并发直接比较。登录时间从发起授权到换码结束，刷新单独计时，完成速率还包含两次 userinfo 和在线内省。每轮记录中位数、P95、P99 和实际完成数。应用配额仅写入当轮合成应用。
+
+SQL 回归使用独立 MySQL 的 Performance Schema 差值。每次成功流程预算 155 条 SELECT/INSERT/UPDATE/DELETE，含初始化分摊，双进程生命周期另计最多 900 条。刷新表 SELECT 上限为每次两条，双进程封禁复查另计最多两条。汇总计数不是逐请求跟踪，另以 TestRefreshLookupOrder 检查先定位、锁族、带锁重读、复查策略的精确顺序。使用当轮有效主键对刷新查询执行 EXPLAIN，要求 PRIMARY、const、估计一行，不输出键值或语句参数。
+
+每周和手动工作流验证进程、备份恢复及 2 CPU 容量。共享 runner 只记录延迟。发布前另在固定资源下串行跑发布门、完整容量矩阵、故障转移和备份恢复，不能用普通 CI 绿灯替代。10 万目录投影不包含千万级持续读写或真实用户数据。
+
+对比额外计算资源时，可在独占机器执行 `python3 -B scripts/login_performance.py --lane tuning --cpus 4`。单实例使用 7 槽、每应用 3 槽，双实例各 5 槽、每应用 2 槽。仅 Argon2 工作区上界分别为 448 MiB 和总计 640 MiB，还需预留 Go 堆、GC 和数据库开销。该项记录提高计算并发后的登录与刷新延迟；它不修改运行默认值，也不放宽发布门。
+
+`make test-login-optimized` 在 4 CPU 数据库配额下单独检查更严格的实验目标，五轮串行，每档均为 200 个独立账号同时登录。GOMAXPROCS=10、GOGC=150 仅对当次压测进程有效。单实例 6 槽、每应用 3 槽，登录 P95 ≤ 3.5 秒。双实例各 4 槽、每应用 2 槽，登录 P95 ≤ 3 秒。两档均要求刷新 P95 ≤ 100 ms，零拒绝。功能错误立即停止；延迟超限保留轮次并在五轮结束时统一判失败。提高 GOGC 可能增加堆内存峰值。该档使用同进程 HTTP 实例，不据此推断异机容量，也不改变正式 Core 默认值。
+
+### 低延迟网络下的登录对照
+
+`make test-login-colocated` 用同一套 5 轮、200 并发、每应用各 100 个独立账号的完整 HTTP 流程，沿用上述 3.5 秒 / 3 秒 / 100 毫秒门和 SQL 预算。每轮 Linux 测试进程与本次临时 MySQL 共享网络命名空间，经 TCP 回环连接，不经过 Docker Desktop 宿主转发。测试进程使用无特权 UID、只读根文件系统和只读测试二进制，只接收临时运行账号。数据库独立限 4 CPU 和 1450 MiB。单实例 7 槽、每应用 3 槽，双实例各 5 槽、每应用 2 槽，均保留管理槽。应用的 Go 调度和 GC 配置沿用 optimized。
+
+这是低 RTT 部署的容量对照，包含平台、连接路径和计算并发差异。不能覆盖宿主 optimized 未通过的轮次，也不能据此预估跨机房、TLS 或多进程容量。实际接入应先测应用到写库的事务延迟，再逐步增加密码并发，同时验证刷新尾延迟。不得在共享网络上将真实数据库的网络空间暴露给压测容器。
+
+登录、换码和刷新在同一签发事务内只复用本次成功写入的令牌标识、受众和 Agent 绑定副本。仍须核签并比对客户端及令牌标识。跨请求的 userinfo、内省、撤销和重放检查仍以当前授权状态为准。
+
+UserInfo 从写库单条语句同步读取令牌、授权、会话、账号和签名密钥版本。只复用预编译语句及按应用和版本隔离的公钥集。未验签的 jti 只作有界查询提示，核签后必须核对签发者、用户、客户端、会话、过期时间及 openid 授权。缓存命中时仍要检查当下的 MFA 与撤销状态。

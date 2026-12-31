@@ -34,6 +34,11 @@ func (p policy) defaults() policy {
 	return p
 }
 
+// Leave time for quorum evaluation even when one TCP dial is blackholed.
+func (p policy) mysqlDialBudget() time.Duration {
+	return min(500*time.Millisecond, time.Duration(p.defaults().ProbeTimeoutMS)*time.Millisecond*2/3)
+}
+
 func (p policy) validate() error {
 	p = p.defaults()
 	// Never allow a stale writer for longer than the original safety bound.

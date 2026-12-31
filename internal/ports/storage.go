@@ -282,3 +282,9 @@ type DeliveryFailure struct {
 type DiagnosticDeliveryQueue interface {
 	FinishMessageWithFailure(context.Context, string, int, int, int64, DeliveryFailure) error
 }
+
+// UserinfoReader returns a live user token, its account and the key epoch
+// from a single primary snapshot. The caller must still verify the JWT.
+type UserinfoReader interface {
+	ReadUserinfo(context.Context, domain.Scope, string) (domain.Token, domain.User, int64, error)
+}

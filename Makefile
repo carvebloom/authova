@@ -155,3 +155,30 @@ test-login-latency-pair:
 test-login-sustained:
 	@test -n "$$AUTHOVA_TEST_MYSQL_DSN" && test -n "$$AUTHOVA_TEST_DISPOSABLE_DATABASE"
 	go test -count=1 -v -parallel=50 -run '^TestLoginAndRefreshIsolation$$' ./internal/integration -args -login-samples=2000 -login-workers=50 -login-burst -login-managed -login-sustained
+
+# Isolated profiles create and remove their own disposable containers.
+.PHONY: test-login-smoke test-login-processes test-login-capacity test-login-release test-login-endurance
+test-login-smoke:
+	python3 -B scripts/login_performance.py --lane smoke
+
+test-login-processes:
+	python3 -B scripts/login_performance.py --lane cluster
+
+test-login-capacity:
+	@set -e; for cpus in 2 4 8; do \
+		python3 -B scripts/login_performance.py --lane capacity --cpus $$cpus; \
+	done
+
+test-login-endurance:
+	python3 -B scripts/login_performance.py --lane sustained --cpus 4
+
+test-login-release: test-login-endurance
+	python3 -B scripts/login_performance.py --lane release --cpus 4
+
+.PHONY: test-login-optimized
+test-login-optimized:
+	python3 -B scripts/login_performance.py --lane optimized --cpus 4
+
+.PHONY: test-login-colocated
+test-login-colocated:
+	python3 -B scripts/login_performance.py --lane colocated --cpus 4

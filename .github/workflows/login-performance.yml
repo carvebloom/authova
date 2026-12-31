@@ -1,0 +1,26 @@
+name: Login resilience
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 2 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: login-resilience
+  cancel-in-progress: false
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: {go-version-file: go.mod, cache: true}
+      - name: Prepare disposable dependencies
+        run: |
+          go mod download
+          docker pull mysql:8.4.11
+          docker pull valkey/valkey:9.1-alpine
+      - run: make test-login-processes
+      - run: make test-mysql-lifecycle
+      - run: python3 -B scripts/login_performance.py --lane capacity --cpus 2

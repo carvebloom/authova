@@ -116,3 +116,107 @@ tests:
             exp_annotations:
               summary: Security event delivery loss
               runbook: Check queue saturation and persistence failures. Preserve the gap in audit evidence.
+  - interval: 1m
+    input_series:
+      - series: 'authova_token_grant_seconds_bucket{deployment="busy",grant="refresh_token",status_class="2xx",le="0.1"}'
+        values: '0+0x12'
+      - series: 'authova_token_grant_seconds_bucket{deployment="busy",grant="refresh_token",status_class="2xx",le="1"}'
+        values: '0+60x12'
+      - series: 'authova_token_grant_seconds_bucket{deployment="busy",grant="refresh_token",status_class="2xx",le="+Inf"}'
+        values: '0+60x12'
+      - series: 'authova_token_grant_seconds_count{deployment="busy",grant="refresh_token",status_class="2xx"}'
+        values: '0+60x12'
+      - series: 'authova_token_grant_seconds_bucket{deployment="quiet",grant="refresh_token",status_class="2xx",le="0.1"}'
+        values: '0+0x12'
+      - series: 'authova_token_grant_seconds_bucket{deployment="quiet",grant="refresh_token",status_class="2xx",le="1"}'
+        values: '0+1x12'
+      - series: 'authova_token_grant_seconds_bucket{deployment="quiet",grant="refresh_token",status_class="2xx",le="+Inf"}'
+        values: '0+1x12'
+      - series: 'authova_token_grant_seconds_count{deployment="quiet",grant="refresh_token",status_class="2xx"}'
+        values: '0+1x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AuthovaGrantLatency
+        exp_alerts:
+          - exp_labels: {deployment: busy, grant: refresh_token, severity: warning}
+            exp_annotations:
+              summary: Successful token grant p95 above budget
+              runbook: Compare code exchange and refresh with write latency and pool waits.
+  - interval: 1m
+    input_series:
+      - series: 'authova_resource_wait_duration_seconds_bucket{deployment="busy",resource="kdf",outcome="admitted",le="0.1"}'
+        values: '0+0x12'
+      - series: 'authova_resource_wait_duration_seconds_bucket{deployment="busy",resource="kdf",outcome="admitted",le="1"}'
+        values: '0+60x12'
+      - series: 'authova_resource_wait_duration_seconds_bucket{deployment="busy",resource="kdf",outcome="admitted",le="+Inf"}'
+        values: '0+60x12'
+      - series: 'authova_resource_wait_duration_seconds_count{deployment="busy",resource="kdf",outcome="admitted"}'
+        values: '0+60x12'
+      - series: 'authova_resource_wait_duration_seconds_bucket{deployment="quiet",resource="kdf",outcome="admitted",le="0.1"}'
+        values: '0+0x12'
+      - series: 'authova_resource_wait_duration_seconds_bucket{deployment="quiet",resource="kdf",outcome="admitted",le="1"}'
+        values: '0+1x12'
+      - series: 'authova_resource_wait_duration_seconds_bucket{deployment="quiet",resource="kdf",outcome="admitted",le="+Inf"}'
+        values: '0+1x12'
+      - series: 'authova_resource_wait_duration_seconds_count{deployment="quiet",resource="kdf",outcome="admitted"}'
+        values: '0+1x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AuthovaAdmissionLatency
+        exp_alerts:
+          - exp_labels: {deployment: busy, resource: kdf, severity: warning}
+            exp_annotations:
+              summary: Resource admission p95 above budget
+              runbook: Inspect per-resource queues and rejection rates before increasing concurrency.
+  - interval: 1m
+    input_series:
+      - series: 'authova_kdf_work_seconds_bucket{deployment="busy",outcome="success",le="0.1"}'
+        values: '0+0x12'
+      - series: 'authova_kdf_work_seconds_bucket{deployment="busy",outcome="success",le="1"}'
+        values: '0+60x12'
+      - series: 'authova_kdf_work_seconds_bucket{deployment="busy",outcome="success",le="+Inf"}'
+        values: '0+60x12'
+      - series: 'authova_kdf_work_seconds_count{deployment="busy",outcome="success"}'
+        values: '0+60x12'
+      - series: 'authova_kdf_work_seconds_bucket{deployment="quiet",outcome="success",le="0.1"}'
+        values: '0+0x12'
+      - series: 'authova_kdf_work_seconds_bucket{deployment="quiet",outcome="success",le="1"}'
+        values: '0+1x12'
+      - series: 'authova_kdf_work_seconds_bucket{deployment="quiet",outcome="success",le="+Inf"}'
+        values: '0+1x12'
+      - series: 'authova_kdf_work_seconds_count{deployment="quiet",outcome="success"}'
+        values: '0+1x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AuthovaPasswordWorkLatency
+        exp_alerts:
+          - exp_labels: {deployment: busy, outcome: success, severity: warning}
+            exp_annotations:
+              summary: Password compute p95 above budget
+              runbook: Check CPU and memory pressure while preserving password parameters.
+  - interval: 1m
+    input_series:
+      - series: 'authova_db_transaction_duration_seconds_bucket{deployment="busy",mode="write",outcome="success",le="0.1"}'
+        values: '0+0x12'
+      - series: 'authova_db_transaction_duration_seconds_bucket{deployment="busy",mode="write",outcome="success",le="1"}'
+        values: '0+60x12'
+      - series: 'authova_db_transaction_duration_seconds_bucket{deployment="busy",mode="write",outcome="success",le="+Inf"}'
+        values: '0+60x12'
+      - series: 'authova_db_transaction_duration_seconds_count{deployment="busy",mode="write",outcome="success"}'
+        values: '0+60x12'
+      - series: 'authova_db_transaction_duration_seconds_bucket{deployment="quiet",mode="write",outcome="success",le="0.1"}'
+        values: '0+0x12'
+      - series: 'authova_db_transaction_duration_seconds_bucket{deployment="quiet",mode="write",outcome="success",le="1"}'
+        values: '0+1x12'
+      - series: 'authova_db_transaction_duration_seconds_bucket{deployment="quiet",mode="write",outcome="success",le="+Inf"}'
+        values: '0+1x12'
+      - series: 'authova_db_transaction_duration_seconds_count{deployment="quiet",mode="write",outcome="success"}'
+        values: '0+1x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AuthovaTransactionLatency
+        exp_alerts:
+          - exp_labels: {deployment: busy, mode: write, severity: warning}
+            exp_annotations:
+              summary: Successful transaction p95 above budget
+              runbook: Check row lock waits and storage latency using the isolated query profile.

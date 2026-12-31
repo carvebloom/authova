@@ -21,7 +21,7 @@ import { CreateAppDialog } from './CreateAppDialog'
 export function AppsPage() {
   const { canCreateApps } = useSession()
   const navigate = useNavigate()
-  const list = usePagedList('apps', (cursor) => api.listApps({ cursor, limit: 20 }))
+  const list = usePagedList('apps', (cursor, signal) => api.listApps({ cursor, limit: 20 }, signal))
   const [createOpen, setCreateOpen] = useState(false)
   // 结果未知的创建请求：键与内容保留在内存中，核对/放弃前不允许当作新创建
   const [pending, setPending] = useState<PendingCreate<AppInput> | null>(null)

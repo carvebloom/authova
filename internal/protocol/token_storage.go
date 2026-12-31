@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-
 	"time"
 
 	"github.com/carvebloom/authova/internal/application"
@@ -132,6 +131,9 @@ func (s *Storage) CreateAccessToken(ctx context.Context, r op.TokenRequest) (id 
 			e = s.auditAgentIssuance(ctx, tok)
 		}
 	}
+	if e == nil {
+		req(ctx).recordIssued(tok)
+	}
 	return tok.ID, time.Unix(tok.Expires, 0), dependency(ctx, e)
 }
 func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, r op.TokenRequest, current string) (id, newToken string, exp time.Time, err error) {
@@ -140,12 +142,19 @@ func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, r op.TokenRe
 	generation := int64(0)
 	expires := s.Service.Now().Add(30 * 24 * time.Hour).Unix()
 	var previous *domain.Refresh
-	if current != "" {
-		old, e := t.Refresh(s.Service.Digest(req(ctx).App.ID, "refresh", current), true)
+	rotation, rotating := r.(*RefreshRequest)
+	if rotating != (current != "") {
+		return "", "", exp, domain.ErrUnauthenticated
+	}
+	if rotating {
+		if rotation == nil {
+			return "", "", exp, domain.ErrUnauthenticated
+		}
+		old, e := rotation.takeLocked(ctx, s.Service.Digest(req(ctx).App.ID, "refresh", current))
 		if e != nil {
 			return "", "", exp, e
 		}
-		if old.Used {
+		if old.Expires <= s.Service.Now().Unix() {
 			return "", "", exp, domain.ErrUnauthenticated
 		}
 		family = old.FamilyID
@@ -193,6 +202,7 @@ func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, r op.TokenRe
 	if e = t.CreateRefresh(refresh); e != nil {
 		return "", "", exp, dependency(ctx, e)
 	}
+	req(ctx).recordIssued(tok)
 	return tok.ID, newToken, time.Unix(tok.Expires, 0), nil
 }
 func (s *Storage) TokenRequestByRefreshToken(ctx context.Context, token string) (op.RefreshTokenRequest, error) {
@@ -205,13 +215,17 @@ func (s *Storage) TokenRequestByRefreshToken(ctx context.Context, token string) 
 	if r.ClientID != req(ctx).ClientID {
 		return nil, domain.ErrUnauthenticated
 	}
-	revoked, e := t.LockFamily(r.FamilyID)
+	family := r.FamilyID
+	revoked, e := t.LockFamily(family)
 	if e != nil {
 		return nil, dependency(ctx, e)
 	}
 	r, e = t.Refresh(digest, true)
 	if e != nil {
 		return nil, e
+	}
+	if r.Digest != digest || r.ClientID != req(ctx).ClientID || r.FamilyID != family {
+		return nil, dependency(ctx, domain.ErrUnavailable)
 	}
 	if r.Used {
 		if e = t.RevokeFamily(r.FamilyID); e != nil {
@@ -225,7 +239,7 @@ func (s *Storage) TokenRequestByRefreshToken(ctx context.Context, token string) 
 	if revoked || r.Expires <= s.Service.Now().Unix() {
 		return nil, domain.ErrUnauthenticated
 	}
-	out := &RefreshRequest{}
+	out := &RefreshRequest{owner: req(ctx), locked: r}
 	if e = json.Unmarshal(r.Data, &out.Value); e != nil {
 		return nil, dependency(ctx, e)
 	}

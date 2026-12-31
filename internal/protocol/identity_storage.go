@@ -45,13 +45,13 @@ func (s *Storage) SignatureAlgorithms(context.Context) ([]jose.SignatureAlgorith
 	return []jose.SignatureAlgorithm{jose.RS256}, nil
 }
 func (s *Storage) KeySet(ctx context.Context) ([]op.Key, error) {
-	keys, e := req(ctx).Tx.Keys()
+	keys, e := req(ctx).Tx.VerificationKeys()
 	if e != nil {
 		return nil, dependency(ctx, e)
 	}
 	out := []op.Key{}
 	for _, k := range keys {
-		if k.RevokedAt != 0 || (!k.Current && k.Retire < s.Service.Now().Unix()) {
+		if k.RevokedAt != 0 || (!k.Current && k.Retire <= s.Service.Now().Unix()) {
 			continue
 		}
 		p, e := x509.ParsePKCS1PrivateKey(k.Private)

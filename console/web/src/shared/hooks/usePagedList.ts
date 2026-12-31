@@ -56,13 +56,14 @@ function idleSlot<T>(key: string, loading: boolean): Slot<T> {
  */
 export function usePagedList<T>(
   key: string,
-  fetchPage: (cursor: string | undefined) => Promise<ListResponse<T>>,
+  fetchPage: (cursor: string | undefined, signal: AbortSignal) => Promise<ListResponse<T>>,
   enabled = true,
 ): PagedListState<T> {
   const [slot, setSlot] = useState<Slot<T>>(() => idleSlot(key, enabled))
   const gen = useRef(0)
   const cursors = useRef(new Set<string>())
   const pageInFlight = useRef<{ gen: number; cursor: string } | null>(null)
+  const lifetime = useRef<AbortController | null>(null)
   const slotRef = useRef(slot)
   const fnRef = useRef(fetchPage)
   const [tick, setTick] = useState(0)
@@ -106,10 +107,12 @@ export function usePagedList<T>(
     }
     cursors.current.clear()
     const current = gen.current
+    const controller = new AbortController()
+    lifetime.current = controller
     let cancelled = false
     setSlot((prev) => (prev.key === key ? { ...idleSlot(key, true) } : prev))
     fnRef
-      .current(undefined)
+      .current(undefined, controller.signal)
       .then((res) => {
         if (cancelled || gen.current !== current) return
         checkPage(res)
@@ -125,6 +128,8 @@ export function usePagedList<T>(
       })
     return () => {
       cancelled = true
+      lifetime.current = null
+      controller.abort()
       if (gen.current === current) gen.current += 1
       settleWaiters(current, false)
     }
@@ -137,7 +142,8 @@ export function usePagedList<T>(
     if (!enabled || cur.key !== key || cur.loading) return
     const cursor = cur.nextCursor
     // 互斥 + 去重：本 key 任何在途翻页都阻塞新翻页（锁绑定 generation）
-    if (!cursor || pageInFlight.current !== null) return
+    const signal = lifetime.current?.signal
+    if (!signal || !cursor || pageInFlight.current !== null) return
     const current = gen.current
     pageInFlight.current = { gen: current, cursor }
     // 只能解除属于自己 generation 的锁
@@ -150,7 +156,7 @@ export function usePagedList<T>(
         : prev,
     )
     fnRef
-      .current(cursor)
+      .current(cursor, signal)
       .then((res) => {
         release()
         if (gen.current !== current) return

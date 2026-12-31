@@ -68,9 +68,18 @@ export function getCsrfToken(): string | null {
  * 避免旧会话的迟到响应清除新建立的登录会话。
  */
 let authGeneration = 0
+let viewLifetime = new AbortController()
+
+export function currentViewSignal(): AbortSignal {
+  return viewLifetime.signal
+}
 
 export function advanceAuthGeneration(): number {
-  return ++authGeneration
+  const previous = viewLifetime
+  viewLifetime = new AbortController()
+  authGeneration++
+  previous.abort()
+  return authGeneration
 }
 
 export function getAuthGeneration(): number {

@@ -27,9 +27,9 @@
   "MetricsListen": "127.0.0.1:19379",
   "Policy": {
     "MaxConnections": 512,
-    "ProbeIntervalMS": 1000,
-    "ProbeTimeoutMS": 850,
-    "LeaseMS": 2500,
+    "ProbeIntervalMS": 400,
+    "ProbeTimeoutMS": 330,
+    "LeaseMS": 1200,
     "DrainMS": 15000
   }
 }

@@ -41,6 +41,7 @@ func (s *Store) now() time.Time {
 
 type Store struct {
 	introspection      atomic.Pointer[sql.Stmt]
+	userinfo           atomic.Pointer[sql.Stmt]
 	routeReader        *ent.AppClient
 	clock              func() time.Time
 	ObserveTransaction func(bool, time.Duration, error)
@@ -102,6 +103,9 @@ func (s *Store) Close() error {
 	var err error
 	if stmt := s.introspection.Load(); stmt != nil {
 		err = stmt.Close()
+	}
+	if stmt := s.userinfo.Load(); stmt != nil {
+		err = errors.Join(err, stmt.Close())
 	}
 	return errors.Join(err, s.db.Close())
 }

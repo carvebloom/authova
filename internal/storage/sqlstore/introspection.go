@@ -64,7 +64,9 @@ const introspectionQuery = `SELECT c.payload,c.status,x.id,x.client_id,x.user_id
  LEFT JOIN access_tokens x ON x.app_id=c.app_id AND x.id=?
 ` + authorityJoins + ` WHERE c.app_id=? AND c.client_id=?`
 
-const activeTokenQuery = `SELECT x.payload,a.require_mfa,` + sessionProof + `
+const activeTokenQuery = `SELECT x.payload,a.require_mfa,` + sessionProof + activeTokenFrom
+
+const activeTokenFrom = `
  FROM access_tokens x JOIN apps a ON a.id=x.app_id
 ` + authorityJoins + ` WHERE x.app_id=? AND x.id=? AND ` + tokenLiveness
 

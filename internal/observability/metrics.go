@@ -16,6 +16,7 @@ type Metrics struct {
 	registry                                                *prometheus.Registry
 	httpDuration, kdfDuration, dbDuration, deliveryDuration *prometheus.HistogramVec
 	rejections                                              *prometheus.CounterVec
+	kdfWork, tokenGrant                                     *prometheus.HistogramVec
 	passwordDuration, resourceWait, reportDuration          *prometheus.HistogramVec
 }
 
@@ -34,7 +35,9 @@ func NewMetrics() *Metrics {
 	m.passwordDuration = hist("authova_password_login_seconds", "Password step only, including admission and storage. Success does not imply MFA or token issuance.", []string{"outcome"})
 	m.reportDuration = hist("authova_report_batch_duration_seconds", "Report worker transaction time including claim and checkpoint.", []string{"outcome"})
 	m.resourceWait = hist("authova_resource_wait_duration_seconds", "Bounded admission wait before owning a DB connection or permit.", []string{"resource", "outcome"})
-	r.MustRegister(m.passwordDuration, m.reportDuration, m.httpDuration, m.kdfDuration, m.dbDuration, m.deliveryDuration, m.rejections, m.resourceWait, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	m.kdfWork = hist("authova_kdf_work_seconds", "Password computation after admission.", []string{"outcome"})
+	m.tokenGrant = hist("authova_token_grant_seconds", "OAuth token processing including commit by bounded grant.", []string{"grant", "status_class"})
+	r.MustRegister(m.kdfWork, m.tokenGrant, m.passwordDuration, m.reportDuration, m.httpDuration, m.kdfDuration, m.dbDuration, m.deliveryDuration, m.rejections, m.resourceWait, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	return m
 }
 func (m *Metrics) Register(cs ...prometheus.Collector) { m.registry.MustRegister(cs...) }
@@ -49,6 +52,17 @@ func (m *Metrics) ObserveHTTP(method, route string, status int, duration time.Du
 		method = "OTHER"
 	}
 	m.httpDuration.WithLabelValues(method, route, strconv.Itoa(status/100)+"xx").Observe(duration.Seconds())
+}
+func (m *Metrics) ObserveKDFWork(d time.Duration, err error) {
+	m.kdfWork.WithLabelValues(outcome(err)).Observe(d.Seconds())
+}
+func (m *Metrics) ObserveGrant(grant string, status int, d time.Duration) {
+	switch grant {
+	case "authorization_code", "refresh_token", "client_credentials":
+	default:
+		grant = "other"
+	}
+	m.tokenGrant.WithLabelValues(grant, strconv.Itoa(status/100)+"xx").Observe(d.Seconds())
 }
 func (m *Metrics) ObserveKDF(d time.Duration, err error) {
 	m.kdfDuration.WithLabelValues(outcome(err)).Observe(d.Seconds())

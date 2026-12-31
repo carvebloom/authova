@@ -19,6 +19,7 @@ type Service struct {
 	ObserveReport         func(time.Duration, error)
 	ChallengeLimiter      ports.RateLimiter
 	ObserveChallengeLimit func(string)
+	ObserveKDFWork        func(time.Duration, error)
 	ObserveKDF            func(time.Duration, error)
 	Resources             *resource.Manager
 	ConsoleOrigin         string
@@ -93,7 +94,12 @@ func (s *Service) runKDF(ctx context.Context, login bool, fn func() error) (err 
 		if ctx.Err() != nil {
 			return fmt.Errorf("%w: %w", domain.ErrUnavailable, ctx.Err())
 		}
-		return fn()
+		work := time.Now()
+		err = fn()
+		if s.ObserveKDFWork != nil {
+			s.ObserveKDFWork(time.Since(work), err)
+		}
+		return err
 	case <-ctx.Done():
 		return fmt.Errorf("%w: %w", domain.ErrUnavailable, ctx.Err())
 	}

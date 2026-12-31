@@ -134,6 +134,10 @@ func (p *Provider) ServeApp(w http.ResponseWriter, r *http.Request, app domain.A
 		ctx := WithTransaction(r.Context(), nil, app, caller, cookie)
 		req(ctx).Introspection = reader
 		err = serve(ctx)
+	} else if reader, ok := p.service.Store.(ports.UserinfoReader); ok && relative == "/userinfo" {
+		ctx := WithTransaction(r.Context(), nil, app, caller, cookie)
+		req(ctx).Userinfo = reader
+		err = serve(ctx)
 	} else {
 		run := func(t ports.AppTx) error {
 			return serve(WithTransaction(r.Context(), t, app, caller, cookie))
@@ -242,15 +246,16 @@ func (p *Provider) profile(ctx context.Context, rec *httptest.ResponseRecorder) 
 	if !ok || idClaim == "" {
 		return domain.ErrUnavailable
 	}
-	stored, e := req(ctx).Tx.Token(idClaim)
-	if e != nil {
-		return e
+	issued := req(ctx).issued
+	if issued == nil || issued.id != idClaim || issued.client == "" || issued.client != c.ClientID || issued.client != req(ctx).ClientID {
+		return domain.ErrUnavailable
 	}
-	claims["aud"] = stored.Audiences
-	if binding, err := req(ctx).Tx.AgentToken(stored.ID); err == nil {
-		addAgentClaims(claims, binding)
-	} else if !errors.Is(err, domain.ErrNotFound) {
-		return err
+	claims["aud"] = issued.audiences
+	if issued.binding != nil {
+		if issued.binding.TokenID != idClaim {
+			return domain.ErrUnavailable
+		}
+		addAgentClaims(claims, *issued.binding)
 	}
 	signer, e := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: &jose.JSONWebKey{Key: k.Key(), KeyID: k.ID()}}, (&jose.SignerOptions{}).WithType("at+jwt"))
 	if e != nil {

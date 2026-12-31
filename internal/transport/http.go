@@ -295,6 +295,17 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 	if !s.limit(w, r, "protocol:"+a.ID+":"+s.Service.Digest(a.ID, "ip", remoteIP(r)), 20000, time.Second) {
 		return
 	}
+	if r.Method == http.MethodPost && r.URL.Path == "/a/"+a.Key+"/oauth/token" {
+		started := time.Now()
+		recorded := &responseStatus{ResponseWriter: w}
+		s.Provider.ServeApp(recorded, r, a)
+		status := recorded.status
+		if status == 0 {
+			status = http.StatusOK
+		}
+		s.Metrics.ObserveGrant(r.PostForm.Get("grant_type"), status, time.Since(started))
+		return
+	}
 	s.Provider.ServeApp(w, r, a)
 }
 

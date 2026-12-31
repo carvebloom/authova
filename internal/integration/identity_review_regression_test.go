@@ -220,7 +220,7 @@ func TestIdentityReviewRegression(t *testing.T) {
 				}); e != nil {
 					t.Fatal(e)
 				}
-				if f.active(tok.Access) || userinfo() == 200 {
+				if f.active(tok.Access) || userinfo() != http.StatusUnauthorized {
 					t.Fatal("old non-MFA token remained usable")
 				}
 				if e := f.store.App(context.Background(), f.scope1, true, func(tx ports.AppTx) error {
@@ -240,6 +240,15 @@ func TestIdentityReviewRegression(t *testing.T) {
 				}
 				if !f.active(tok.Access) || userinfo() != 200 {
 					t.Fatal("valid MFA proof rejected")
+				}
+				// A warm verification key must never cache session authority.
+				if e := f.store.App(t.Context(), f.scope1, true, func(tx ports.AppTx) error {
+					return tx.RevokeSessions(f.user1.ID)
+				}); e != nil {
+					t.Fatal(e)
+				}
+				if f.active(tok.Access) || userinfo() != http.StatusUnauthorized {
+					t.Fatal("revoked session still authorized")
 				}
 			})
 			t.Run("last-passkey-profile-is-not-alias", func(t *testing.T) {

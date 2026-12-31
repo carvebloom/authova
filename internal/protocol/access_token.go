@@ -48,12 +48,12 @@ func (p *Provider) verify(ctx context.Context, token string) (accessClaims, erro
 	if h.ExtraHeaders[jose.HeaderType] != "at+jwt" || h.KeyID == "" {
 		return c, domain.ErrUnauthenticated
 	}
-	keys, e := req(ctx).Tx.Keys()
+	keys, e := req(ctx).Tx.VerificationKeys()
 	if e != nil {
 		return c, dependency(ctx, e)
 	}
 	for _, k := range keys {
-		if k.RevokedAt != 0 || k.ID != h.KeyID || (!k.Current && k.Retire < p.service.Now().Unix()) {
+		if k.RevokedAt != 0 || k.ID != h.KeyID || (!k.Current && k.Retire <= p.service.Now().Unix()) {
 			continue
 		}
 		priv, e := x509.ParsePKCS1PrivateKey(k.Private)
@@ -177,6 +177,19 @@ func (p *Provider) introspect(w http.ResponseWriter, r *http.Request) {
 func (p *Provider) userinfo(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if req(ctx).Userinfo != nil {
+		info, err := p.readUserinfo(ctx, token)
+		if err != nil {
+			if !errors.Is(err, domain.ErrNotFound) && !errors.Is(err, domain.ErrForbidden) && !errors.Is(err, domain.ErrUnauthenticated) {
+				dependency(ctx, err)
+			}
+			failure(w, 401, "invalid_token")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(info)
+		return
+	}
 	c, e := p.verify(ctx, token)
 	if e != nil {
 		failure(w, 401, "invalid_token")

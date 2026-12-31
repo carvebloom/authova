@@ -142,3 +142,12 @@ func TestPolicyBounds(t *testing.T) {
 		t.Fatal("valid policy refused")
 	}
 }
+
+func TestMySQLDialReservesRoundTime(t *testing.T) {
+	for _, tc := range []struct{ timeout, want int }{{0, 500}, {330, 220}, {100, 66}, {1800, 500}} {
+		got := policy{ProbeTimeoutMS: tc.timeout}.mysqlDialBudget()
+		if got.Milliseconds() != int64(tc.want) {
+			t.Errorf("timeout %d: dial %v", tc.timeout, got)
+		}
+	}
+}

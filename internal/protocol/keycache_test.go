@@ -6,13 +6,14 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
-	"github.com/carvebloom/authova/internal/application"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/carvebloom/authova/internal/application"
 	"github.com/carvebloom/authova/internal/domain"
+	"github.com/carvebloom/authova/internal/ports"
 	jose "github.com/go-jose/go-jose/v4"
 )
 
@@ -24,6 +25,19 @@ func TestMalformedSuccessfulTokenResponseIsRejected(t *testing.T) {
 			t.Fatal("malformed token response accepted", body)
 		}
 	}
+}
+
+type profileSnapshot struct {
+	token domain.Token
+	user  domain.User
+	epoch int64
+}
+
+func (s profileSnapshot) ReadUserinfo(_ context.Context, scope domain.Scope, id string) (domain.Token, domain.User, int64, error) {
+	if scope.ID() != "test-app" || id != "token" {
+		return domain.Token{}, domain.User{}, 0, domain.ErrNotFound
+	}
+	return s.token, s.user, s.epoch, nil
 }
 
 func TestParsedIntrospectionJWTMustStillVerify(t *testing.T) {
@@ -64,11 +78,42 @@ func TestParsedIntrospectionJWTMustStillVerify(t *testing.T) {
 	if err = verify(valid); err != nil {
 		t.Fatal("valid signature rejected", err)
 	}
+	snapshot := profileSnapshot{
+		token: domain.Token{ID: "token", Subject: "user", UserID: "user", ClientID: "client", SessionID: "session", Scopes: []string{"openid"}, Expires: payload["exp"].(int64)},
+		user:  domain.User{ID: "user", AppID: app.ID, Status: "active"}, epoch: 1,
+	}
+	req(ctx).Userinfo = snapshot
+	if info, e := provider.readUserinfo(ctx, valid); e != nil || info.Subject != "user" {
+		t.Fatal("valid userinfo rejected", e)
+	}
+	provider.cache.sets[app.ID+":2"] = verificationSet{expires: time.Now().Add(time.Minute)}
+	for name, mutate := range map[string]func(*profileSnapshot){
+		"epoch":       func(s *profileSnapshot) { s.epoch++ },
+		"client":      func(s *profileSnapshot) { s.token.ClientID = "other" },
+		"session":     func(s *profileSnapshot) { s.token.SessionID = "other" },
+		"subject":     func(s *profileSnapshot) { s.user.ID = "other" },
+		"application": func(s *profileSnapshot) { s.user.AppID = "other" },
+		"status":      func(s *profileSnapshot) { s.user.Status = "disabled" },
+		"scope":       func(s *profileSnapshot) { s.token.Scopes = nil },
+		"revoked":     func(s *profileSnapshot) { s.token.Revoked = true },
+		"expiry":      func(s *profileSnapshot) { s.token.Expires++ },
+	} {
+		bad := snapshot
+		mutate(&bad)
+		req(ctx).Userinfo = bad
+		if _, e := provider.readUserinfo(ctx, valid); e == nil {
+			t.Error("accepted stale userinfo", name)
+		}
+	}
+	req(ctx).Userinfo = snapshot
 	// Keep the genuine jti/sub/client/sid/expiry, changing only privileges.
 	parts := strings.Split(valid, ".")
 	payload["scope"] = "openid admin"
 	changed, _ := json.Marshal(payload)
 	parts[1] = base64.RawURLEncoding.EncodeToString(changed)
+	if _, e := provider.readUserinfo(ctx, strings.Join(parts, ".")); e == nil {
+		t.Fatal("userinfo accepted altered payload")
+	}
 	if err = verify(strings.Join(parts, ".")); err == nil {
 		t.Fatal("unverified lookup payload trusted")
 	}
@@ -96,5 +141,39 @@ func TestParsedIntrospectionJWTMustStillVerify(t *testing.T) {
 	}
 	if _, err = provider.cachedVerify(ctx, nil, 1); err == nil {
 		t.Fatal("missing parse accepted")
+	}
+}
+
+// Keep discovery and online verification on the same retirement boundary.
+// History may include undecryptable retired keys and must not be enumerated.
+type publishedKeys struct {
+	ports.AppTx
+	rows []domain.SigningKey
+}
+
+func (p publishedKeys) VerificationKeys() ([]domain.SigningKey, error) { return p.rows, nil }
+
+func TestPublishedKeyRetirementBoundary(t *testing.T) {
+	base, _, _ := signedProfileFixture(t, "token")
+	live := req(base).Tx.(profileFacts).signing
+	const now = 1780000000
+	service := &application.Service{}
+	application.WithClock(func() time.Time { return time.Unix(now, 0) })(service)
+	s := Storage{Service: service}
+	previous := live
+	previous.Current = false
+	previous.ID = "previous"
+	for _, tc := range []struct {
+		retired, revoked int64
+		want             int
+	}{
+		{now - 1, 0, 1}, {now, 0, 1}, {now + 1, 0, 2}, {now + 1, now, 1},
+	} {
+		previous.Retire, previous.RevokedAt = tc.retired, tc.revoked
+		ctx := WithTransaction(t.Context(), publishedKeys{rows: []domain.SigningKey{live, previous}}, req(base).App, "", "")
+		keys, err := s.KeySet(ctx)
+		if err != nil || len(keys) != tc.want {
+			t.Fatalf("key selection %d %v", len(keys), err)
+		}
 	}
 }

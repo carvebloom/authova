@@ -2,6 +2,7 @@ package integration
 
 import (
 	"database/sql"
+	"net/http"
 	"os"
 	"regexp"
 	"testing"
@@ -19,6 +20,10 @@ func disposableMySQLFixture(t *testing.T) (*fixture, *sql.DB) {
 }
 
 func disposableMySQLWithBudget(t *testing.T, managedSlots int) (*fixture, *sql.DB) {
+	t.Helper()
+	return disposableMySQLWithEdge(t, managedSlots, nil)
+}
+func disposableMySQLWithEdge(t *testing.T, managedSlots int, edge *processEdge) (*fixture, *sql.DB) {
 	t.Helper()
 	name := os.Getenv("AUTHOVA_TEST_DISPOSABLE_DATABASE")
 	dsn := os.Getenv("AUTHOVA_TEST_MYSQL_DSN")
@@ -38,5 +43,8 @@ func disposableMySQLWithBudget(t *testing.T, managedSlots int) (*fixture, *sql.D
 			t.Error("disposable store close failed")
 		}
 	})
+	if edge != nil {
+		return setupWithLoginBudget(t, "mysql", dsn, true, false, "", managedSlots, func(http.Handler) http.Handler { return edge }), db
+	}
 	return setupWithLoginBudget(t, "mysql", dsn, false, false, "", managedSlots), db
 }

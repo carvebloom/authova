@@ -27,15 +27,6 @@ func (t profileFacts) VerificationKeys() ([]domain.SigningKey, error) {
 func (t profileFacts) Client(string) (domain.Client, error) {
 	return domain.Client{ClientID: "client"}, nil
 }
-func (t profileFacts) Token(string) (domain.Token, error) {
-	return domain.Token{ID: "token", Audiences: []string{"urn:api"}}, nil
-}
-
-// The benchmark models a regular OAuth client with no agent installation.
-func (profileFacts) AgentToken(string) (domain.AgentTokenBinding, error) {
-	return domain.AgentTokenBinding{}, domain.ErrNotFound
-}
-
 func signedProfileFixture(tb testing.TB, jti any) (context.Context, *Provider, []byte) {
 	tb.Helper()
 	key, e := rsa.GenerateKey(rand.Reader, 2048)
@@ -44,6 +35,7 @@ func signedProfileFixture(tb testing.TB, jti any) (context.Context, *Provider, [
 	}
 	tx := profileFacts{signing: domain.SigningKey{ID: "key", AppID: "app", Private: x509.MarshalPKCS1PrivateKey(key), Current: true}}
 	ctx := WithTransaction(context.Background(), tx, domain.App{ID: "app"}, "client", "")
+	req(ctx).recordIssued(domain.Token{ID: "token", ClientID: "client", Audiences: []string{"urn:api"}})
 	signer, e := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: key}, (&jose.SignerOptions{}).WithType("JWT"))
 	if e != nil {
 		tb.Fatal(e)
@@ -169,5 +161,35 @@ func BenchmarkSignerPair(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+func TestProfileBoundToCompletedIssuance(t *testing.T) {
+	ctx, p, body := signedProfileFixture(t, "token")
+	for name, receipt := range map[string]*issuedProfile{
+		"no insert":         nil,
+		"different token":   {id: "other", client: "client"},
+		"different client":  {id: "token", client: "other"},
+		"different binding": {id: "token", client: "client", binding: &domain.AgentTokenBinding{TokenID: "other"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			req(ctx).issued = receipt
+			rec := httptest.NewRecorder()
+			rec.Body.Write(body)
+			if p.profile(ctx, rec) == nil {
+				t.Fatal("signed response escaped its transaction")
+			}
+		})
+	}
+}
+
+func TestIssuedProfileCopiesMutableInputs(t *testing.T) {
+	r := &requestContext{AgentBinding: &domain.AgentTokenBinding{TokenID: "token"}}
+	tok := domain.Token{ID: "token", ClientID: "client", Audiences: []string{"api"}}
+	r.recordIssued(tok)
+	tok.Audiences[0] = "mutated"
+	r.AgentBinding.TokenID = "other"
+	if r.issued.audiences[0] != "api" || r.issued.binding.TokenID != "token" {
+		t.Fatal("issued claims aliased mutable inputs")
 	}
 }

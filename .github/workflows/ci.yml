@@ -143,5 +143,6 @@ jobs:
           sh deploy/ha/check-template.sh
           docker pull "$PROMTOOL_IMAGE"
           sh deploy/ha/check-alerts.sh
+      - run: make test-login-smoke
       - run: make test-ha-template
       - run: make test-auto-failover-browser

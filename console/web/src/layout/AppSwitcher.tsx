@@ -15,7 +15,11 @@ import { StatusBadge } from '../shared/components/StatusBadge'
 export function AppSwitcher({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate()
   const [filter, setFilter] = useState('')
-  const list = usePagedList('app-switcher', (cursor) => api.listApps({ cursor, limit: 20 }), open)
+  const list = usePagedList(
+    'app-switcher',
+    (cursor, signal) => api.listApps({ cursor, limit: 20 }, signal),
+    open,
+  )
 
   const visible = useMemo(() => {
     const f = filter.trim().toLowerCase()
