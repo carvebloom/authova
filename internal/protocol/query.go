@@ -9,7 +9,6 @@ import (
 
 	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
-	jose "github.com/go-jose/go-jose/v4"
 )
 
 // tokenStateMatches is shared by introspection and read-only query access.
@@ -30,11 +29,11 @@ func (p *Provider) ReadQuery(ctx context.Context, scope domain.Scope, raw, kind 
 	if required == "" || read == nil {
 		return domain.ErrInvalid
 	}
-	if len(raw) == 0 || len(raw) > 16384 || strings.ContainsAny(raw, " \t\r\n") {
+	if strings.ContainsAny(raw, " \t\r\n") {
 		return domain.ErrUnauthenticated
 	}
-	signed, err := jose.ParseSigned(raw, []jose.SignatureAlgorithm{jose.RS256})
-	if err != nil || len(signed.Signatures) != 1 {
+	signed, err := parseAccessToken(raw)
+	if err != nil {
 		return domain.ErrUnauthenticated
 	}
 	var hint accessClaims

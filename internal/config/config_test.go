@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/base64"
+	"runtime"
 	"testing"
 )
 
@@ -74,6 +75,22 @@ func TestReportBudget(t *testing.T) {
 			}
 		} else if err != nil || tc.want != [3]int{c.ReportBatchRows, c.ReportWorkers, c.ReportPollMS} {
 			t.Fatalf("budget %+v: %v", tc, err)
+		}
+	}
+}
+
+func TestKDFWorkspaceCeiling(t *testing.T) {
+	t.Setenv("AUTHOVA_MODE", "development")
+	t.Setenv("AUTHOVA_BASE_URL", "http://127.0.0.1:18080")
+	t.Setenv("AUTHOVA_DATABASE_URL", "test-only")
+	t.Setenv("AUTHOVA_MASTER_KEY_FILE", "")
+	t.Setenv("AUTHOVA_MASTER_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	t.Setenv("AUTHOVA_KDF_CONCURRENCY", "7")
+	for raw, want := range map[string]int{"": 7, "127": 1, "448": min(7, runtime.GOMAXPROCS(0)), "63": 0, "x": 0} {
+		t.Setenv("AUTHOVA_KDF_WORKSPACE_MIB", raw)
+		c, err := Load()
+		if (err != nil) != (want == 0) || want != 0 && c.KDFConcurrency != want {
+			t.Fatalf("%q got %d err=%v", raw, c.KDFConcurrency, err)
 		}
 	}
 }

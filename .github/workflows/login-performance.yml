@@ -23,4 +23,9 @@ jobs:
           docker pull valkey/valkey:9.1-alpine
       - run: make test-login-processes
       - run: make test-mysql-lifecycle
-      - run: python3 -B scripts/login_performance.py --lane capacity --cpus 2
+      - name: Record capacity trends
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/login_performance.py --lane capacity --cpus 2 | tee "$RUNNER_TEMP/login.log"
+          python3 -B scripts/login_trends.py "$RUNNER_TEMP/login.log" --profile capacity --out "$RUNNER_TEMP/login.json"

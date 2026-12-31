@@ -1,7 +1,10 @@
 package integration
 
 import (
+	"context"
+	"database/sql"
 	"errors"
+	"flag"
 	"net/http"
 	"slices"
 	"strings"
@@ -201,4 +204,52 @@ func configureLoginLimits(t *testing.T, f *fixture) {
 		}
 	}
 	t.Logf("profile=managed slots=%d appSlots=%d", *loginSlots, *loginAppSlots)
+}
+
+var observeRoundTrip = flag.Bool("login-observe-rtt", false, "sample a dedicated MySQL ping connection outside the application pool")
+
+// A disposable client on the same path measures driver, scheduler and server
+// delay together. It never borrows a Core connection or retries failed pings.
+func watchRoundTrip(t *testing.T, db *sql.DB) func() {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		cancel()
+		t.Fatal("open latency observer")
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer conn.Close()
+		ticker := time.NewTicker(100 * time.Millisecond)
+		defer ticker.Stop()
+		var delays []time.Duration
+		for {
+			select {
+			case <-ctx.Done():
+				if len(delays) != 0 {
+					slices.Sort(delays)
+					t.Logf("timing=mysql_ping count=%d p95=%v max=%v", len(delays), delays[(len(delays)*95-1)/100], delays[len(delays)-1])
+				}
+				return
+			case <-ticker.C:
+				start := time.Now()
+				sample, stop := context.WithTimeout(ctx, 3*time.Second)
+				err := conn.PingContext(sample)
+				stop()
+				if err != nil && ctx.Err() == nil {
+					t.Error("latency observer failed")
+					return
+				}
+				if err == nil {
+					delays = append(delays, time.Since(start))
+				}
+			}
+		}
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"net/http/httptest"
@@ -66,13 +67,24 @@ func TestParsedIntrospectionJWTMustStillVerify(t *testing.T) {
 		}
 		return raw
 	}
+	// Exercise the same token through the transaction and public-key cache.
+	req(ctx).Tx = publishedKeys{rows: []domain.SigningKey{{ID: "key", Current: true, Private: x509.MarshalPKCS1PrivateKey(key)}}}
 	verify := func(raw string) error {
-		parsed, e := jose.ParseSigned(raw, []jose.SignatureAlgorithm{jose.RS256})
-		if e != nil {
-			return e
+		t.Helper()
+		_, direct := provider.verify(ctx, raw)
+		parsed, e := parseAccessToken(raw)
+		if e == nil {
+			_, e = provider.cachedVerify(ctx, parsed, 1)
 		}
-		_, e = provider.cachedVerify(ctx, parsed, 1)
+		if (e == nil) != (direct == nil) {
+			t.Fatal("verification paths disagree")
+		}
 		return e
+	}
+	for _, raw := range []string{"", "invalid", strings.Repeat("x", maxAccessTokenBytes+1)} {
+		if verify(raw) == nil {
+			t.Fatal("invalid encoding accepted")
+		}
 	}
 	valid := sign("at+jwt")
 	if err = verify(valid); err != nil {

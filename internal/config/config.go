@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -115,6 +116,13 @@ func Load() (Config, error) {
 			}
 			*target = v
 		}
+	}
+	if raw := env("KDF_WORKSPACE_MIB", ""); raw != "" {
+		mib, err := strconv.Atoi(raw)
+		if err != nil || mib < 64 {
+			return c, errors.New("AUTHOVA_KDF_WORKSPACE_MIB must allow at least one 64 MiB workspace")
+		}
+		c.KDFConcurrency = min(c.KDFConcurrency, runtime.GOMAXPROCS(0), mib/64)
 	}
 	if raw := env("HTTP_CONCURRENCY", ""); raw != "" {
 		v, err := strconv.Atoi(raw)

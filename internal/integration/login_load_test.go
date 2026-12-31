@@ -104,7 +104,7 @@ func TestLoginAndRefreshIsolation(t *testing.T) {
 		}
 		edge = &processEdge{}
 	}
-	f, _ := disposableMySQLWithEdge(t, slotsPerCore, edge)
+	f, observer := disposableMySQLWithEdge(t, slotsPerCore, edge)
 	if *loginManaged {
 		configureLoginLimits(t, f)
 	}
@@ -159,9 +159,17 @@ func TestLoginAndRefreshIsolation(t *testing.T) {
 	if edge == nil {
 		probe.measure(t)
 	}
+	if *observeRoundTrip {
+		stop := watchRoundTrip(t, observer)
+		defer stop()
+	}
 	before := probe.stats()
 	slots := make(chan struct{}, *loginWorkers)
 	var running, peak atomic.Int32
+	var mem runtime.MemStats
+	if burst && edge == nil {
+		runtime.ReadMemStats(&mem)
+	}
 	started := time.Now()
 	ok := t.Run("mysql", func(t *testing.T) {
 		for i := range actors {
@@ -214,6 +222,11 @@ func TestLoginAndRefreshIsolation(t *testing.T) {
 		return
 	}
 	elapsed := time.Since(started)
+	if burst && edge == nil {
+		var end runtime.MemStats
+		runtime.ReadMemStats(&end)
+		t.Logf("allocBytesPerAttempt=%d gcCycles=%d", (end.TotalAlloc-mem.TotalAlloc)/uint64(n), end.NumGC-mem.NumGC)
+	}
 	after := probe.stats()
 	completed := n - int(rejected.Load())
 	if (*loginStrict || *loginSustained || budgeted) && completed != n {

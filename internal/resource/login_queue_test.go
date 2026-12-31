@@ -163,3 +163,33 @@ func TestManagedBurstQueuePreservesHeadroom(t *testing.T) {
 		t.Fatal("unexpected resource count")
 	}
 }
+
+func TestLoginTurnsPreserveFIFOAndManagementSlot(t *testing.T) {
+	m := New(64, 2, 8, nil)
+	ctx := t.Context()
+	hold, err := m.AcquireLogin(ctx, "initial")
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin, err := m.AcquireLogin(WithManagement(ctx), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin()
+	var pending []<-chan admissionResult
+	for _, name := range []string{"busy", "busy", "busy", "peer", "peer", "third"} {
+		pending = append(pending, waitForLogin(t, m, ctx, name))
+	}
+	hold()
+	for _, index := range []int{0, 3, 5, 1, 4, 2} {
+		select {
+		case r := <-pending[index]:
+			if r.err != nil {
+				t.Fatal(r.err)
+			}
+			r.release()
+		case <-time.After(time.Second):
+			t.Fatalf("waiter %d missed its turn", index)
+		}
+	}
+}

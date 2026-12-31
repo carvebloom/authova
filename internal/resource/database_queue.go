@@ -125,7 +125,24 @@ func (q *admissionQueue) removeLocked(w *waiter) {
 	}
 }
 
-// FIFO among eligible waiters. A full App cannot block another App; management
+// Preserve FIFO within the app while giving other queued apps the next turn.
+// Only the bounded login queue rotates. DB reservations retain global FIFO.
+func (q *admissionQueue) yieldApp(app string) {
+	if len(q.waiting) < 2 || q.waiting[app] == 0 {
+		return
+	}
+	remaining := q.waiting[app]
+	for e := q.Front(); remaining > 0 && e != nil; {
+		next := e.Next()
+		if e.Value.(*waiter).app == app {
+			q.MoveToBack(e)
+			remaining--
+		}
+		e = next
+	}
+}
+
+// FIFO among eligible database waiters. A full App cannot block another App; management
 // never joins this queue. Reservation is atomic with releasing the old permit,
 // so a fresh stream of introspection requests cannot starve an older refresh.
 func (m *Manager) dispatchLocked(q *admissionQueue) {
@@ -165,6 +182,10 @@ func (m *Manager) dispatchLocked(q *admissionQueue) {
 			m.acquireLocked(w.app, q.kind)
 			w.granted = true
 			q.removeLocked(w)
+			if q.kind == KDF {
+				q.yieldApp(w.app)
+				element = q.Front()
+			}
 			close(w.ready)
 		}
 	}

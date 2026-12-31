@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rsa"
 	"crypto/x509"
-	"encoding/json"
 	"strconv"
 	"sync"
 	"time"
@@ -151,24 +150,13 @@ func (p *Provider) loadVerificationKeys(ctx context.Context) ([]domain.SigningKe
 // Reuse the request's bounded parse; the unverified payload was only a lookup hint.
 // Trust claims exclusively after RSA verification and all issuer/claim checks.
 func (p *Provider) cachedVerify(ctx context.Context, signed *jose.JSONWebSignature, epoch int64) (accessClaims, error) {
-	var claims accessClaims
-	if signed == nil || len(signed.Signatures) != 1 {
-		return claims, domain.ErrUnauthenticated
+	kid := accessKeyID(signed)
+	if kid == "" || epoch <= 0 {
+		return accessClaims{}, domain.ErrUnauthenticated
 	}
-	header := signed.Signatures[0].Header
-	if header.Algorithm != string(jose.RS256) || header.ExtraHeaders[jose.HeaderType] != "at+jwt" || header.KeyID == "" {
-		return claims, domain.ErrUnauthenticated
+	key, err := p.verificationKey(ctx, kid, epoch)
+	if err != nil {
+		return accessClaims{}, err
 	}
-	key, e := p.verificationKey(ctx, header.KeyID, epoch)
-	if e != nil {
-		return claims, e
-	}
-	payload, e := signed.Verify(key)
-	if e != nil {
-		return claims, domain.ErrUnauthenticated
-	}
-	if json.Unmarshal(payload, &claims) != nil || claims.Issuer != req(ctx).App.Issuer || claims.Expires <= p.service.Now().Unix() || claims.Issued > p.service.Now().Add(30*time.Second).Unix() || (claims.Principal != "user" && claims.Principal != "client") || claims.ClientID == "" || claims.Subject == "" || claims.ID == "" || len(claims.Audience) == 0 {
-		return claims, domain.ErrUnauthenticated
-	}
-	return claims, nil
+	return p.verifiedClaims(ctx, signed, key)
 }

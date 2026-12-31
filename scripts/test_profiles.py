@@ -51,7 +51,7 @@ INTEGRATION_CASES = frozenset({
     "TestTeamInvitationAndSDK", "TestOperatorMFARecovery", "TestAccountOperations",
 })
 PASSWORD_STORAGE_CASES = frozenset({"TestPlatformPasswordStorage", "TestPlatformPasswordReproofStorage"})
-PYTHON_UNIT_FILES = ("test_local_test.py", "test_test_profiles.py")
+PYTHON_UNIT_FILES = ("test_login_trends.py", "test_local_test.py", "test_test_profiles.py")
 SAFE_PREFIX = "AUTHOVA_TEST_PROFILE_SAFE_V1 "
 SAFE_FAILURES = {
     None: "NONE",

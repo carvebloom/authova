@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"context"
+	"crypto/rsa"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
@@ -35,42 +36,77 @@ type accessClaims struct {
 	SessionID      string      `json:"sid"`
 }
 
-func (p *Provider) verify(ctx context.Context, token string) (accessClaims, error) {
-	var c accessClaims
-	if len(token) > 16384 {
-		return c, domain.ErrUnauthenticated
-	}
-	j, e := jose.ParseSigned(token, []jose.SignatureAlgorithm{jose.RS256})
-	if e != nil || len(j.Signatures) != 1 {
-		return c, domain.ErrUnauthenticated
+const maxAccessTokenBytes = 16384
+
+func accessKeyID(j *jose.JSONWebSignature) string {
+	if j == nil || len(j.Signatures) != 1 {
+		return ""
 	}
 	h := j.Signatures[0].Header
-	if h.ExtraHeaders[jose.HeaderType] != "at+jwt" || h.KeyID == "" {
-		return c, domain.ErrUnauthenticated
+	if h.Algorithm != string(jose.RS256) || h.ExtraHeaders[jose.HeaderType] != "at+jwt" {
+		return ""
 	}
+	return h.KeyID
+}
+
+func parseAccessToken(raw string) (*jose.JSONWebSignature, error) {
+	if raw == "" || len(raw) > maxAccessTokenBytes {
+		return nil, domain.ErrUnauthenticated
+	}
+	j, err := jose.ParseSigned(raw, []jose.SignatureAlgorithm{jose.RS256})
+	if err != nil || accessKeyID(j) == "" {
+		return nil, domain.ErrUnauthenticated
+	}
+	return j, nil
+}
+
+// An unverified ID can select a single indexed row, never a grant or identity.
+func accessHint(j *jose.JSONWebSignature) string {
+	var hint struct {
+		ID string `json:"jti"`
+	}
+	if j == nil || json.Unmarshal(j.UnsafePayloadWithoutVerification(), &hint) != nil || len(hint.ID) > 128 {
+		return ""
+	}
+	return hint.ID
+}
+
+// Both cached and transactional key lookups use this exact claims policy.
+func (p *Provider) verifiedClaims(ctx context.Context, j *jose.JSONWebSignature, key *rsa.PublicKey) (accessClaims, error) {
+	payload, err := j.Verify(key)
+	var c accessClaims
+	if err != nil || json.Unmarshal(payload, &c) != nil {
+		return accessClaims{}, domain.ErrUnauthenticated
+	}
+	now := p.service.Now()
+	if c.Issuer != req(ctx).App.Issuer || c.Expires <= now.Unix() || c.Issued > now.Add(30*time.Second).Unix() ||
+		c.Subject == "" || c.ClientID == "" || c.ID == "" || len(c.Audience) == 0 ||
+		(c.Principal != "user" && c.Principal != "client") {
+		return accessClaims{}, domain.ErrUnauthenticated
+	}
+	return c, nil
+}
+
+func (p *Provider) verify(ctx context.Context, token string) (accessClaims, error) {
+	var c accessClaims
+	j, e := parseAccessToken(token)
+	if e != nil {
+		return c, e
+	}
+	kid := accessKeyID(j)
 	keys, e := req(ctx).Tx.VerificationKeys()
 	if e != nil {
 		return c, dependency(ctx, e)
 	}
 	for _, k := range keys {
-		if k.RevokedAt != 0 || k.ID != h.KeyID || (!k.Current && k.Retire <= p.service.Now().Unix()) {
+		if k.RevokedAt != 0 || k.ID != kid || (!k.Current && k.Retire <= p.service.Now().Unix()) {
 			continue
 		}
 		priv, e := x509.ParsePKCS1PrivateKey(k.Private)
 		if e != nil {
 			return c, dependency(ctx, e)
 		}
-		b, e := j.Verify(&priv.PublicKey)
-		if e != nil {
-			return c, domain.ErrUnauthenticated
-		}
-		if e = json.Unmarshal(b, &c); e != nil {
-			return c, domain.ErrUnauthenticated
-		}
-		if c.Issuer != req(ctx).App.Issuer || c.Expires <= p.service.Now().Unix() || c.Issued > p.service.Now().Add(30*time.Second).Unix() || c.Subject == "" || c.ID == "" || len(c.Audience) == 0 || c.ClientID == "" || !slices.Contains([]string{"user", "client"}, c.Principal) {
-			return c, domain.ErrUnauthenticated
-		}
-		return c, nil
+		return p.verifiedClaims(ctx, j, &priv.PublicKey)
 	}
 	return c, domain.ErrUnauthenticated
 }
@@ -84,17 +120,8 @@ func (p *Provider) introspect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	raw := r.Form.Get("token")
-	hint := ""
-	var signed *jose.JSONWebSignature
-	if len(raw) <= 16384 {
-		if parsed, e := jose.ParseSigned(raw, []jose.SignatureAlgorithm{jose.RS256}); e == nil {
-			signed = parsed
-			var c accessClaims
-			if json.Unmarshal(parsed.UnsafePayloadWithoutVerification(), &c) == nil {
-				hint = c.ID
-			}
-		}
-	}
+	signed, _ := parseAccessToken(raw)
+	hint := accessHint(signed)
 	var client domain.Client
 	var tok domain.TokenState
 	var live bool

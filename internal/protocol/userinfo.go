@@ -2,31 +2,19 @@ package protocol
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 
 	"github.com/carvebloom/authova/internal/domain"
-	jose "github.com/go-jose/go-jose/v4"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 )
 
 func (p *Provider) readUserinfo(ctx context.Context, raw string) (*oidc.UserInfo, error) {
-	if len(raw) == 0 || len(raw) > 16384 {
-		return nil, domain.ErrUnauthenticated
+	j, err := parseAccessToken(raw)
+	if err != nil {
+		return nil, err
 	}
-	j, err := jose.ParseSigned(raw, []jose.SignatureAlgorithm{jose.RS256})
-	if err != nil || len(j.Signatures) != 1 {
-		return nil, domain.ErrUnauthenticated
-	}
-	header := j.Signatures[0].Header
-	if header.KeyID == "" || header.ExtraHeaders[jose.HeaderType] != "at+jwt" {
-		return nil, domain.ErrUnauthenticated
-	}
-	// The untrusted ID selects one indexed row, never the account or scopes.
-	var hint struct {
-		ID string `json:"jti"`
-	}
-	if json.Unmarshal(j.UnsafePayloadWithoutVerification(), &hint) != nil || hint.ID == "" || len(hint.ID) > 128 {
+	hint := accessHint(j)
+	if hint == "" {
 		return nil, domain.ErrUnauthenticated
 	}
 	r := req(ctx)
@@ -34,7 +22,7 @@ func (p *Provider) readUserinfo(ctx context.Context, raw string) (*oidc.UserInfo
 	if err != nil {
 		return nil, err
 	}
-	tok, user, epoch, err := r.Userinfo.ReadUserinfo(ctx, scope, hint.ID)
+	tok, user, epoch, err := r.Userinfo.ReadUserinfo(ctx, scope, hint)
 	if err != nil {
 		return nil, err
 	}

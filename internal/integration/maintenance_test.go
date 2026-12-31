@@ -1,15 +1,18 @@
 package integration
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
 )
 
 // Use only the disposable MySQL fixture. Seed expired and live rows side by
 // side so a missing cutoff or batch bound fails even if the count looks right.
 func TestBoundedMaintenance(t *testing.T) {
+	t.Run("session-history", checkHistoryRetention)
 	f, db := disposableMySQLFixture(t)
 	ctx := t.Context()
 	now := time.Now().Unix()
@@ -75,4 +78,101 @@ func TestBoundedMaintenance(t *testing.T) {
 	}); err != nil {
 		t.Fatal("expiry query")
 	}
+}
+
+// Keep a live control among expired records. Traverse equal-second login events
+// across pages before and after bounded cleanup removes the credentials.
+func checkHistoryRetention(t *testing.T) {
+	f, db := disposableMySQLFixture(t)
+	ctx := t.Context()
+	now := time.Now().UTC()
+	const expired = 256
+	err := f.store.App(ctx, f.scope1, true, func(tx ports.AppTx) error {
+		for i := 0; i <= expired; i++ {
+			id := fmt.Sprintf("history-%06d", i)
+			expiry := now.Add(-48 * time.Hour)
+			if i == expired {
+				expiry = now.Add(time.Hour)
+			}
+			s := domain.Session{ID: id, UserID: f.user1.ID, Status: "active", Epoch: f.user1.Epoch, HandleDigest: id, ExpiresAt: expiry}
+			if err := tx.PutSession(s); err != nil {
+				return err
+			}
+			if err := tx.CreateToken(domain.Token{ID: id, ClientID: f.client.ClientID, UserID: s.UserID, Subject: s.UserID, SessionID: id, Expires: expiry.Unix()}); err != nil {
+				return err
+			}
+			if err := tx.Audit(domain.Audit{ID: id, AppID: f.app1.ID, Action: "session.create", ActorID: s.UserID, RelatedUser: s.UserID, SubjectID: id, CreatedAt: now}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("seed history: %T", err)
+	}
+	verify := func(devices int) {
+		t.Helper()
+		err := f.store.App(ctx, f.scope1, false, func(tx ports.AppTx) error {
+			var cursor string
+			count := 0
+			for {
+				rows, err := tx.DeviceSessions(f.user1.ID, cursor, 31)
+				if err != nil {
+					return err
+				}
+				for _, s := range rows {
+					if s.UserID != f.user1.ID || s.ID != fmt.Sprintf("history-%06d", expired-count) {
+						return domain.ErrConflict
+					}
+					cursor = s.ID
+					count++
+				}
+				if len(rows) < 31 {
+					break
+				}
+			}
+			if count != devices {
+				return domain.ErrConflict
+			}
+			cursor = ""
+			count = 0
+			var before int64
+			for {
+				events, err := tx.UserEvents(f.user1.ID, "success", now.Unix(), before, cursor, 31)
+				if err != nil {
+					return err
+				}
+				for _, a := range events {
+					if a.ID != fmt.Sprintf("history-%06d", expired-count) {
+						return domain.ErrConflict
+					}
+					cursor, before = a.ID, a.CreatedAt.Unix()
+					count++
+				}
+				if len(events) < 31 {
+					break
+				}
+			}
+			if count != expired+1 {
+				return domain.ErrConflict
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("history mismatch with %d devices: %T", devices, err)
+		}
+	}
+	verify(expired + 1)
+	for remaining := expired; remaining > 0; remaining -= 32 {
+		if _, err := f.store.Cleanup(ctx, 32, 0); err != nil {
+			t.Fatalf("cleanup: %T", err)
+		}
+		for _, table := range []string{"sessions", "access_tokens"} {
+			var n int
+			if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table+" WHERE app_id=? AND id LIKE 'history-%'", f.app1.ID).Scan(&n); err != nil || n != remaining-32+1 {
+				t.Fatalf("unexpected %s remaining=%d", table, n)
+			}
+		}
+	}
+	verify(1)
 }

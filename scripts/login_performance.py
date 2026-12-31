@@ -115,7 +115,7 @@ def load(env, sql, binary, samples, workers, hot, slots, app, extra=(), mysql=No
         counters = re.fullmatch(r"\s*login_probe_test\.go:\d+: admissionStats=map\[((?:[a-z_]+:\d+ ?)*)\]", line)
         if counters:
             print("admission", counters[1], flush=True)
-        if re.search(r"(login|refresh) median=|postClose |peak=|twoAppCompletions=|rejected=|processCluster |poolWaitCount=|timing=", line):
+        if re.search(r"(login|refresh) median=|postClose |allocBytesPerAttempt=|peak=|twoAppCompletions=|rejected=|processCluster |poolWaitCount=|timing=", line):
             print(line.strip(), flush=True)
     if result.returncode or "--- PASS: TestLoginAndRefreshIsolation (" not in output or "--- SKIP:" in output:
         # Only closed status projections may leave the private test output.
@@ -143,14 +143,14 @@ def load(env, sql, binary, samples, workers, hot, slots, app, extra=(), mysql=No
     return output
 
 
-def evaluate_targets(output, login_limit):
+def evaluate_targets(output, login_limit, refresh_limit=100):
     # Continue only after a functionally successful run. A latency miss is
     # still a failure, but other independent samples remain valuable.
     measurements = re.findall(r"(login|refresh) median=\S+ p95=([0-9.]+)(ns|µs|ms|s) ", output)
     if len(measurements) != 2 or {row[0] for row in measurements} != {"login", "refresh"}:
         raise RuntimeError("missing latency observations")
     units = {"ns": 1, "µs": 1000, "ms": 1000000, "s": 1000000000}
-    limits = {"login": login_limit, "refresh": 100}
+    limits = {"login": login_limit, "refresh": refresh_limit}
     failures = []
     for stage, value, unit in measurements:
         if round(float(value) * units[unit]) > limits[stage] * 1000000:
@@ -158,11 +158,11 @@ def evaluate_targets(output, login_limit):
     return failures
 
 
-def campaign(lane, env, directory, sql, cid):
+def campaign(lane, env, directory, sql, cid, *, observe=False):
     env["AUTHOVA_TEST_MYSQL_DSN"] += "&interpolateParams=true"
     env.update(GOMAXPROCS="8", GOGC="100")
     binary = Path(directory) / "login.test"
-    colocated = lane == "colocated"
+    colocated = lane in ("colocated", "locality", "dedicated")
     if colocated:
         arch = run("docker", "inspect", "-f", "{{.Image}}", cid).decode().strip()
         arch = run("docker", "image", "inspect", "-f", "{{.Architecture}}", arch).decode().strip()
@@ -190,7 +190,7 @@ def campaign(lane, env, directory, sql, cid):
         limits = ["-login-p95-limit=5s", "-refresh-p95-limit=250ms"]
         load(env, sql, binary, 200, 200, 50, 5, 2, limits)
         load(env, sql, binary, 200, 200, 50, 4, 1, limits + ["-login-peer"])
-    elif lane == "optimized" or colocated:
+    elif lane in ("optimized", "colocated"):
         # Opt-in, for a dedicated host. Do not change the regular CI budgets.
         env.update(GOMAXPROCS="10", GOGC="150")
         misses = []
@@ -205,6 +205,20 @@ def campaign(lane, env, directory, sql, cid):
                     misses.append((iteration, mode, stage))
         if misses:
             raise RuntimeError(f"experimental latency objectives missed {misses}")
+    elif lane in ("headroom", "locality", "dedicated"):
+        env.update(GOMAXPROCS="12" if lane == "dedicated" else "10", GOGC="150")
+        target = cid if colocated else None
+        extra = ["-login-observe-rtt"] if observe else []
+        misses = []
+        for iteration in range(1, 6 if lane == "dedicated" else 2):
+            burst = load(env, sql, binary, 200, 200, 50, 5, 2, ["-login-peer", *extra], mysql=target)
+            misses.extend((iteration, stage) for stage in evaluate_targets(burst, 2500, 80))
+        sustained = load(env, sql, binary, 2000, 50, 50, 7, 3, ["-login-sustained", *extra], mysql=target)
+        rate = re.search(r"completedPerSecond=([0-9.]+)", sustained)
+        if not rate or float(rate[1]) < 65:
+            misses.append("throughput")
+        if misses:
+            raise RuntimeError(f"headroom objectives missed {misses}")
     elif lane == "tuning":
         # Reserved for a host with enough RAM for 7 or 2x5 Argon2 workers.
         load(env, sql, binary, 200, 200, 50, 7, 3)
@@ -220,8 +234,15 @@ def campaign(lane, env, directory, sql, cid):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--lane", choices=("smoke", "cluster", "capacity", "release", "sustained", "tuning", "optimized", "colocated"), required=True)
+    parser.add_argument("--lane", choices=("smoke", "cluster", "capacity", "release", "sustained", "tuning", "optimized", "colocated", "headroom", "locality", "dedicated"), required=True)
     parser.add_argument("--cpus", type=int, choices=(2, 4, 8), default=2)
+    parser.add_argument("--observe-rtt", action="store_true")
     args = parser.parse_args()
+    if args.observe_rtt:
+        if args.lane not in ("headroom", "locality", "dedicated"):
+            parser.error("--observe-rtt requires headroom, locality or dedicated")
+        print("diagnostic observer enabled", flush=True)
+    print("login lane", args.lane, flush=True)
     print("DB CPU ceiling", args.cpus, flush=True)
-    with_mysql(campaign=lambda *a: campaign(args.lane, *a), cpus=args.cpus)
+    with_mysql(campaign=lambda *a: campaign(args.lane, *a, observe=args.observe_rtt), cpus=args.cpus)
+    print("login campaign PASS", args.lane, flush=True)
