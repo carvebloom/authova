@@ -30,7 +30,13 @@ def wait(label, predicate, seconds=60):
     start = time.monotonic()
     while time.monotonic() - start < seconds:
         if predicate():
-            print(label, round(time.monotonic() - start, 3), flush=True)
+            elapsed = time.monotonic() - start
+            print(label, round(elapsed, 3), flush=True)
+            limits = {"mysql auto-promoted": 15, "second mysql election": 15,
+                      "valkey auto-promoted": 5, "second Valkey election": 5}
+            if label in limits:
+                verdict = "PASS" if elapsed <= limits[label] else "MISS"
+                print("recovery objective", label, limits[label], verdict, flush=True)
             return
         time.sleep(0.4)
     raise RuntimeError(label)
@@ -88,7 +94,8 @@ subjectAltName=DNS:localhost,DNS:edge,IP:127.0.0.1
 
 
 class Lab:
-    def __init__(self, root, browser=False):
+    def __init__(self, root, browser=False, process_loss=False):
+        self.process_loss = process_loss
         self.browser = browser
         self.root = root
         self.name = "avha-" + secrets.token_hex(6)
@@ -101,16 +108,22 @@ class Lab:
         self.ids = {}
 
     def start(self, name, image, *args, share=None):
+        if self.process_loss and name in ("m1", "m2", "m3"):
+            # Keep the IP and TCP stack alive after SIGKILL of mysqld.
+            # Node loss (the default) also tears down the network endpoint.
+            share = "host-" + name
+            self.start(share, TOOL, "sleep", "600")
         network = "container:" + self.ids[share] if share else self.net
         opts = [] if share else ["--hostname", self.name + name]
         # MySQL uses a fresh anonymous volume to retain the same GTID history
         # across container restart. Cleanup removes it by the owning CID.
-        if name in ("m1", "m2", "m3", "v1", "v2", "s1", "s2", "s3"):
+        endpoint = name.removeprefix("host-")
+        if not share and endpoint in ("m1", "m2", "m3", "v1", "v2", "s1", "s2", "s3"):
             opts.extend(
                 [
                     "--ip",
                     self.prefix
-                    + str({"m": 10, "v": 20, "s": 30}[name[0]] + int(name[1])),
+                    + str({"m": 10, "v": 20, "s": 30}[endpoint[0]] + int(endpoint[1])),
                 ]
             )
         if name == "vc" and self.browser:
@@ -166,6 +179,8 @@ class Lab:
         check(self.ip(name) == ip, "private endpoint changed")
 
     def ip(self, name):
+        if "host-" + name in self.ids:
+            name = "host-" + name
         return docker(
             "inspect",
             self.ids[name],
@@ -243,11 +258,12 @@ def fail_under_reads(lab, node, read, expected, promoted):
         futures = [pool.submit(reader, ready) for ready in started]
         try:
             check(all(event.wait(10) for event in started), "concurrent readers")
+            loss_started = time.monotonic()
             lab.kill(node)
             recovery = None
             if node == "m1" and lab.browser:
                 recovery = pool.submit(lab.actor.command, "mysql-read")
-            promoted()
+            promoted(loss_started)
             check(read() == expected, "post-election witness")
         finally:
             stop.set()
@@ -258,10 +274,21 @@ def fail_under_reads(lab, node, read, expected, promoted):
               "unavailable", sum(r[1] for r in results), flush=True)
 
 
-def mysql(lab, template=False):
+def mysql(lab, template=False, *, grace=0):
+    # Exercise the actual deployable option file, never a live MySQL server.
+    profile = "mysql-fast-failover.cnf"
+    (lab.root / profile).write_bytes((Path("deploy/ha") / profile).read_bytes())
+    (lab.root / profile).chmod(0o444)
+    options = ["--loose-group-replication-member-expel-timeout=1"] if grace else [
+        "--defaults-extra-file=/lab/" + profile
+    ]
+    print("mysql expel grace seconds", grace, flush=True)
     group = str(uuid.uuid4())
     nodes = ["m1", "m2", "m3"]
-    seeds = ",".join(lab.name + n + ":33061" for n in nodes)
+    # Use the reserved address for each voter even when its container exits
+    # and Docker removes the corresponding DNS record.
+    peers = {n: lab.prefix + str(10 + i) + ":33061" for i, n in enumerate(nodes, 1)}
+    seeds = ",".join(peers.values())
     for i, n in enumerate(nodes, 1):
         lab.start(
             n,
@@ -272,17 +299,17 @@ def mysql(lab, template=False):
 if [ -d /var/lib/mysql/mysql ]; then set -- "$@" --super-read-only=ON; fi
 exec docker-entrypoint.sh mysqld "$@"''',
             "sh",
+            *options,
             f"--server-id={i}",
             "--gtid-mode=ON",
             "--enforce-gtid-consistency=ON",
             "--plugin-load-add=group_replication.so",
             "--loose-group-replication-recovery-use-ssl=ON",
             "--loose-group-replication-start-on-boot=OFF",
-            "--loose-group-replication-member-expel-timeout=1",
             "--loose-group-replication-consistency=BEFORE_ON_PRIMARY_FAILOVER",
             f"--loose-group-replication-group-name={group}",
             f"--loose-group-replication-group-seeds={seeds}",
-            f"--loose-group-replication-local-address={lab.name + n}:33061",
+            f"--loose-group-replication-local-address={peers[n]}",
             "--ssl-ca=/lab/crt",
             "--ssl-cert=/lab/crt",
             "--ssl-key=/lab/key",
@@ -312,6 +339,10 @@ exec docker-entrypoint.sh mysqld "$@"''',
             return sql(n, "SELECT @@global.skip_networking", True) == "0"
 
         wait("MySQL startup " + n, started)
+        check(
+            sql(n, "SELECT @@group_replication_member_expel_timeout,@@group_replication_consistency")
+            == f"{grace}\tBEFORE_ON_PRIMARY_FAILOVER", "unexpected replication policy",
+        )
         # The image entrypoint records its own initialization transactions.
         # This runs on each new, private anonymous volume before it joins the group.
         sql(n, "RESET BINARY LOGS AND GTIDS")
@@ -376,31 +407,62 @@ GRANT SELECT,INSERT ON witness.events TO 'writer'@'%';""",
         lab.actor = Browser(lab, docker, wait, check)
         lab.actor.start(replicated=True)
 
-    def first_promotion():
+    # A short stall must not cause a new writer or drop a member.
+    docker("pause", lab.ids["m1"])
+    try:
+        time.sleep(2)
+    finally:
+        docker("unpause", lab.ids["m1"])
+    wait("mysql short stall recovered", lambda: client("SELECT @@server_id") == "1")
+    check(lab.stats("mysql")["authova_router_writer_changes_total"] == 0
+          and all(sql(n, "SELECT COUNT(*) FROM performance_schema.replication_group_members "
+                     "WHERE MEMBER_STATE='ONLINE'") == "3" for n in nodes),
+          "unexpected election during short stall")
+
+    write_times = []
+
+    def witness(start, number, total):
+        # Never retry a write, even if the connection is lost after commit.
+        check(client(f"INSERT INTO witness.events VALUES ({number}); "
+                     "SELECT SUM(id) FROM witness.events") == str(total), "mysql witness")
+        elapsed = time.monotonic() - start
+        write_times.append(elapsed)
+        print("mysql kill to write/readback", len(write_times), round(elapsed, 3), flush=True)
+
+    def first_promotion(started):
         # Observe one surviving member separately. It cannot authorize routing:
         # require the existing quorum router and verified TLS client too.
+        start = time.monotonic()
+        reported = set()
+
         def observed():
-            return sql("m2", f"""SELECT COUNT(*) FROM performance_schema.replication_group_members
-                WHERE MEMBER_ROLE='PRIMARY' AND MEMBER_STATE='ONLINE'
-                AND MEMBER_ID<>'{original_uuid}'""", True) == "1"
+            row = sql("m2", f"""SELECT
+                COUNT(IF(MEMBER_ID='{original_uuid}',1,NULL)),
+                COUNT(IF(MEMBER_ID='{original_uuid}' AND MEMBER_STATE='UNREACHABLE',1,NULL)),
+                COUNT(IF(MEMBER_ID<>'{original_uuid}' AND MEMBER_ROLE='PRIMARY'
+                    AND MEMBER_STATE='ONLINE',1,NULL))
+                FROM performance_schema.replication_group_members""", True)
+            if row is None:
+                return False
+            present, suspected, primary = map(int, row.split())
+            for event, ready in (("unreachable", suspected), ("removed", not present)):
+                if ready and event not in reported:
+                    print("mysql secondary observed old primary", event,
+                          round(time.monotonic() - start, 3), flush=True)
+                    reported.add(event)
+            return primary == 1
 
         with ThreadPoolExecutor(max_workers=1) as pool:
             election = pool.submit(wait, "mysql secondary observed new primary", observed)
             wait("mysql auto-promoted", lambda: client("SELECT @@server_id") in {"2", "3"})
             election.result()
+        witness(started, 2, 3)
 
     original_uuid = str(uuid.UUID(sql("m1", "SELECT @@server_uuid")))
     previous = lab.ip("m1")
     fail_under_reads(
         lab, "m1", lambda: client("SELECT id FROM witness.events WHERE id=1"), "1",
         first_promotion,
-    )
-    check(
-        client(
-            "INSERT INTO witness.events VALUES (2); SELECT SUM(id) FROM witness.events"
-        )
-        == "3",
-        "mysql data",
     )
     if lab.browser:
         lab.actor.logout()
@@ -431,18 +493,13 @@ GRANT SELECT,INSERT ON witness.events TO 'writer'@'%';""",
         "route stable after rejoin",
         lambda: client("SELECT @@server_id") == str(promoted),
     )
+    second_started = time.monotonic()
     lab.kill("m" + str(promoted))
     wait(
         "second mysql election",
         lambda: client("SELECT @@server_id") in {"1", str(5 - promoted)},
     )
-    check(
-        client(
-            "INSERT INTO witness.events VALUES (3); SELECT SUM(id) FROM witness.events"
-        )
-        == "6",
-        "second election data",
-    )
+    witness(second_started, 3, 6)
     promoted = int(client("SELECT @@server_id"))
     for n in nodes:
         if (
@@ -457,6 +514,7 @@ GRANT SELECT,INSERT ON witness.events TO 'writer'@'%';""",
     )
     lab.refusal("mysql", lambda: client("SELECT 1"))
     check(sql("m" + str(promoted), "SELECT 1") == "1", "surviving mysql unavailable")
+    return write_times
 
 
 def valkey(lab, template=False):
@@ -580,7 +638,7 @@ sentinel failover-timeout av 12000
     wait("replica witness", lambda: cli("v2", 6379, "GET", "before") == "ok")
     fail_under_reads(
         lab, "v1", lambda: client("GET", "before"), "ok",
-        lambda: wait("valkey auto-promoted", lambda: client("GET", "before") == "ok"),
+        lambda _: wait("valkey auto-promoted", lambda: client("GET", "before") == "ok"),
     )
     check(
         old != epoch()
@@ -647,11 +705,22 @@ sentinel failover-timeout av 12000
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--mysql-slo", action="store_true",
+                        help="require both MySQL write recoveries within 15 seconds")
+    parser.add_argument("--mysql-reference", action="store_true",
+                        help="run the original one-second grace control")
+    parser.add_argument("--process-loss", action="store_true")
     parser.add_argument("--browser", action="store_true")
     parser.add_argument(
         "--lane", choices=["all", "mysql", "valkey", "template"], default="all"
     )
     args = parser.parse_args()
+    if args.mysql_slo and args.lane not in ("mysql", "all"):
+        parser.error("--mysql-slo needs --lane mysql or all")
+    if args.mysql_reference and args.lane != "mysql":
+        parser.error("--mysql-reference needs --lane mysql")
+    if args.process_loss and args.lane != "mysql":
+        parser.error("--process-loss needs --lane mysql")
     if args.lane == "template" and args.browser:
         parser.error("use --browser with mysql, valkey or all")
     with tempfile.TemporaryDirectory(prefix="avha-") as folder:
@@ -673,11 +742,16 @@ if __name__ == "__main__":
         for campaign in (mysql, valkey):
             if args.lane not in ("all", campaign.__name__):
                 continue
-            lab = Lab(root, args.browser)
+            lab = Lab(root, args.browser, args.process_loss)
             try:
-                campaign(lab)
+                if campaign is mysql:
+                    writes = mysql(lab, grace=int(args.mysql_reference))
+                else:
+                    valkey(lab)
             finally:
                 lab.close()
+    if args.mysql_slo:
+        check(len(writes) == 2 and max(writes) <= 15, "MySQL write recovery exceeded 15s")
     print(
         "automatic failover PASS",
         args.lane,

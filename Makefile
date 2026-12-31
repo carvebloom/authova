@@ -182,3 +182,27 @@ test-login-optimized:
 .PHONY: test-login-colocated
 test-login-colocated:
 	python3 -B scripts/login_performance.py --lane colocated --cpus 4
+
+.PHONY: test-directory-million test-directory-plans test-login-headroom test-login-locality test-mysql-process-loss
+test-directory-million:
+	python3 -B scripts/directory_capacity.py --users 1000000
+
+test-directory-plans:
+	python3 -B scripts/directory_plans.py
+
+test-login-headroom:
+	python3 -B scripts/login_performance.py --lane headroom --cpus 4
+
+test-login-locality:
+	python3 -B scripts/login_performance.py --lane locality --cpus 4
+
+test-mysql-process-loss:
+	python3 -B scripts/automatic-failover.py --lane mysql --process-loss
+
+.PHONY: test-login-dedicated
+test-login-dedicated:
+	python3 -B scripts/login_performance.py --lane dedicated --cpus 4 --observe-rtt
+
+.PHONY: test-mysql-failover-slo
+test-mysql-failover-slo:
+	python3 -B scripts/automatic-failover.py --lane mysql --browser --mysql-slo

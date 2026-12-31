@@ -69,3 +69,27 @@ SIGTERM / SIGINT 时代理关闭新连接入口，readyz 变为 503，既有连�
 多数确认前代理继续拒绝转发。控制台应用列表、仪表盘、账号只读视图仅对明确的 HTTP 503 且错误码为 `dependency_unavailable` 自动重新读取。最多等待七次，逐步退避并添加抖动，包含请求耗时的总预算 25 秒。切换登录身份或页面取消时终止等待。身份认证、写请求、无响应、未知提交结果以及权限拒绝均不按此规则重发。Valkey 换代后仍须重新登录。
 
 `make test-auto-failover-browser` 记录真实切主读失败数，另在浏览器注入一次明确的依赖错误并从真实 BFF 恢复读取。浏览器注入与底层切主分开判定，不能用界面恢复推算后端零失败。执行前先构建当前控制台静态文件。
+
+### 切换耗时核对
+
+为各复制成员保留稳定的私网地址。成员消失时，剩余节点仍须能识别其原地址。演练固定了复制组通信地址，TLS 客户端仍校验证书。分别看存活成员首次报告旧主不可达、旧主移出、新主在线、路由实读成功及浏览器恢复。轮询可能跳过短暂的中间状态，缺行不代表该状态从未发生。不能通过降低法定多数要求或放行未知主库缩短等待。浏览器只对已选择的只读视图在收到明确的依赖不可用后进行有限次重试，25 秒总时限包含响应时间。写入和登录动作不自动重放。
+
+### 可选的 MySQL 8.4 快速选主配置
+
+[mysql-fast-failover.cnf](mysql-fast-failover.cnf) 仅供低延迟、稳定网络上的三节点单主复制组评估。它属于上游 MySQL 的 mysqld 配置，Authova 的路由容器不会自动安装或修改数据库参数。独立单机 MySQL 无法用此配置实现选主。
+
+- 设定 `group_replication_member_expel_timeout=0` 后，成员仍先经过约 5 秒的初始故障检测，随后可以立即进入驱逐。详见 [MySQL 8.4 故障驱逐说明](https://dev.mysql.com/doc/refman/8.4/en/group-replication-responses-failure-expel.html)。8.4.11 的[故障处理线程](https://github.com/mysql/mysql-server/blob/mysql-8.4.11/plugin/group_replication/libmysqlgcs/src/bindings/xcom/gcs_xcom_control_interface.cc#L2076-L2210)在收到可疑成员通知后检查到期条件，未到期时还可能等待下一次周期唤醒。额外宽限配置值不等于切主耗时上限。
+- 代价是长网络抖动、磁盘卡顿或虚拟机暂停更易引起驱逐和副本重入。先检查各域最长停顿、成员驱逐频率和恢复能力。在网络不稳定或需要额外宽限时保留原值。两秒暂停用例不能证明更长停顿安全。
+- 启用前由 DB 运维记录每台节点的实际值与持久配置来源，先在同版本隔离组验证，再按维护流程对每个投票成员应用一致设置。保留 GTID、TLS、单主、旧主隔离、BEFORE_ON_PRIMARY_FAILOVER 及现有多数派判定。禁止给应用增加管理权限或让路由强制提主。
+- 在每个节点读回下列值。只有插件启用、三节点都在线且视图相同、一主两从、只有主可写、超时与一致性参数全部符合时才接流量。发生误驱逐时按受管变更流程恢复逐节点保存的原配置及实际值，等原成员安全追平、恢复多数派后再接流量。禁止在失去多数派时自动重组。
+
+```sql
+SELECT @@GLOBAL.group_replication_member_expel_timeout,
+       @@GLOBAL.group_replication_consistency,
+       @@GLOBAL.group_replication_single_primary_mode,
+       @@GLOBAL.super_read_only;
+SELECT MEMBER_STATE, MEMBER_ROLE, COUNT(*) FROM performance_schema.replication_group_members
+GROUP BY MEMBER_STATE, MEMBER_ROLE;
+```
+
+验证用 `make test-mysql-failover-slo`。门限从发出强停命令前起算，到首次经 TLS 路由单次写入并校验累计值结束。两次均须在 15 秒内完成。不要在业务组上执行故障注入。

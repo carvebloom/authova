@@ -1,0 +1,4 @@
+# Opt in only on a stable, low-latency single-primary Group Replication network.
+# No additional grace after failure detection. Install on every voter.
+[mysqld]
+loose-group-replication-member-expel-timeout=0

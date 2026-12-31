@@ -145,6 +145,24 @@ function toApiError(status: number, body: unknown, headerId: string | null = nul
   return new ApiError({ status, title: fallback, requestId: headerId })
 }
 
+export function checkReadSignal(signal: AbortSignal) {
+  if (!signal.aborted) return
+  if (signal.reason?.name === 'TimeoutError') {
+    throw new ApiError({
+      status: 0,
+      title: '请求超时',
+      detail: '读取超时，请重试。',
+      code: 'read_timeout',
+    })
+  }
+  throw new ApiError({
+    status: 0,
+    title: '读取已取消',
+    detail: '已取消本次读取。',
+    code: 'read_cancelled',
+  })
+}
+
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET'
   const headers: Record<string, string> = { Accept: 'application/json' }
@@ -167,6 +185,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       signal,
     })
   } catch {
+    if (method === 'GET') checkReadSignal(signal)
     throw new ApiError({
       status: 0,
       title: signal.aborted ? '请求超时' : '网络错误',
@@ -185,14 +204,16 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   try {
     text = await res.text()
   } catch {
+    if (method === 'GET' && res.ok) checkReadSignal(signal)
     // Headers can arrive after a write committed; a lost body is still unknown.
     if (!res.ok && res.status < 500) throw toApiError(res.status, null, headerId)
     throw new ApiError({
       status: 0,
-      detail: '响应中断，提交结果未知，请核实后重试。',
+      detail: method === 'GET' ? '读取中断，请重试。' : '响应中断，提交结果未知，请核实后重试。',
       requestId: headerId,
     })
   }
+  if (method === 'GET' && res.ok) checkReadSignal(signal)
   let data: unknown = null
   if (text) {
     try {

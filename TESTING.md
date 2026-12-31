@@ -471,3 +471,34 @@ SQL 回归使用独立 MySQL 的 Performance Schema 差值。每次成功流程�
 登录、换码和刷新在同一签发事务内只复用本次成功写入的令牌标识、受众和 Agent 绑定副本。仍须核签并比对客户端及令牌标识。跨请求的 userinfo、内省、撤销和重放检查仍以当前授权状态为准。
 
 UserInfo 从写库单条语句同步读取令牌、授权、会话、账号和签名密钥版本。只复用预编译语句及按应用和版本隔离的公钥集。未验签的 jti 只作有界查询提示，核签后必须核对签发者、用户、客户端、会话、过期时间及 openid 授权。缓存命中时仍要检查当下的 MFA 与撤销状态。
+
+### 专项容量与回归对比
+
+以下入口各自创建并清理独立 MySQL，独占机器时串行执行。只使用合成数据。
+
+- `make test-directory-million` 跑一百万账号投影、完整游标遍历、深页、90 天汇总和两分钟并发读写。宿主与数据库文件系统分别至少留 7 GiB 可用。完整千万账号使用 `python3 -B scripts/directory_capacity.py --users 10000000`，预检 30 GiB。运行中低于 4 GiB 停止。
+- `make test-directory-plans` 预检 12 GiB，用真实 users 表结构、占位密文和 36 位 ID 验证百万、千万行的索引路径。每档每个索引检查七次深游标取 51 行，拒绝额外排序和单节点超过 102 行。输出是 EXPLAIN ANALYZE 节点时间，不包含解密、网络、权限检查或页面渲染。
+- `make test-login-headroom` 与 `make test-login-locality` 分别从宿主和 MySQL 所在 Linux 网络命名空间发起。每档双实例各 5 槽、每应用 2 槽测 200 并发，登录与刷新 P95 分别限 2500 和 80 毫秒。再以单实例 7 槽、每应用 3 槽跑 50 并发共 2000 次，目标每秒至少 65 次完整流程。保留原有五轮测试。分配量为 Go 测试进程的总分配增量除以尝试数，包含客户端，不等同于驻留集。
+- `make test-mysql-process-loss` 保留每个节点的网络命名空间，仅杀死 MySQL 进程。常规 `make test-auto-failover-browser` 还会移除故障节点的网络端点，分别记录存活成员观察到选主、路由可读、浏览器恢复的时间。
+
+周任务在任务摘要输出容量指标。手工复测用下列命令，保留 pipefail 以拒绝失败样本。首次省略 --baseline，第二次使用上次的 JSON 作为基准。只比较同机器、同配置、同工具链的结果。程序核对系统、架构、数据库 CPU 配额、场景和轮数，无法自动识别同型号机器上的其他负载。延迟、每流程 SQL、分配字节增加超过 10% 或吞吐下降超过 10% 时退出非零。
+
+```bash
+set -eo pipefail
+python3 -B scripts/login_performance.py --lane capacity --cpus 2 | tee current.log
+python3 -B scripts/login_trends.py current.log --profile capacity --out current.json --baseline previous.json
+```
+
+定位跨主机抖动时，在 headroom 或 locality 命令后加 `--observe-rtt`。用独立测试连接每 100 毫秒采样一次 MySQL Ping，不占用 Core 池，3 秒超时，出错即失败。此值同时受网络、进程调度及数据库响应影响。该档带独立标记，禁止与无探针基准混比。
+
+故障演练单独打印 `recovery objective`。两次 MySQL 切换各以 15 秒、Valkey 各以 5 秒为优化目标，从结束故障注入后等待到路由验证成功。MISS 仍继续执行写入见证、旧主隔离和少数派拒绝等检查。功能 PASS 不代表时延达标。
+
+`make test-login-dedicated` 是 Linux 同网高并发验收档，需有足够独占 CPU 和内存。GOMAXPROCS=12、GOGC=150、数据库配额 4 CPU，带独立 Ping 观测。串行五轮双实例 5/2 槽位 200 并发，**每一轮**均须满足 2500/80 毫秒目标，再核单实例 7/3 槽位持续 2000 次吞吐。保留历史 10 线程调度配置的 locality 独立入口。不要把独占机调度参数直接套到容器 CPU 配额较小的部署上。
+
+### MySQL 自动故障转移专项
+
+默认隔离组加载 `deploy/ha/mysql-fast-failover.cnf` 并逐节点核对实际驱逐宽限和切主一致性参数。所有命令只创建当次私有网络及新匿名卷。先暂停主节点 2 秒，验证同一主节点恢复、三成员 ONLINE、路由未切主。随后在并发读取中强停主库，选主后经 TLS 路由写入一条新见证并读回累计值，旧主重入为只读副本并追平，再强停新主、再次写读，最后验证失去多数派时拒绝流量。只读探针可重试，见证写入失败立即终止。
+
+- `make test-mysql-failover-slo` 要求当前前端已构建，使用真实浏览器。两次从强停命令前至新写读回各限 15 秒，含命令开销。在完整清理后判定时延，任一次超限返回非零。控制台依赖恢复读取保留 25 秒总时限。
+- `python3 -B scripts/automatic-failover.py --lane mysql --mysql-slo --process-loss` 仅终止 MySQL 进程，保留节点网络栈。
+- `python3 -B scripts/automatic-failover.py --lane mysql --mysql-reference` 使用旧演练的 1 秒额外宽限做对照。可附加 `--mysql-slo` 对照门限。常规功能演练仍独立输出恢复时间及达标状态。
