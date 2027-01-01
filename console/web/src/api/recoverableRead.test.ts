@@ -101,3 +101,56 @@ it('distinguishes cancelled reads from uncertain writes', async () => {
     status: 0,
   })
 })
+
+it('shares simultaneous reads but isolates cursors, cancellation and subsequent refresh', async () => {
+  const { calls } = stubFetch(() => jsonResponse({ items: [] }))
+  const ctrl = new AbortController()
+  const cancelled = expect(listApps({}, ctrl.signal)).rejects.toMatchObject({
+    code: 'read_cancelled',
+  })
+  const a = listApps()
+  const b = listApps({ cursor: 'next' })
+  ctrl.abort()
+  await Promise.all([cancelled, a, b])
+  expect(calls).toHaveLength(2)
+  await listApps()
+  expect(calls).toHaveLength(3)
+})
+
+it('shares a retry chain and recovers by six seconds when the service returns at five', async () => {
+  const start = Date.now()
+  const { calls } = stubFetch(() =>
+    Date.now() - start < 5000 ? down() : jsonResponse({ items: [] }),
+  )
+  const batch = Promise.all(Array.from({ length: 50 }, () => listApps()))
+  await vi.advanceTimersByTimeAsync(6000)
+  expect(recoveringReads.active()).toBe(false)
+  expect(await batch).toHaveLength(50)
+  expect(calls).toHaveLength(4)
+})
+
+it('wakes a sleeping read when another retry in the same session succeeds', async () => {
+  const start = Date.now()
+  const { calls } = stubFetch(() =>
+    Date.now() - start < 2600 ? down() : jsonResponse({ items: [] }),
+  )
+  const slow = listApps()
+  await vi.advanceTimersByTimeAsync(2300)
+  const fast = listApps({ cursor: 'next' })
+  await vi.advanceTimersByTimeAsync(1300)
+  expect(recoveringReads.active()).toBe(false)
+  await Promise.all([slow, fast])
+  expect(calls).toHaveLength(6)
+})
+
+it('drops all shared retries on logout without attaching the replacement session', async () => {
+  const { calls } = stubFetch(down)
+  const pending = [listApps(), listApps()].map((p) =>
+    expect(p).rejects.toMatchObject({ code: 'read_cancelled' }),
+  )
+  await vi.advanceTimersByTimeAsync(10)
+  advanceAuthGeneration()
+  await Promise.all(pending)
+  await vi.advanceTimersByTimeAsync(25000)
+  expect(calls).toHaveLength(1)
+})

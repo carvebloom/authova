@@ -100,45 +100,59 @@ func TestDashboardBatch(t *testing.T) {
 
 func TestSyntheticDirectoryProjection(t *testing.T) {
 	requireDirectoryCampaign(t)
-	organizationDatabases(t, func(t *testing.T, f *fixture) {
-		sizes := []int{501}
-		switch os.Getenv("AUTHOVA_TEST_DIRECTORY_SCALE") {
-		case "100000":
-			sizes = []int{100000}
-		case "1000000":
-			sizes = []int{1000000}
-		case "10000000":
-			sizes = []int{1000000, 10000000}
-		}
-		load := os.Getenv("AUTHOVA_TEST_DIRECTORY_LOAD")
-		ctx := t.Context()
-		app, e := f.service.CreateApp(ctx, f.operatorToken, "Synthetic directory", "bench-"+application.ID())
-		if e != nil {
-			t.Fatal("create capacity app")
-		}
-		scope, _ := domain.AppScope(app.ID)
-		for i, count := range sizes {
-			start := time.Now()
-			if i == 0 {
-				if _, err := f.store.LoadSyntheticUsers(ctx, scope, 500, f.user1.PasswordHash, nil); err != nil {
-					t.Fatalf("initial seed %T", err)
-				}
+	mixed := os.Getenv("AUTHOVA_TEST_DIRECTORY_MIXED")
+	if mixed != "" && (mixed != "1" || os.Getenv("AUTHOVA_TEST_DIRECTORY_LOAD") != "120s") {
+		t.Fatal("invalid mixed campaign")
+	}
+	if mixed == "1" {
+		t.Run("mysql", func(t *testing.T) {
+			f := setupWithLoginBudget(t, "mysql", os.Getenv("AUTHOVA_TEST_MYSQL_DSN"), true, false, "", 5)
+			directoryCampaign(t, f, true)
+		})
+		return
+	}
+	organizationDatabases(t, func(t *testing.T, f *fixture) { directoryCampaign(t, f, false) })
+}
+func directoryCampaign(t *testing.T, f *fixture, mixed bool) {
+	sizes := []int{501}
+	switch os.Getenv("AUTHOVA_TEST_DIRECTORY_SCALE") {
+	case "100000":
+		sizes = []int{100000}
+	case "1000000":
+		sizes = []int{1000000}
+	case "10000000":
+		sizes = []int{1000000, 10000000}
+	}
+	load := os.Getenv("AUTHOVA_TEST_DIRECTORY_LOAD")
+	ctx := t.Context()
+	app, e := f.service.CreateApp(ctx, f.operatorToken, "Synthetic directory", "bench-"+application.ID())
+	if e != nil {
+		t.Fatal("create capacity app")
+	}
+	scope, _ := domain.AppScope(app.ID)
+	for i, count := range sizes {
+		start := time.Now()
+		if i == 0 {
+			if _, err := f.store.LoadSyntheticUsers(ctx, scope, 500, f.user1.PasswordHash, nil); err != nil {
+				t.Fatalf("initial seed %T", err)
 			}
-			progress := func(n int) {
-				if n%1000000 == 0 {
-					t.Logf("committed users=%d", n)
-				}
-			}
-			if _, err := f.store.LoadSyntheticUsers(ctx, scope, count, f.user1.PasswordHash, progress); err != nil {
-				t.Fatalf("seed %T", err)
-			}
-			t.Logf("capacity users=%d seed=%s", count, time.Since(start))
-			checkDirectoryPopulation(t, f, scope, count)
 		}
-		if load == "120s" {
-			exerciseDirectoryLoad(t, f, scope, sizes[len(sizes)-1], 120*time.Second)
+		progress := func(n int) {
+			if n%1000000 == 0 {
+				t.Logf("committed users=%d", n)
+			}
 		}
-	})
+		if _, err := f.store.LoadSyntheticUsers(ctx, scope, count, f.user1.PasswordHash, progress); err != nil {
+			t.Fatalf("seed %T", err)
+		}
+		t.Logf("capacity users=%d seed=%s", count, time.Since(start))
+		checkDirectoryPopulation(t, f, scope, count)
+	}
+	if mixed {
+		mixedDirectory(t, f, app, scope, sizes[len(sizes)-1], 120*time.Second)
+	} else if load == "120s" {
+		exerciseDirectoryLoad(t, f, scope, sizes[len(sizes)-1], 120*time.Second)
+	}
 }
 
 func checkDirectoryPopulation(t *testing.T, f *fixture, scope domain.Scope, count int) {

@@ -10,8 +10,14 @@ import statistics
 
 
 def summarize(log):
-    if not re.search(r"owned MySQL removed\nlogin campaign PASS \w+\s*\Z", log) or "Traceback" in log:
+    final = re.search(r"owned MySQL removed\n(?:campaign result ([^\n]+)\n)?login campaign PASS (\w+)\s*\Z", log)
+    if not final or "Traceback" in log:
         raise ValueError("incomplete campaign")
+    if final[1]:
+        event = json.loads(final[1])
+        if (event.get("name") != "login-" + final[2] or event.get("status") != "passed"
+                or event.get("schema") != "authova-campaign/v1"):
+            raise ValueError("campaign result mismatch")
     rows = {}
     for block in log.split("\nprofile ")[1:]:
         profile = block.splitlines()[0]
@@ -26,7 +32,8 @@ def summarize(log):
         samples = int(profile.split()[0])
         if int(one(r"rejected=0 completed=(\d+)")) != samples:
             raise ValueError("incomplete flow count")
-        if "refresh plan PRIMARY const 1" not in block or int(one(r"postClose goroutineDelta=(-?\d+)")) > 0:
+        plans = ("refresh", "account", "identifier") if final[1] else ("refresh",)
+        if any(block.count(name + " plan PRIMARY const 1") != 1 for name in plans) or int(one(r"postClose goroutineDelta=(-?\d+)")) > 0:
             raise ValueError("missing cleanup or plan")
         metrics = dict(flows_s=float(one(r"completedPerSecond=([\d.]+)")),
                        sql_per_flow=int(one(r"SQL total (\d+)")) / samples,

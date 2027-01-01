@@ -51,6 +51,10 @@ func checkTransactions(fs *token.FileSet, path string, file *ast.File) error {
 			}
 			return true
 		}
+		if fromPorts && sel.Sel.Name == "Store" && path != "internal/application/service.go" {
+			violation = fmt.Errorf("%s: consume a narrow store capability outside the service composition root", fs.Position(sel.Pos()))
+			return false
+		}
 		if fromPorts && (sel.Sel.Name == "AppTx" || sel.Sel.Name == "PlatformTx") && !callbackParameter(stack) {
 			violation = fmt.Errorf("%s: use a narrow transaction interface outside callbacks", fs.Position(sel.Pos()))
 		}
@@ -71,7 +75,11 @@ func readOnlyStoreUse(sel *ast.SelectorExpr, stack []ast.Node) bool {
 	}
 	switch method.Sel.Name {
 	case "RouteApp", "Health", "Stats":
-		return true
+		if len(stack) < 2 {
+			return false
+		}
+		call, ok := stack[len(stack)-2].(*ast.CallExpr)
+		return ok && call.Fun == method
 	}
 	return false
 }

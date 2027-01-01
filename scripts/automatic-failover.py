@@ -723,35 +723,40 @@ if __name__ == "__main__":
         parser.error("--process-loss needs --lane mysql")
     if args.lane == "template" and args.browser:
         parser.error("use --browser with mysql, valkey or all")
-    with tempfile.TemporaryDirectory(prefix="avha-") as folder:
-        root = Path(folder) / "fixture"
-        root.mkdir(mode=0o755)
-        prepare(root)
-        if args.browser or args.lane == "template":
-            from failover_browser import build_browser
+    from campaign_result import campaign_result
+    with campaign_result("failover-" + args.lane) as metrics:
+        metrics.update(browser=args.browser, process_loss=args.process_loss,
+                       strict=args.mysql_slo, reference=args.mysql_reference)
+        with tempfile.TemporaryDirectory(prefix="avha-") as folder:
+            root = Path(folder) / "fixture"
+            root.mkdir(mode=0o755)
+            prepare(root)
+            if args.browser or args.lane == "template":
+                from failover_browser import build_browser
 
-            build_browser(
-                root, docker("image", "inspect", TOOL, "--format", "{{.Architecture}}")
-            )
-        if args.lane == "template":
-            lab = Lab(root)
-            try:
-                mysql(lab, template=True)
-            finally:
-                lab.close()
-        for campaign in (mysql, valkey):
-            if args.lane not in ("all", campaign.__name__):
-                continue
-            lab = Lab(root, args.browser, args.process_loss)
-            try:
-                if campaign is mysql:
-                    writes = mysql(lab, grace=int(args.mysql_reference))
-                else:
-                    valkey(lab)
-            finally:
-                lab.close()
-    if args.mysql_slo:
-        check(len(writes) == 2 and max(writes) <= 15, "MySQL write recovery exceeded 15s")
+                build_browser(
+                    root, docker("image", "inspect", TOOL, "--format", "{{.Architecture}}")
+                )
+            if args.lane == "template":
+                lab = Lab(root)
+                try:
+                    mysql(lab, template=True)
+                finally:
+                    lab.close()
+            for campaign in (mysql, valkey):
+                if args.lane not in ("all", campaign.__name__):
+                    continue
+                lab = Lab(root, args.browser, args.process_loss)
+                try:
+                    if campaign is mysql:
+                        writes = mysql(lab, grace=int(args.mysql_reference))
+                        metrics["mysql_write_s"] = [round(t, 3) for t in writes]
+                    else:
+                        valkey(lab)
+                finally:
+                    lab.close()
+        if args.mysql_slo:
+            check(len(writes) == 2 and max(writes) <= 15, "MySQL write recovery exceeded 15s")
     print(
         "automatic failover PASS",
         args.lane,

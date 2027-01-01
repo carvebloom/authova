@@ -11,11 +11,13 @@ import (
 	"time"
 
 	"github.com/carvebloom/authova/internal/application"
+	"github.com/carvebloom/authova/internal/domain"
 	"github.com/carvebloom/authova/internal/ports"
 	"github.com/carvebloom/authova/internal/secure"
 )
 
 type humanRecoverySnapshot struct {
+	RecoveryOwner                                               string
 	AgentFixture                                                agentRecoveryFixture
 	Access, Refresh, OperatorToken, OperatorEmail, OperatorTOTP string
 }
@@ -45,6 +47,14 @@ func TestIdentityRecoverySnapshotFixture(t *testing.T) {
 			t.Fatal("snapshot credential setup failed")
 		}
 		saved := humanRecoverySnapshot{AgentFixture: agentRecoveryFixture{App: f.app1, OtherApp: f.app2, Client: f.client, Secret: f.secret, User: f.user1}, Access: tok.Access, Refresh: tok.Refresh, OperatorToken: f.operatorToken, OperatorEmail: f.operatorEmail, OperatorTOTP: f.operatorTOTP}
+		// This separate operator must undergo explicit recovery too. The
+		// original operator remains an auditor and cannot resume the app.
+		saved.RecoveryOwner = "restore-" + application.ID() + "@example.test"
+		if err := f.store.Platform(t.Context(), true, func(tx ports.PlatformTx) error {
+			return tx.PutOperator(domain.Operator{ID: application.ID(), Email: saved.RecoveryOwner, Role: "owner", Status: "active", Password: f.user1.PasswordHash, TOTP: secure.NewTOTP()})
+		}); err != nil {
+			t.Fatal("snapshot independent owner")
+		}
 		data, e := json.Marshal(saved)
 		if e != nil || os.WriteFile(file, data, 0600) != nil {
 			t.Fatal("cannot save private fixture")
@@ -170,6 +180,52 @@ func TestIdentityRecoverySnapshotRestored(t *testing.T) {
 		}); e != nil {
 			t.Fatal(e)
 		}
+		checkRecoveredLogin(t, f, saved)
 		t.Log("actual old backup rollback observed; fenced recovery rejected old identity and client credentials")
 	})
+}
+
+// Release removes the quarantine fence but must not resume a suspended app,
+// revive the original RP or restore an operator's former privileges.
+func checkRecoveredLogin(t *testing.T, f *fixture, saved humanRecoverySnapshot) {
+	ctx := t.Context()
+	const ownerPassword = "approved separate recovery owner password"
+	const newPassword = "approved new recovery user password"
+	f.user1.Email = "approved-recovered@example.test"
+	rejected := func() {
+		flow := f.securityFlow(t, "authorize")
+		if err := f.service.Authentication().PasswordLogin(ctx, f.scope1, flow.ID, "email", f.user1.Email, newPassword); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("expected disabled client or app rejection: %T", err)
+		}
+	}
+	rejected()
+	secret := secure.NewTOTP()
+	if err := f.service.Recovery().RecoverApprovedOperator(ctx, saved.RecoveryOwner, ownerPassword, secret, application.OperatorRecoveryApproval{Role: "owner", Reason: "independent recovery owner verified for this fixture"}); err != nil {
+		t.Fatalf("approve independent owner: %T", err)
+	}
+	token, owner, _, err := f.service.Platform().LoginOperator(ctx, saved.RecoveryOwner, ownerPassword, secure.TOTP(secret, time.Now().Unix()/30))
+	if err != nil || owner.Role != "owner" {
+		t.Fatal("independent recovery owner login")
+	}
+	app, err := f.service.Platform().ManagedApp(ctx, owner, f.app1.ID)
+	if err != nil || app.Status != "suspended" {
+		t.Fatal("release must leave application suspended")
+	}
+	if _, err = f.service.Platform().SetAppStatus(ctx, token, owner.ID, f.app1.ID, "active", "restored configuration approved"); err != nil {
+		t.Fatalf("resume restored app: %T", err)
+	}
+	rejected()
+	f.client, f.secret, err = f.service.Clients().CreateClient(ctx, token, f.scope1, integrationClient(f.server.URL), "idem-"+application.ID())
+	if err != nil || f.client.ClientID == saved.AgentFixture.Client.ClientID {
+		t.Fatal("issue new recovery client")
+	}
+	code, v, status := f.loginWithPassword("openid profile", newPassword)
+	if status != 200 {
+		t.Fatalf("recovered login status %d", status)
+	}
+	status, next := f.exchange(code, v)
+	if status != 200 || next.Access == "" || !f.active(next.Access) || f.active(saved.Access) {
+		t.Fatal("restored token authority")
+	}
+	f.assertOwnSubject(t, next.Access)
 }

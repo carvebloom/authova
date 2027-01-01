@@ -5,6 +5,7 @@ on:
     - cron: '23 2 * * 1'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: login-resilience
   cancel-in-progress: false
@@ -20,6 +21,7 @@ jobs:
         run: |
           go mod download
           docker pull mysql:8.4.11
+          docker pull alpine:3.23
           docker pull valkey/valkey:9.1-alpine
       - run: make test-login-processes
       - run: make test-mysql-lifecycle
@@ -29,3 +31,23 @@ jobs:
           set -euo pipefail
           python3 -B scripts/login_performance.py --lane capacity --cpus 2 | tee "$RUNNER_TEMP/login.log"
           python3 -B scripts/login_trends.py "$RUNNER_TEMP/login.log" --profile capacity --out "$RUNNER_TEMP/login.json"
+      - name: Identify comparable runners
+        id: host
+        run: |
+          cpu=$(awk -F ': ' '/^model name/{print $2; exit}' /proc/cpuinfo)
+          test -n "$cpu"
+          key=$(printf '%s\n' "$cpu" "$(nproc)" "$(go version)" "$ImageOS" | sha256sum | cut -c1-20)
+          echo "name=login-capacity-$key" >> "$GITHUB_OUTPUT"
+      - name: Compare recent main samples
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ steps.host.outputs.name }}
+        run: python3 -B scripts/login_history.py "$RUNNER_TEMP/login.json" "$ARTIFACT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.host.outputs.name }}
+          path: ${{ runner.temp }}/login.json
+          if-no-files-found: error
+          retention-days: 90
+      - run: make test-mysql-failover-process-slo

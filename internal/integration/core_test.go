@@ -289,6 +289,9 @@ func (f *fixture) codeWithScopes(scopes string) (string, string) {
 }
 
 func (f *fixture) attemptLogin(scopes string) (string, string, int) {
+	return f.loginWithPassword(scopes, password)
+}
+func (f *fixture) loginWithPassword(scopes, password string) (string, string, int) {
 	f.t.Helper()
 	verifier := secure.Random(32)
 	hash := sha256.Sum256([]byte(verifier))

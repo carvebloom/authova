@@ -206,3 +206,13 @@ test-login-dedicated:
 .PHONY: test-mysql-failover-slo
 test-mysql-failover-slo:
 	python3 -B scripts/automatic-failover.py --lane mysql --browser --mysql-slo
+
+.PHONY: test-mysql-failover-process-slo test-mixed-million test-mixed-ten-million
+test-mysql-failover-process-slo:
+	python3 -B scripts/automatic-failover.py --lane mysql --mysql-slo --process-loss
+
+test-mixed-million:
+	python3 -B scripts/directory_capacity.py --users 1000000 --mixed
+
+test-mixed-ten-million:
+	python3 -B scripts/directory_capacity.py --users 10000000 --mixed

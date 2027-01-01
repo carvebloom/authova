@@ -49,14 +49,23 @@ def refresh_reads(sql):
 
 
 def check_plan(sql, env):
-    rows = sql(b"""SELECT app_id,digest INTO @app,@digest FROM refresh_tokens LIMIT 1;
-        EXPLAIN SELECT payload,used FROM refresh_tokens
-        WHERE app_id=@app AND digest=@digest LIMIT 2 FOR UPDATE""",
-        env["AUTHOVA_TEST_DISPOSABLE_DATABASE"])
-    fields = rows.strip().split(b"\t")
-    if len(fields) < 10 or fields[4] != b"const" or fields[6] != b"PRIMARY" or fields[9] != b"1":
-        raise RuntimeError("refresh lookup lost single-row primary key plan")
-    print("refresh plan PRIMARY const 1", flush=True)
+    plans = {
+        "refresh": b"""SELECT app_id,digest INTO @app,@digest FROM refresh_tokens LIMIT 1;
+            EXPLAIN SELECT payload,used FROM refresh_tokens
+            WHERE app_id=@app AND digest=@digest LIMIT 2 FOR UPDATE""",
+        "identifier": b"""SELECT app_id,kind,digest INTO @app,@kind,@digest FROM identifiers LIMIT 1;
+            EXPLAIN SELECT user_id FROM identifiers
+            WHERE app_id=@app AND kind=@kind AND digest=@digest LIMIT 2""",
+        "account": b"""SELECT app_id,id INTO @app,@id FROM users LIMIT 1;
+            EXPLAIN SELECT id,payload,session_epoch,status FROM users
+            WHERE app_id=@app AND id=@id LIMIT 2""",
+    }
+    for label, statement in plans.items():
+        rows = sql(statement, env["AUTHOVA_TEST_DISPOSABLE_DATABASE"]).splitlines()
+        fields = rows[0].split(b"\t") if len(rows) == 1 else []
+        if len(fields) < 10 or fields[4] != b"const" or fields[6] != b"PRIMARY" or fields[9] != b"1":
+            raise RuntimeError(label + " lookup lost single-row primary key plan")
+        print(label, "plan PRIMARY const 1", flush=True)
 
 
 @contextmanager
@@ -123,6 +132,13 @@ def load(env, sql, binary, samples, workers, hot, slots, app, extra=(), mysql=No
             r"(?:login UI did not provide CSRF \(status|authorize callback failed with|password login status|rotation failed with status|code exchange status) [0-9]{3}",
             output,
         )
+        failures.extend(re.findall(
+            r"strict load lost \d+ flows|KDF rejections \d+ vs HTTP unavailable \d+|"
+            r"context deadline exceeded|Client.Timeout exceeded|too many open files|"
+            r"connection reset by peer|inactive refreshed access|userinfo transport failure|"
+            r"userinfo subject mismatch or unavailable, status \d{3}|introspection status \d{3}",
+            output,
+        ))
         print("failure counts", dict(Counter(failures)), flush=True)
         sites = sorted(set(re.findall(r'\w+\.go:\d+:', output)))
         raise RuntimeError(f"login profile failed {result.returncode}, sites {sites[:25]}")
@@ -244,5 +260,8 @@ if __name__ == "__main__":
         print("diagnostic observer enabled", flush=True)
     print("login lane", args.lane, flush=True)
     print("DB CPU ceiling", args.cpus, flush=True)
-    with_mysql(campaign=lambda *a: campaign(args.lane, *a, observe=args.observe_rtt), cpus=args.cpus)
+    from campaign_result import campaign_result
+    with campaign_result("login-" + args.lane) as metrics:
+        metrics.update(db_cpus=args.cpus, observe=args.observe_rtt)
+        with_mysql(campaign=lambda *a: campaign(args.lane, *a, observe=args.observe_rtt), cpus=args.cpus)
     print("login campaign PASS", args.lane, flush=True)

@@ -502,3 +502,16 @@ python3 -B scripts/login_trends.py current.log --profile capacity --out current.
 - `make test-mysql-failover-slo` 要求当前前端已构建，使用真实浏览器。两次从强停命令前至新写读回各限 15 秒，含命令开销。在完整清理后判定时延，任一次超限返回非零。控制台依赖恢复读取保留 25 秒总时限。
 - `python3 -B scripts/automatic-failover.py --lane mysql --mysql-slo --process-loss` 仅终止 MySQL 进程，保留节点网络栈。
 - `python3 -B scripts/automatic-failover.py --lane mysql --mysql-reference` 使用旧演练的 1 秒额外宽限做对照。可附加 `--mysql-slo` 对照门限。常规功能演练仍独立输出恢复时间及达标状态。
+
+### 混合压力、恢复与性能趋势
+
+在独立机器串行执行。所有账号、会话、数据库及密钥只用于当次测试。测试不使用共享环境的 DSN。使用本机回环端口和独立 MySQL 容器，准备好本地 mysql:8.4.11 镜像。不要并行启动其他压力测试。
+
+- `python3 -B scripts/directory_capacity.py --users 100000 --mixed`、`make test-mixed-million` 和 `make test-mixed-ten-million` 分别运行十万、百万、千万档。前两档要求宿主和数据库文件系统各至少 7 GiB 可用，千万档各至少 30 GiB。运行中不足 4 GiB 停止。千万档保留中途百万行校验。
+- 在真实加密账号目录完成全量游标、深页及汇总检查后，两个应用以 90/10 拆分 200 个独立账号。先为已有会话预热，再在 8 写入者、4 报表读取者的 120 秒负载内发起一轮操作。Go 并行上限 24，200 是业务操作总数。登录、刷新、UserInfo、内省、会话列表、撤销占比为 15/25/30/15/10/5。前四项走 HTTPS，后两项走受授权的 AppManage。额外检查登录和刷新后的主体、撤销后的访问与刷新拒绝。百分位按应用分别输出，冷应用样本少，只作观测。GC 和分配量是包含并行目录工作的整个进程增量。
+- 混合请求结束后，在目录读写仍在运行时先取 5 秒基线，再做单事务导出扫描，比较该库 users 的 Performance Schema 表更新速率。输出直接丢弃，不形成可恢复备份。它测量同实例导出开销，不包含目标存储写入，更新次数不等于事务提交数。
+- `make test-mysql-lifecycle` 在静止的合成源实例导出，执行备份后凭据及撤权变更。新建不同端口、不同 server_uuid 的 MySQL 容器，按主键排序比对逻辑行导出，再核对旧凭据回退风险和隔离。原操作员只恢复为审计员，另一个独立测试所有者经 MFA 审批后启用应用，旧客户端保持禁用。仅使用新客户端和新密码验证登录、授权码、内省和 UserInfo。计时从模拟故障开始到恢复验证结束，含创建实例、导入、验证及测试进程开销。快照年龄上界从导出开始计，缺失的备份后变更是预期负控。此测试不代表异机或生产 RTO/RPO。
+- `make test-mysql-failover-process-slo` 在独立网络保留节点网络栈，强停两次 MySQL 进程，分别检查 15 秒写入和读回目标。浏览器入口仍是 `make test-mysql-failover-slo`。前端仅合并同次同步调用、同会话、同 URL 的明确只读请求，单个调用可独立取消。最长 25 秒，至多七次等待。其他恢复读取成功后可提前唤醒，始终保留随机错峰。认证接口、写入、结果未知和权限拒绝不自动重放。
+- 周任务保存聚合 login.json 90 天。取 main 最近 12 个成功的定时或手工运行中最多两份匹配样本，按 CPU 型号、逻辑核数、Go 版本、系统镜像系列和原容量配置区分。与较早样本相比，单次超过 10% 提示，连续两次同一指标超过 10% 告警。无历史样本只记录。共享机器抖动会影响结果，告警不替代独占机验收。固定基准仍可用 `--baseline` 严格判定。
+- 以上入口输出 `authova-campaign/v1` 记录，含名称、状态、耗时及有限聚合指标。按进程退出和完成记录共同判定结果，意外中止或未完成清理不能判为通过。
+- `make quality-code` 增加运行时事务 range 内直接查询、部分高基数 Ent 查询、字面量 SELECT * 与 OFFSET 检查。UserEvents 现有的至多三路索引查询单独保留。AST 不追踪动态 SQL、别名和跨函数调用，配合真实登录的 SQL 次数预算及账号、标识、刷新主键计划检查使用。API、Go SDK 与控制台生成物沿用 generate-check 和 contract-combination。

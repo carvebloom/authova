@@ -57,6 +57,11 @@ func check(layer, path string, bodies map[string]string) error {
 	if ast.IsGenerated(file) {
 		return nil
 	}
+	if layer == "internal/storage/sqlstore" {
+		if err := checkQueries(fs, file); err != nil {
+			return err
+		}
+	}
 	if err := checkTransactions(fs, path, file); err != nil {
 		return err
 	}

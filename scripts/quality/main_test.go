@@ -104,6 +104,9 @@ func TestTransactionOwnership(t *testing.T) {
 		allowed       bool
 	}{
 		{"application", "func helper(p.AppTx){}", false},
+		{"application", "type helper struct { db p.Store }", false},
+		{"application", "func retain()p.Store{return nil}", false},
+		{"transport", "func leak(){cached:=s.Store.RouteApp;_=cached}", false},
 		{"application", "func helper(*(p.PlatformTx)){}", false},
 		{"application", "func helper(p.PlatformTx){}", false},
 		{"application", "func helper((p.AppTx)){}", false},
@@ -131,6 +134,33 @@ func TestTransactionOwnership(t *testing.T) {
 		}
 		if got := checkTransactions(fs, path, f); (got == nil) != tc.allowed {
 			t.Errorf("%s: %s: %v", tc.layer, tc.source, got)
+		}
+	}
+}
+
+func TestQueryBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		body    string
+		allowed bool
+	}{
+		{"t.rows(\"SELECT * FROM users\")", false},
+		{"t.rows(\"select id from users limit ? offset ?\")", false},
+		{"t.rows(\"SELECT id FROM users WHERE id>? ORDER BY id LIMIT ?\")", true},
+		{"t.entities().User.Query().Where(user.AppIDEQ(id)).All(ctx)", false},
+		{"t.entities().User.Query().Where(user.IDIn(ids...)).All(ctx)", true},
+		{"t.entities().Session.Query().Limit(n).All(ctx)", true},
+		{"t.entities().Session.Query().Offset(n).Limit(n).All(ctx)", false},
+		{"for _,id:=range users{t.one(q,id)}", false},
+		{"for _,id:=range users{t.entities().User.Query().Where(user.IDEQ(id)).Only(ctx)}", false},
+		{"for _,u:=range users{decode(u)}", true},
+	} {
+		fs := token.NewFileSet()
+		f, err := parser.ParseFile(fs, "query.go", "package x; func(t *tx) read(){"+tc.body+"}", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := checkQueries(fs, f); (got == nil) != tc.allowed {
+			t.Errorf("%s: %v", tc.body, got)
 		}
 	}
 }

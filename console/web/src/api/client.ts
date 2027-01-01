@@ -105,7 +105,7 @@ export interface RequestOptions {
   expectedStatus?: number
 }
 
-function buildUrl(path: string, query?: RequestOptions['query']): string {
+export function buildUrl(path: string, query?: RequestOptions['query']): string {
   const url = `/bff${path}`
   if (!query) return url
   const params = new URLSearchParams()
